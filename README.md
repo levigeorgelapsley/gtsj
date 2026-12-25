@@ -14,7 +14,7 @@ To play it, open `index.html` through any web server.
 | A dig | click, or Q | X or B |
 | Jump, handbrake | Space | RB or RT |
 | Buy chips, horn | E, H | A, X |
-| Map, pause, mute | M, P, N | Back, Start, left stick click |
+| Map, pause, mute | M, P, N | Back, Start, right stick click |
 
 Seven jobs, twenty lost bingo dabbers, five stars' worth of guards. Lose the guards by keeping out of sight, or with a
 respray at Wee Hughie's. Progress is kept in the browser (`gtsj.save`).

@@ -305,12 +305,13 @@
   <div id="pedals"><div class="ped brake" data-k="arrowdown">BRAKE</div><div class="ped gas" data-k="arrowup">GO</div></div>
   <div class="tb" data-k="shift" id="tbBoost">BOOST</div>
   <div class="tb" data-k=" " id="tbDrift">DRIFT</div>
-  <div class="tb" data-k="h" id="tbHorn">HORN</div>
+  <div class="tb" data-k="h" id="tbHorn">HIT</div>
   <div class="tb yock" data-k="y" id="tbYock">IN/OUT</div>
   <div class="tb xs" data-k="p" style="left:calc(50% - 75px);top:8px">II</div>
   <div class="tb xs" data-k="r" style="left:calc(50% - 23px);top:8px">R</div>
   <div class="tb xs" data-k="n" style="left:calc(50% + 29px);top:8px" id="tbMute">🔊</div>
   <div class="tb xs" data-k="m" style="left:calc(50% + 81px);top:8px">MAP</div>
+  <div class="tb xs" data-k="e" style="left:calc(50% + 133px);top:8px">USE</div>
 </div>
 
 <div id="boot">Loading…</div>
@@ -688,10 +689,12 @@ function triAt(x, y) {
 const slopeH = (x, y) => { if (!TH0) return groundH(x, y); const w = triAt(x, y); return TH0[w[0]] * w[3] + TH0[w[1]] * w[4] + TH0[w[2]] * w[5]; };
 let DECK = null;   // Inishyock: the pier and quays standing over the terrain (x, y) => height
 function meshH(x, y) { const w = triAt(x, y); return TH[w[0]] * w[3] + TH[w[1]] * w[4] + TH[w[2]] * w[5]; }
-function groundH(x, y) { if (SHORE) { const l = SHORE.level(x, y); if (l !== null) return l; } return DECK ? Math.max(meshH(x, y), DECK(x, y)) : meshH(x, y); }
+function groundH(x, y) { if (x > 50000) return ROAM ? ROAM.floor(x, y) : 0;   // (out there is where the insides of buildings are kept: game/interiors.js)
+  if (SHORE) { const l = SHORE.level(x, y); if (l !== null) return l; } return DECK ? Math.max(meshH(x, y), DECK(x, y)) : meshH(x, y); }
 // the smooth (drawn) normal there, as [nx, ny, nz] (shared)
 const _gn = [0, 1, 0];
 function groundN(x, y) {
+  if (x > 50000) { _gn[0] = _gn[2] = 0; _gn[1] = 1; return _gn; }
   if (SHORE && SHORE.level(x, y) !== null) { _gn[0] = _gn[2] = 0; _gn[1] = 1; return _gn; }
   const w = triAt(x, y), nx = TNRM[w[0] * 2] * w[3] + TNRM[w[1] * 2] * w[4] + TNRM[w[2] * 2] * w[5], nz = TNRM[w[0] * 2 + 1] * w[3] + TNRM[w[1] * 2 + 1] * w[4] + TNRM[w[2] * 2 + 1] * w[5];
   const l = Math.hypot(nx, 1, nz); _gn[0] = nx / l; _gn[1] = 1 / l; _gn[2] = nz / l; return _gn;
@@ -1575,7 +1578,7 @@ function padStep(P, g) {
   } else {
     if (hit('pause')) onPress('p');
     const car = TWO ? humans[P.slot] : player;   // in 1-player either controller drives Dezzie
-    if (ROAM) { if (state === 'race' && !paused && ROAM.pad(hit) === 'horn') horn(player); if (hit('mute')) toggleMute(); P.prev = now1; return; }
+    if (ROAM) { if (state === 'race' && !paused && ROAM.pad(hit, P, dx, dy) === 'horn') horn(player); if (hit('mute')) toggleMute(); P.prev = now1; return; }
     if (car && state === 'race' && !paused && hit('reset')) resetHuman(car);
     if (car && !paused && hit('yock')) yock(car);
     if (car && !paused && hit('horn')) horn(car);
@@ -5045,7 +5048,7 @@ PICK = makePicker({ THREE, renderer, MAP_ID, usual: [THEME.p1, THEME.p2], people
   } });
 for (const k of [0, 1]) { const p = PICK.chosen(k); if (p) await loadVeh(p.veh.model); }
 ROAM = (await import('./game/roam.js')).makeRoam({ THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
-  makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
+  makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, makeNav, cond: COND, WX, SND, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
   bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
   G: { get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
     clear() { traffic = []; bales = []; potholes = []; particles = []; texts = []; skids = []; raceTime = 0; finishDelay = lateT = 0; TRIAL = null; } } });
