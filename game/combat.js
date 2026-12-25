@@ -1,5 +1,5 @@
 // Weapons and fighting. What Dezzie can lay his hands on, how he aims it, what flies out of it and what that does to people, cars and
-// walls; and the people who take exception. Nobody dies: they're flattened, they huff, they get up.
+// walls; and the people who take exception. Most of them huff and get up; who doesn't is game/gore.js's business.
 // The models, splats, smoke and sparks are in game/combat-gear.js. Heights here are the world's own (ground included), except where it says.
 import { makeGear } from './combat-gear.js';
 import { GUNS, RAYS, HELD, CRIES, THUD } from './gore-gear.js';   // (the serious ones: game/gore.js sees to what they do)
@@ -442,7 +442,7 @@ export function makeCombat(R) {
     walk(dt, i) {
       lastIn = i; if (dash.t <= 0) return false; const m = me(), f = R.foot, x = f.x, y = f.y, v = 330 * (0.4 + dash.t / 0.26 * 0.8); m.x = x; m.y = y; R.step(m, Math.cos(dash.a) * v * dt, Math.sin(dash.a) * v * dt, 7); if (R.inRiver(m.x, m.y, 4) && !R.inRiver(x, y, 4) || !R.inB(m.x, m.y)) { m.x = x; m.y = y; } f.vx = (m.x - x) / Math.max(dt, 1e-3); f.vy = (m.y - y) / Math.max(dt, 1e-3); f.x = m.x; f.y = m.y; m.wait = 0; return true;
     },
-    key(k) { if (R.busy()) return false; if (R.car && /^[1-9]$/.test(k)) { const w = WEAPONS[+k - 1]; if (!choose(w.id)) stripT = 2; return true; } if (R.car && k === 'g') { ctl.fireHit = true; return true; } if (k === 'x') { if (SV.cur !== 'fists') { last = SV.cur; choose('fists'); } else if (last && has(last)) choose(last); else cycle(1); return true; } return false; },
+    key(k) { if (R.busy()) return false; if (R.car && k === '0') { const l = owned().filter(w => w.slot === 10); if (l.length) choose(l[(l.findIndex(w => w.id === SV.cur) + 1) % l.length].id); else stripT = 2; return true; } if (R.car && /^[1-9]$/.test(k)) { const w = WEAPONS[+k - 1]; if (!choose(w.id)) stripT = 2; return true; } if (R.car && k === 'g') { ctl.fireHit = true; return true; } if (k === 'x') { if (SV.cur !== 'fists') { last = SV.cur; choose('fists'); } else if (last && has(last)) choose(last); else cycle(1); return true; } return false; },
     pad(hit, down1) { if (R.car) { if (down1(13)) ctl.fireHit = true; if (down1(10)) cycle(1); } return false; },
     hud, hint,
   };
