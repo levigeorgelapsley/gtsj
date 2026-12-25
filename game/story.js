@@ -57,7 +57,7 @@ export function makeStory(R) {
       ], outro: [['Nuala', 'Fifteen hundred euro in biscuits, Dezzie. What\'ll ye do with it all?'], ['Dezzie', 'Put the kettle on.']] },
   ];
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const roomy = c => !!c && !c.bike && c.type !== 'tractor' && !(c.veh && ['racer', 'tourer', 'vintage', 'quad', 'honda50', 'tractor'].includes(c.veh.id));
+  const roomy = c => !!c && !c.bike && !c.boat && !c.air && c.type !== 'scooter' && c.type !== 'trolley' && c.type !== 'tractor' && !(c.veh && ['racer', 'tourer', 'vintage', 'quad', 'honda50', 'tractor'].includes(c.veh.id));
   R.nearVan = () => { const v = G.cars.filter(c => c.type === 'van' && !c.ai && !c.copOn && !c.dead).sort((a, b) => dist(a, P.post) - dist(b, P.post))[0]; const c = v && dist(v, P.post) < 700 ? v : (() => { const k = R.kerb(P.post.x / S, P.post.y / S, 21); const c = R.spawn('van', k.x, k.y, k.a, {}); return c; })(); c.story = true; return c; };
   R.nearestSeat = () => { const h = R.human(); return G.cars.filter(c => roomy(c) && !c.dead && !c.ai && !c.copOn && !(c.sunk > 0)).sort((a, b) => dist(a, h) - dist(b, h))[0] || h; };
   R.stand = (p, k) => { if (p && k) Object.assign(p, { gone: false, x: k.x, y: k.y, post: { x: k.x, y: k.y }, state: 'walk', z: 0, wait: 1, face: Math.atan2(k.ry - k.y, k.rx - k.x), say: null, hits: 0 }); };

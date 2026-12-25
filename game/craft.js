@@ -61,7 +61,8 @@ export function makeCraft(R) {
     }
     const up = (s - c.zz) / max(dt, 1e-3), was = c.climb; c.rampS = slope;
     // the ground's gone from under it: off the end of a ramp, off a roof, or over the brow of a hill going like the clappers
-    if (c.zz - s > 7 || (!ramp && c === R.car && v > 470 && was - up > 105 && was > 20)) { c.vz = clamp(was, -200, 420); c.alt = max(0.02, c.zz - s); c.zz += c.vz * dt; c.airT = 0; c.airD = 0; c.pit = c.pitG || 0; c.rol = 0; c.raised = false; c.rampS = 0; if (c === R.car && c.vz > 110) { sfx('valve', { g: 0.7, rate: 0.8 }); } return; }
+    const brow = !c.raised || c.zz - s <= 7; if (!brow || (!ramp && c === R.car && v > 600 && was - up > 150 && was > 30)) { c.vz = clamp(was, -200, brow ? 60 : 420);   // (only a wee hop over a brow: it's the ramps that throw ye)
+      c.alt = max(0.02, c.zz - s); c.zz += c.vz * dt; c.airT = 0; c.airD = 0; c.pit = c.pitG || 0; c.rol = 0; c.raised = false; c.rampS = 0; if (c === R.car && c.vz > 110) { sfx('valve', { g: 0.7, rate: 0.8 }); } return; }
     c.climb = ramp ? slope * (c.vx * cos(c.angle) + c.vy * sin(c.angle)) : was + (up - was) * min(1, dt * 9); c.zz = s; c.raised = s - groundH(c.x, c.y) > 1 && !(s === 0); c.pitG = atan2(c.climb, max(v, 60));
   }
   const nearRamp = c => { for (const r of RAMPS) if (abs(c.x - r.x) < 190 && abs(c.y - r.y) < 190) return true; return false; };
@@ -181,7 +182,7 @@ export function makeCraft(R) {
     // how she sits: bow up as she climbs over her own wave, then level and light on top of it; leaning into a turn
     const hump = c.plane * (s < 0.45 ? s / 0.45 : max(0.32, 1 - (s - 0.45) * 1.3)) * (up ? 1 : 0.4); c.trim = lerp(c.trim || 0, hump * 0.17 + (c.aground ? 0.07 : 0), min(1, dt * 2.4)); c.heel = lerp(c.heel || 0, c.steer * s * 0.3 * min(1, c.plane + 0.3), min(1, dt * 3)); 
     c.hopV = (c.hopV || 0) - 260 * dt; c.lift = (c.lift || 0) + c.hopV * dt; const rest = c.plane * s * 2.2; if (c.lift < rest) { if (c.hopV < -60) { sfx('splash', { x: c.x, y: c.y, g: clamp(-c.hopV / 240, 0.1, 0.5), rate: 1.5, gap: 0.2 }); wash(c, 8); if (c === R.car) c.shake = max(c.shake || 0, 3); } c.lift = rest; c.hopV = 0; if (s > 0.62 && c.plane > 0.4 && Math.random() < dt * 1.9 * s) c.hopV = rand(45, 105) * s; }
-    if (s > 0.12 && !c.aground) { c.foamT = (c.foamT || 0) - hypot(c.vx, c.vy) * dt; if (c.foamT <= 0) { c.foamT = 10; const b = -c.len * 0.46; for (const k of c.mass > 3 ? [-1, 0, 1] : [-0.6, 0.6]) foam(c.x + hx * b - hy * k * c.wid * 0.4, c.y + hy * b + hx * k * c.wid * 0.4, 8 + s * 10, 2.4 + s * 2.6, -hy * k * 15 * s, hx * k * 15 * s); } if (Math.random() < s * 0.9) wash(c, 1 + (s > 0.6 ? 1 : 0)); }
+    if (s > 0.12 && !c.aground) { c.foamT = (c.foamT || 0) - hypot(c.vx, c.vy) * dt; if (c.foamT <= 0) { c.foamT = 10; const b = -c.len * 0.46; for (const k of c.mass > 3 ? [-1, 0, 1] : [-0.6, 0.6]) foam(c.x + hx * b - hy * k * c.wid * 0.4, c.y + hy * b + hx * k * c.wid * 0.4, 8 + s * 10, 2.4 + s * 2.6, -hy * k * 15 * s, hx * k * 15 * s); } if (Math.random() < s * 0.9 * min(1, c.plane * 2)) wash(c, 1 + (s > 0.6 ? 1 : 0)); }
     c.topKmh = max(c.topKmh || 0, hypot(c.vx, c.vy) * 0.19); c.idleT = 0; c.pvx = c.vx; c.pvy = c.vy; bob(c);
   }
   function wash(c, n) { const hx = cos(c.angle), hy = sin(c.angle); for (let k = 0; k < n; k++) { const s = Math.random() < 0.5 ? -1 : 1, f = c.len * rand(0.05, 0.38), w = c.wid * 0.45; puff(c.x + hx * f - hy * s * w, c.y + hy * f + hx * s * w, 1, Math.random() < 0.5 ? '#e8f4f8' : '#bfe3ff', 60 + abs(c.speed) * 0.12, 2.8, 0.55, 420, 'drop', 3); } }
@@ -202,9 +203,9 @@ export function makeCraft(R) {
     c.thr = c.thr || 0; const want = !on ? 0 : up ? up : dn ? 0 : fly ? 0.62 : 0; c.thr += (want - c.thr) * min(1, dt * (dn ? 2.4 : 1.6)); c.spin = clamp((c.spin || 0) + (on ? dt * 0.7 : -dt * 0.25), 0, 1);
     const v = max(0, c.speed), x0 = c.x, y0 = c.y; let turn, lift;
     if (gy) {
-      const top = c.maxSpeed * sick * (up ? 1 : dn ? 0 : 0.5), a = up ? c.accel : dn ? 230 : 70; if (fly) c.speed += clamp(top - c.speed, -a * dt, a * dt); else c.speed += up ? c.accel * c.spin * up * dt : 0;
+      const top = c.maxSpeed * sick * (up ? 1 : dn ? 0 : 0.5), a = up ? c.accel : dn ? 230 : 70; if (fly) c.speed += clamp(top - c.speed, -a * dt, a * dt); else if (up && c.speed < top * 0.7) c.speed += c.accel * c.spin * up * dt;
       lift = clamp(v / 70, 0, 1) * c.spin; turn = c.turn * (0.45 + 0.55 * min(1, v / 140));
-      const sink = v < 60 && !P ? dn ? -95 : -46 : 0, vt = P > 0 ? P * 185 * (0.45 + 0.55 * lift) * sick : P < 0 ? P * 210 : sink - (sick < 1 ? 40 : 0); if (fly || (P > 0.1 && v > 62 && c.spin > 0.9)) c.vz += (vt - c.vz) * min(1, dt * 2.2);
+      const sink = v < 60 && !P ? dn ? -95 : -46 : 0, vt = P > 0 ? P * 185 * (0.45 + 0.55 * lift) * sick : P < 0 ? P * 210 : sink - (sick < 1 ? 40 : 0); if (fly) c.vz += (vt - c.vz) * min(1, dt * 2.2); else if (P > 0.1 && v > 62 && c.spin > 0.9) c.vz = 20 + 30 * P;
     } else {
       const stall = 205, q = clamp((v - stall * 0.72) / (stall * 0.5), 0, 1), top = c.maxSpeed * sick; c.speed += (c.accel * c.thr - c.accel * (v / top) * (v / top) * 1.02) * dt; lift = q; turn = c.turn * (0.35 + 0.65 * q);
       if (fly) { c.speed -= c.vz * 0.42 * dt; const vt = (P > 0 ? P * min(0.42 * v, 250) : P < 0 ? P * min(0.62 * v + 40, 420) : 0) * q - (1 - q) * 190 - (sick < 1 ? 45 : 0); c.vz += (vt - c.vz) * min(1, dt * (1.2 + q * 1.4)); if (q < 0.35) { c.speed += 55 * dt; if (mine && !(c.stallT > 0)) { c.stallT = 1.2; R.synth({ type: 'square', f0: 620, f1: 610, t: 0.35, g: 0.05 }); } } }
@@ -286,7 +287,7 @@ export function makeCraft(R) {
   const told = {}; let tip = 0;
   const padOn = () => E.pads.some(p => p.used), say = (key, pad, touch) => E.TOUCH() ? touch : padOn() ? pad : key;
   function hint() {
-    const c = R.car; if (!c || R.down) return null; if (c.towing) return '{press}: let go the rope'; if (c.air) { if (c.hp <= 0) return null; if (c.alt < 1 && abs(c.speed) > (c.air === 'gyro' ? 62 : 205)) return say('SHIFT: up!', 'Pull the stick back: up!', 'BOOST: up!'); if (tip > 0 || (c.alt < 1 && abs(c.speed) < 30)) return say('W go · A D turn · SHIFT up · SPACE down', 'RT go · stick turns, pull back to climb', 'GO · BOOST up · DRIFT down') + (c.type === 'duster' && c.alt > 5 ? say(' · H slurry', ' · horn: slurry', ' · HIT: slurry') : ''); return null; }
+    const c = R.car; if (!c || R.down) return null; if (c.towing) return '{press}: let go the rope'; if (c.air) { if (c.hp <= 0) return null; if (c.alt < 1 && abs(c.speed) > (c.air === 'gyro' ? 62 : 205)) return say('SHIFT: up!', 'Pull the stick back: up!', 'BOOST: up!'); if (tip > 0 || (c.alt < 1 && abs(c.speed) < 30)) return say('W go · A D turn · SHIFT up · SPACE down', 'Left stick: turn, pull back to climb, push to come down', 'GO · BOOST up · DRIFT down') + (c.type === 'duster' && c.alt > 5 ? say(' · H slurry', ' · horn: slurry', ' · HIT: slurry') : ''); return null; }
     if (c.boat) return c.aground > 0 ? say('Aground. S: back her off', 'Aground. Back her off', 'Aground. BRAKE: back her off') : null; const o = hookable(c); return o ? `{press}: put a rope on ${o.name}` : null;
   }
 
@@ -336,10 +337,10 @@ export function makeCraft(R) {
   // ================================================================ where they're left
   let spots = null;
   function findSpots() {
-    const out = [], P = R.PLACES, put = (k, x, y, a, o) => out.push([k, x, y, a, o]), wet = (x, y) => inRiver(x, y, -34) && hypot(x, y) < 1e6;
-    if (P.pier?.moor) { const m = P.pier.moor, ca = cos(m.a), sa = sin(m.a), px = P.pier.x - ca * 60, py = P.pier.y - sa * 60, at = (u, v) => [px + ca * u - sa * v, py + sa * u + ca * v]; for (const [k, l] of [['speedboat', [[400, -90], [430, 95], [500, 100]]], ['trawler', [[380, 96], [330, 96], [450, 120]]], ['currach', [[230, -84], [280, -90], [230, 90]]]]) { const q = l.map(([u, v]) => at(u, v)).find(([x, y]) => wet(x + ca * 50, y + sa * 50) && wet(x - ca * 50, y - sa * 50)); if (q) put(k, q[0], q[1], m.a); } }
+    const out = [], P = R.PLACES, put = (k, x, y, a, o) => out.push([k, x, y, a, o]), wet = (x, y) => inRiver(x, y, -34);
+    if (P.pier?.moor) { const m = P.pier.moor, ca = cos(m.a), sa = sin(m.a), px = P.pier.x - ca * 60, py = P.pier.y - sa * 60, at = (u, v) => [px + ca * u - sa * v, py + sa * u + ca * v]; for (const [k, l] of [['speedboat', [[350, -90], [400, -90], [600, 100]]], ['trawler', [[480, -125], [600, 104], [380, 150]]], ['currach', [[235, -84], [280, -90], [230, 120]]]]) { const q = l.map(([u, v]) => at(u, v)).find(([x, y]) => wet(x + ca * SPEC[k].len * 0.55, y + sa * SPEC[k].len * 0.55) && wet(x - ca * SPEC[k].len * 0.55, y - sa * SPEC[k].len * 0.55)); if (q) put(k, q[0], q[1], m.a); } }
     if (!out.length) { const f = P.foyle || { x: -741, y: -2421 }, q = E.riverNear(f.x, f.y), a = atan2(q.y - f.y, q.x - f.x), n = { x: q.x, y: q.y }; let d = 0; while (d < 6000 && !inRiver(f.x + cos(a) * d, f.y + sin(a) * d, -30)) d += 10; const ex = f.x + cos(a) * d, ey = f.y + sin(a) * d, along = a + PI / 2; let u = 0; for (const [k, l, o] of [['currach', 110, 30], ['speedboat', 130, 38], ['trawler', 190, 62]]) { let x = ex + cos(along) * u, y = ey + sin(along) * u, g = 0; const inn = (x, y) => [-1, 0, 1].every(s => inRiver(x + cos(along) * s * l * 0.4, y + sin(along) * s * l * 0.4, -o)); while (!inn(x, y) && g++ < 60) { x += cos(a) * 6; y += sin(a) * 6; } put(k, x, y, along); u += l; } }
-    const st = P.airstrip?.strip; if (st) { const ca = cos(st.a), sa = sin(st.a), at = (u, v) => [st.x + ca * u - sa * v, st.y + sa * u + ca * v]; put('duster', ...at(40, 0), st.a); put('gyro', ...at(70, min(st.w * 0.36, 115)), st.a); } else { const f = field(); if (f) { put('duster', f.x, f.y, f.a); put('gyro', f.x - sin(f.a) * 120, f.y + cos(f.a) * 120, f.a); } }
+    const st = P.airstrip?.strip; if (st) { const ca = cos(st.a), sa = sin(st.a), at = (u, v) => [st.x + ca * u - sa * v, st.y + sa * u + ca * v]; put('duster', ...at(40, 0), st.a); put('gyro', ...at(70, min(st.w * 0.36, 115)), st.a); } else { const f = field(); if (f) { put('duster', f.x, f.y, f.a); put('gyro', f.x + cos(f.a) * 90 - sin(f.a) * 140, f.y + sin(f.a) * 90 + cos(f.a) * 140, f.a); } }
     for (const [k, p, dx, dy] of [['ambulance', 'health', 6, 4], ['scooter', 'chapel', -8, 5], ['scooter', 'health', -10, 0], ['trolley', 'chipper', 10, 6], ['trolley', 'bingo', -10, 8], ['lorry', 'west', 20, 10]]) { const q = P[p] && R.kerb(P[p].x / S + dx, P[p].y / S + dy, k === 'lorry' ? 27 : 20); if (q) put(k, q.x, q.y, q.a); }
     return out;
   }
@@ -357,6 +358,6 @@ export function makeCraft(R) {
     for (const r of TEST) { const g = new THREE.BufferGeometry(), c = cos(r.a), s = sin(r.a), q = (u, v, t) => { const x = r.x + c * u - s * v, y = r.y + s * u + c * v; return [x, groundH(x, y) + (t ? (u / r.l + 0.5) * r.h + 0.6 : -2), y]; }, L = r.l / 2, W = r.w / 2, A = q(-L, -W, 1), B = q(L, -W, 1), C1 = q(L, W, 1), D = q(-L, W, 1), b = q(L, -W, 0), c1 = q(L, W, 0), a0 = q(-L, -W, 0), d0 = q(-L, W, 0); g.setAttribute('position', new THREE.Float32BufferAttribute([A, C1, B, A, D, C1, B, C1, c1, B, c1, b, A, B, b, A, b, a0, D, c1, C1, D, d0, c1].flat(), 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#a9824a', side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; scene.add(m); }
   }
 
-  const api = { spawn: make, dent, thump, burst, repair, mend, fitted, rise, over, under, fly, show, view, horn, noExit, ashore, update, draw, hud, hint, use, surf, settle, unhitch, hookable, TEST, reset() { tip = 0; fog.k = 1; } };
+  const api = { spawn: make, dent, thump, burst, repair, mend, fitted, rise, over, under, fly, show, view, horn, noExit, ashore, update, draw, hud, hint, use, surf, settle, unhitch, hookable, findSpots, TEST, reset() { tip = 0; fog.k = 1; } };
   return api;
 }
