@@ -889,7 +889,7 @@ const rectOK = (b, minRoad) => !rectClash(b, minRoad);
   const WALLS = ['#efece4', '#e9e3d3', '#f3eedd', '#e4e1da', '#d9d4c7', '#efe2bd', '#e8d9b0', '#dfe6e8', '#f0dcd2', '#e3ead9', '#c9c1b0', '#f2efe6'];
   const generic = THEME.urban ? [['CAFÉ', '#2e5e3a'], ['BOTTLE STORE', '#7a1d1d'], ['FISH & CHIPS', '#d4a017'], ['BIOSCOPE', '#6a4a8a'], ['BARBER', '#2a4f8a'], ['HOTEL', '#c94f2a'], ['GARAGE', '#4a4a4a'], ['RECORDS', '#b0306a'], ['BUTCHERY', '#8a2a2a'], ['SURF SHOP', '#1d6a8a']]
     : [['PUB', '#2e5e3a'], ['SHOP', '#c94f2a'], ['CHIPPER', '#d4a017'], ['BOOKIES', '#7a1d1d'], ['BARBER', '#2a4f8a'], ['HALL', '#6a4a8a'], ['GARAGE', '#4a4a4a']];
-  if (BIG) STREAM.makeHouses({ F: MD, SIDE, buildings, VILLAGES, ROOFS, WALLS, hash, groundH, roadEdge, sideClear, onSide });
+  if (BIG) STREAM.makeHouses({ F: MD, SIDE, water: WATER, buildings, VILLAGES, ROOFS, WALLS, hash, groundH, roadEdge, sideClear, onSide });
   const real = BIG ? [] : OSM_BUILDINGS.map(([x, y, w, h, a, kind, label, lv, roof, dm, paint], k) => {
     const gx = x * S, gy = y * S, [i] = nearestIdx(gx, gy), p = T[i];
     const vi = VILLAGES.findIndex(v => Math.hypot(gx - v.x, gy - v.y) < v.r * 1.5);
@@ -4257,7 +4257,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
 let treeLeaves = null, canopyHi = null, canopyLo = null;
 // the rest of the big map, as he comes to it (the picture of the whole of it, and all the far country, are made here)
 const STR = BIG ? STREAM.makeStream({ THREE, F: MD, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, demH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water: WATER, bridges: BRIDGES, STATIC: { trees, loop: { code: 1, fl: 0, hw: 85, pts: T.concat(T[0]) } }, ...LANDS, HS, VILLAGES, signs, street: STREET, foliage: () => foliage }) : null;
-if (BIG) { const m = new Mesher(); BRIDGES.body(m, col, meshH, buildings); const b = new THREE.Mesh(m.geo(), vcMat({ flatShading: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); b.castShadow = b.receiveShadow = true; b.renderOrder = -48; b.name = 'bridges'; scene.add(b); }
+if (BIG) { const m = new Mesher(); BRIDGES.body(m, col, meshH, buildings, onSide); const b = new THREE.Mesh(m.geo(), vcMat({ flatShading: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); b.castShadow = b.receiveShadow = true; b.renderOrder = -48; b.name = 'bridges'; scene.add(b); }
 const treesBy = BIG ? STR.treesBy : () => trees;   // the trees that could be touching anything round about x, y
 if (REAL) {   // the realistic ones: six species, leafy hedges, long grass and weeds on the verges
   const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
