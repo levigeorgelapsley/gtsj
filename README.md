@@ -1,0 +1,37 @@
+# Grand Theft St Johnston
+
+An open-world browser game (three.js, no build step) set in St Johnston and Carrigans, Co. Donegal, on their real roads.
+They've cut Dezzie Rodgers' pension again, so he's taking it out of the parish one borrowed vehicle at a time.
+
+To play it, open `index.html` through any web server.
+
+| | Keyboard and mouse | Controller (Xbox names) |
+|---|---|---|
+| Walk, drive | WASD or arrows | left stick; A goes, B brakes |
+| Run, boost | Shift | LB or LT (A also runs) |
+| Look about | mouse (click first) | right stick |
+| Get in, get out, steal it | F | Y |
+| A dig | click, or Q | X or B |
+| Jump, handbrake | Space | RB or RT |
+| Buy chips, horn | E, H | A, X |
+| Map, pause, mute | M, P, N | Back, Start, left stick click |
+
+Seven jobs, twenty lost bingo dabbers, five stars' worth of guards. Lose the guards by keeping out of sight, or with a
+respray at Wee Hughie's. Progress is kept in the browser (`gtsj.save`).
+
+## How it's put together
+
+It's built on the engine of Dezzie's Donegal Dash (`index.html`: map, vehicle physics, people, drawing, sound). Wherever the two
+games differ, that file asks `ROAM` first. The rest is in `game/`:
+
+- `roam.js`: Dezzie on foot, vehicles, traffic, guards, damage, the world's comings and goings
+- `story.js`: the jobs, as plain lists of steps, plus the chipper and the garage
+- `roamhud.js`: radar, big map and everything else on the screen
+- `graph.js`: the road network and route finding
+
+`tools/roam-test.js` has test scripts that play the game faster than real time (needs `?debug=1`).
+
+## Credits
+
+Roads, river and village layout: map data © OpenStreetMap contributors (ODbL). Hills: Copernicus WorldDEM-30, credited in full on the
+title screen. Sounds: `sound/credits.html`. The characters and everything they get up to are made up.
