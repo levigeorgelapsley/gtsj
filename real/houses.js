@@ -11,6 +11,7 @@
 //   bungalow  single storey, wide windows, hipped roof, a panel of stone by the door
 //   shed      profiled metal
 
+import { panesSheet } from './panes.js';
 class Batch {
   constructor() { this.p = []; this.n = []; this.t = []; this.c = []; }
   tri(a, b, c, n, ua, ub, uc, ca, cb = ca, cc = ca) {   // wound so it faces along n
@@ -57,10 +58,16 @@ function profiledSheet(THREE) {   // box-profile cladding
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+// the colours and size of one front as it's built below, for drawing it from a distance (game/farhouses.js)
+const WALLS = ['#f1efe8', '#ece7d8', '#f3efe2', '#e6dfc9', '#dcd8cc', '#e9d9ae', '#cfd8d6', '#e2c9b4', '#f1efe8', '#c9d3c0', '#ded0a2', '#b9c6cf'], SLATES = ['#8f959c', '#7f858c', '#9a9c9e', '#868078'];
+export function fronts(b, hash) {
+  const { L, D, street } = b.front, h = k => hash((b.x | 0) + k * 17, (b.y | 0) - k * 5), two = b.levels > 1, lv1 = Math.min(b.tall ? 6 : 3, b.levels), hw = two ? 10 + lv1 * 34 : 43, bung = !two && b.roofShape === 1, depth = D > 104 && b.roofShape !== 2 ? 80 : D, stone = b.label === 'HALL' || (two && !b.label && !b.wing && h(2) < 0.13), n = two && street && !stone && !b.plain ? Math.max(1, Math.round(L / 92)) : 1, hip = bung && L > depth * 1.05 ? depth * 0.5 : 0, out = [];
+  for (let k = 0; k < n; k++) out.push({ u0: L * k / n, u1: L * (k + 1) / n, hw, depth, rise: b.roofShape === 2 ? 0 : Math.min(two ? 34 : 30, depth * 0.37), hip, lv: lv1, wall: stone ? '#a39d90' : b.paint ? b.paint : !two && !bung ? '#f0eee6' : WALLS[Math.floor(h(21 + k * 11) * WALLS.length) % WALLS.length], roof: b.slate ? b.slate : hip ? '#8a7a70' : SLATES[Math.floor(h(3) * 4) % 4], chim: !b.wing }); return out;
+}
 let MATS = null, CONTACT = null, count = 0;   // the materials, shared by every neighbourhood
 export function buildHouses(o) { const g = housesInTurn(o); for (;;) { const r = g.next(); if (r.done) return r.value; } }
 // the same a few houses at a time (it stops for breath every so often). signW: how wide the name boards are painted
-export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 1024 }) {
+export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 1024, dress = null, weather = null }) {
   const col = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   const B = { render: new Batch(), stone: new Batch(), slate: new Batch(), trim: new Batch(), open: new Batch(), metal: new Batch() };
   const signs = [], contact = { p: [], a: [] };
@@ -70,7 +77,7 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
   const SLATE = ['#8f959c', '#7f858c', '#9a9c9e', '#868078'].map(col), WHITE = col('#e9e7e0'), DARK = col('#26282a'), POT = col('#b06a45'), CONC = col('#a9a69d');
   const UP = [0, 1, 0], DN = [0, -1, 0], Z = [0, 0], uv0 = [Z, Z, Z, Z];
 
-  for (const { b, ox, oz, tx, tz, nx, nz, L, D, base, lo, street } of list) {
+  for (const { b, ox, oz, tx, tz, nx, nz, L, D, base, lo, street, yard = 0 } of list) {
     if (++count % 3 === 0) yield;
     const h = k => hash((b.x | 0) + k * 17, (b.y | 0) - k * 5), pick = (a, k) => a[Math.floor(h(k) * a.length) % a.length];
     // the building's own frame: u along the front, y up from the floor, o out from the front wall (inside is negative)
@@ -106,6 +113,7 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
         bt.quad(at(q.s0, q.y0, 0), at(q.s0, q.y1, 0), at(q.s0, q.y1, d), at(q.s0, q.y0, d), side, uvR, r); bt.quad(at(q.s1, q.y0, 0), at(q.s1, q.y1, 0), at(q.s1, q.y1, d), at(q.s1, q.y0, d), side.map(v => -v), uvR, r);
         bt.quad(at(q.s0, q.y1, 0), at(q.s1, q.y1, 0), at(q.s1, q.y1, d), at(q.s0, q.y1, d), DN, uvR, mul(c, 0.5)); bt.quad(at(q.s0, q.y0, 0), at(q.s1, q.y0, 0), at(q.s1, q.y0, d), at(q.s0, q.y0, d), UP, uvR, r);
         const u0 = cx + (q.flip ? 0.248 : 0.002), u1 = cx + (q.flip ? 0.002 : 0.248);
+        if (q.blank) { B.trim.quad(at(q.s0, q.y0, d), at(q.s1, q.y0, d), at(q.s1, q.y1, d), at(q.s0, q.y1, d), n, uv0, q.blank); continue; }   // (a barn door)
         B.open.quad(at(q.s0, q.y0, d), at(q.s1, q.y0, d), at(q.s1, q.y1, d), at(q.s0, q.y1, d), n, [[u0, cy + 0.003], [u1, cy + 0.003], [u1, cy + 0.497], [u0, cy + 0.497]], q.c || [1, 1, 1]);
       }
     };
@@ -146,6 +154,7 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
       }
     }
 
+    if (b.shed && dress && dress.shed({ B, b, P, Nn, box, wall, front, backW, sideW, roof, gable, h, pick, L, D, lo, F, K, Lft, Rgt, UP, DN })) continue;
     if (b.shed) {   // profiled metal on a block base, a big sliding door
       const c = pick(['#6f8272', '#8b9499', '#7b5a4c', '#5f6f7c'].map(col), 1), hw = 48, rise = Math.min(26, D * 0.13), rc = mul(c, 0.85), sl = Math.hypot(D / 2, rise) / 30, dw = Math.min(60, L * 0.4);
       box(B.render, 0, L, lo, 12, -D, 0, col('#a5a39b'), 28); box(B.metal, 0.5, L - 0.5, 12, hw, -D + 0.5, -0.5, c, 30);
@@ -160,6 +169,7 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
     const flat = b.roofShape === 2, stone = b.label === 'HALL' || (two && !b.label && !b.wing && h(2) < 0.13), shop = !!b.label && !b.plain && b.label !== 'HALL' && b.label !== 'SCHOOL';
     const terr = two && street, n = terr && !stone && !b.plain ? Math.max(1, Math.round(L / 92)) : 1, hip = bung && L > depth * 1.05 ? depth * 0.5 : 0;
     const sl = pick(SLATE, 3), wt = stone ? B.stone : B.render, ws = stone ? 34 : 28;
+    const doors = []; let wall0 = WHITE;
     for (let k = 0; k < n; k++) {
       const u0 = L * k / n, u1 = L * (k + 1) / n, w = u1 - u0, mid = (u0 + u1) / 2, hk = j => h(j + k * 11 + 20), of = (a, j) => a[Math.floor(hk(j) * a.length) % a.length];
       const wc = stone ? col('#c8c4ba') : b.paint ? col(b.paint) : !two && !bung ? col('#f0eee6') : of(WALL, 1), pl = stone ? null : of(PLINTH, 2), dc = of(DOOR, 3), shopU = shop && k === 0, sash = terr || stone;
@@ -183,29 +193,32 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
       } else if (b.wing) row(two ? 9.5 : 10.5, false);
       else {
         const d0 = doorAt - dw / 2, d1 = doorAt + dw / 2;
-        holes.push({ s0: d0, s1: d1, y0: 0.6, y1: 32, cell: hk(5) < 0.7 ? 5 : 7, c: dc, d: 3 }); box(B.trim, d0 - 3, d1 + 3, lo, 0.7, 0, 6, CONC);
+        holes.push({ s0: d0, s1: d1, y0: 0.6, y1: 32, cell: hk(5) < 0.7 ? 5 : 7, c: dc, d: 3 }); { const q = dress && P(doorAt, 0, 9), drop = q ? base - groundH(q[0], q[2]) : 0, m = drop > 5 ? Math.min(6, Math.ceil(drop / 4.6)) : 0;   // (on a slope: steps down to the street, and a rail if it's a long way)
+          if (!m) box(B.trim, d0 - 3, d1 + 3, lo, 0.7, 0, 6, CONC); else { const t = 3.4 + (street ? 0 : 1.6); for (let i = 0; i < m; i++) box(B.trim, d0 - 3, d1 + 3, lo - 6, 0.7 - i * drop / m, i ? 4 + i * t : 0, 4 + (i + 1) * t, mul(CONC, i % 2 ? 0.93 : 1)); if (drop > 13) for (const u of [d0 - 2.2, d1 + 2.2]) { const o = 4 + m * t - 1; box(B.trim, u - 0.5, u + 0.5, 0, 15, 1, 2, DARK); box(B.trim, u - 0.5, u + 0.5, -drop, 15 - drop, o - 1, o, DARK); for (const s of [1, -1]) B.trim.quad(P(u + s * 0.5, 14, 1), P(u + s * 0.5, 15.2, 1), P(u + s * 0.5, 15.2 - drop, o), P(u + s * 0.5, 14 - drop, o), s > 0 ? Rgt : Lft, uv0, DARK); B.trim.quad(P(u - 0.5, 15.2, 1), P(u + 0.5, 15.2, 1), P(u + 0.5, 15.2 - drop, o), P(u - 0.5, 15.2 - drop, o), UP, uv0, DARK); } } }
         if (stone || (sash && hk(6) < 0.45)) { const f = stone ? col('#d8d3c4') : wc.map((v, i) => Math.min(1, v * 0.5 + dc[i] * 0.55)); box(B.trim, d0 - 3, d0, 0, 34, 0, 0.8, f); box(B.trim, d1, d1 + 3, 0, 34, 0, 0.8, f); box(B.trim, d0 - 3, d1 + 3, 32, 35, 0, 1, f); }
         row(two ? 9.5 : 10.5, true);
         if (b.plain && b.label && k === 0) { const s = Math.min(w - 6, 24 + b.label.length * 4.4, 84); box(B.trim, doorAt - s / 2 - 1.5, doorAt + s / 2 + 1.5, 35.4, 43.4, 0, 1.2, mul(col(b.wall), 0.8)); signs.push({ label: b.label, p: P(doorAt, 39.4, 1.5), w: s, h: 7, n: F, bg: b.wall }); }
       }
-      for (let lv = 1; lv < lv1; lv++) row(10 + lv * 34, false);
+      for (let lv = 1; lv < lv1; lv++) row(10 + lv * 34, false); doors.push(doorAt); if (!k) wall0 = wc;
       front(wt, u0, u1, lo, hw, holes, wc, shopU ? null : pl, ws);
-      const bh = []; if (D === depth) for (const f of [0.28, 0.72]) for (let lv = 0; lv < lv1; lv++) bh.push({ s0: u0 + w * f - 8, s1: u0 + w * f + 8, y0: 12 + lv * 34, y1: 29 + lv * 34, cell: 2 });
+      const bh = []; if (D === depth) for (const f of dress && w > 170 ? Array.from({ length: Math.floor(w / 58) }, (_, i, a) => (i + 0.5) / Math.floor(w / 58)) : [0.28, 0.72]) for (let lv = 0; lv < lv1; lv++) bh.push({ s0: u0 + w * f - 8, s1: u0 + w * f + 8, y0: 12 + lv * 34, y1: 29 + lv * 34, cell: 2 });
       backW(wt, o0, u0, u1, lo, hw, bh, wc, pl, ws);
-      const gn = Math.floor(depth / 62), gw = depth > 100 ? Array.from({ length: gn * lv1 }, (_, i) => { const c = o0 * ((i % gn) + 0.5) / gn, y = 12 + Math.floor(i / gn) * 34; return { s0: c - 8, s1: c + 8, y0: y, y1: y + 18, cell: 2 }; }) : depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
+      const wide = dress && flat, gn = Math.floor(depth / (wide ? 44 : 62)), gh = wide ? 11 : 8, gw = depth > 100 ? Array.from({ length: gn * lv1 }, (_, i) => { const c = o0 * ((i % gn) + 0.5) / gn, y = 12 + Math.floor(i / gn) * 34; return { s0: c - gh, s1: c + gh, y0: y, y1: y + 18, cell: 2 }; }) : depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
       if (k === 0) { sideW(wt, u0, -1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u0, -1, o0, 0, hw, rise, wc, ws); }
       if (k === n - 1) { sideW(wt, u1, 1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u1, 1, o0, 0, hw, rise, wc, ws); }
-      if (flat) { box(B.trim, u0 - 2, u1 + 2, hw, hw + 5, o0 - 2, 2, mul(wc, 0.82)); box(B.trim, u0, u1, hw + 5, hw + 5.2, o0, 0, col('#77787a')); continue; }
+      if (flat) { box(B.trim, u0 - 2, u1 + 2, hw, hw + 5, o0 - 2, 2, mul(wc, 0.82)); box(B.trim, u0, u1, hw + 5, hw + 5.2, o0, 0, col('#77787a')); if (dress) dress.block({ B, box, h, hk, L, D, lo, hw, o0, u0, u1, w, doorAt, wc, lv1, shopU }); continue; }
       const rc = b.slate ? col(b.slate) : hip ? col('#8a7a70') : mul(sl, 0.92 + hk(9) * 0.16), rm = roof(u0, u1, o0, 0, hw, rise, rc, hip, [k === 0, k === n - 1]);
+      if (dress) dress.unit({ B, b, P, Nn, box, hk, L, D, lo, F, Lft, Rgt, UP, depth, rise, hw, two, terr, bung, stone, shopU, sash, hip, flat, u0, u1, k, n, w, mid, doorAt, holes, wc, dc, rc, yard });
       if (!b.wing) chimney(hip ? mid + w * 0.12 : u0 + (k ? 0 : 7), rm, hw + rise, wc, two ? 3 : 2); if (k === n - 1 && !hip && !b.wing && w > 62) chimney(u1 - 7, rm, hw + rise, wc, 2);
       if (n > 1 || h(9) < 0.6) box(B.trim, u1 - 3.1, u1 - 1.9, lo + 3, hw - 3, 0.1, 1.4, DARK);   // downpipe
-      if (stone) for (const u of [u0, u1]) for (let y = 0, j = 0; y < hw - 6; y += 7.5, j++) { const q = j % 2 ? 9 : 5.5; box(B.trim, u === u0 ? u0 - 0.4 : u1 - q, u === u0 ? u0 + q : u1 + 0.4, y, y + 6.6, -4, 0.5, col('#cfc9ba')); }
+      if (stone) for (const u of [u0, u1]) for (let y = 0, j = 0; y < hw - 6; y += 7.5, j++) { const q = j % 2 ? 9 : 5.5; box(B.trim, u === u0 ? u0 - 0.4 : u1 - q, u === u0 ? u0 + q : u1 + 0.4, y, y + 6.6, -4, 0.5, col(dress ? '#aba595' : '#cfc9ba')); }
       if (bung && w > 80) { const s0 = doorAt + dw / 2 + 2, hz = holes.filter(q => q.s0 > s0).sort((a, e) => a.s0 - e.s0)[0], s1 = Math.min(hz ? hz.s0 - 1.5 : u1 - 2, s0 + 20); if (s1 - s0 > 5) box(B.stone, s0, s1, 0, hw - 3, -0.5, 1, col('#cbbfae'), 30); }
       if (two && !terr && !stone && !shopU && w > 70) {   // a small porch with its own roof
         const a = doorAt - 13, z = doorAt + 13; for (const u of [a, z - 2]) box(B.trim, u, u + 2, lo, 33, 10, 12, WHITE);
         B.slate.quad(P(a - 2, 33, 14), P(z + 2, 33, 14), P(z + 2, 42, 0), P(a - 2, 42, 0), Nn(0, 1, 0.6), [[0, 0], [0.7, 0], [0.7, 0.4], [0, 0.4]], rc); box(B.trim, a - 2, z + 2, 31, 33.2, 11, 13.6, WHITE);
       }
     }
+    if (dress) dress.house({ B, b, P, Nn, box, h, L, D, lo, F, base, terr, street, n, doors, doorAt: doors[0], wc: wall0 });
     if (D !== depth) {   // the rear return: a lower wing running back, ridge the other way
       const wc = pick(WALL, 21), w = Math.min(74, L * 0.62), a = h(5) < 0.5 ? 0 : L - w, z = a + w, hr = two ? hw - 16 : hw - 5, rr = Math.min(rise - 5, w * 0.34), m = (a + z) / 2, st = o0 + 1;
       sideW(B.render, a, -1, -D, st, lo, hr, [], wc, null, 28); sideW(B.render, z, 1, -D, st, lo, hr, [], wc, null, 28);
@@ -219,6 +232,8 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
   const lam = o => new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true }, o));
   const mats = MATS = MATS || { render: lam({ map: tex.render, color: new THREE.Color(1.35, 1.35, 1.35) }), stone: lam({ map: tex.stone }), slate: lam({ map: tex.slate }), trim: lam(), metal: lam({ map: profiledSheet(THREE) }),
     open: new THREE.MeshStandardMaterial({ vertexColors: true, map: openingsSheet(THREE), roughness: 0.14, metalness: 0, envMapIntensity: 1.5 }) };
+  if (dress && !mats.fine) { mats.fine = true; mats.open.map.dispose(); mats.open.map = panesSheet(THREE); }   // (the village at the start is built before anybody's dressed: it gets the better windows too)
+  if (weather && !mats.worn) { mats.worn = true; for (const k of ['render', 'stone', 'slate', 'metal']) weather(mats[k], k); }
   const out = [];   // (this neighbourhood's meshes)
   for (const k in B) if (B[k].p.length) {
     const m = new THREE.Mesh(B[k].geo(THREE), mats[k]); m.name = 'real-' + k; m.castShadow = true; m.receiveShadow = true; scene.add(m); out.push(m);

@@ -308,15 +308,17 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
           vec3 fO = instanceMatrix[3].xyz; vec2 fD = normalize(cameraPosition.xz - fO.xz); vec3 fR = vec3(fD.y, 0.0, -fD.x);
           vec3 objectNormal = normalize(vec3(fD.x, 0.0, fD.y) * 0.75 + fR * position.x * 1.5 + vec3(0.0, position.y * 1.1 - 0.2, 0.0));` : '#include <beginnormal_vertex>')
         .replace('#include <begin_vertex>', mode === 'far' ? 'vec3 transformed = fR * position.x + vec3(0.0, position.y, 0.0);'
-          : mode === 'tree' ? `vec3 transformed = position; { vec2 o = instanceMatrix[3].xz; float w = position.y * position.y * 0.0016; transformed.x += w * sin(uTime * 1.1 + o.x * 0.01 + position.y); transformed.z += w * 0.8 * sin(uTime * 0.83 + o.y * 0.013 + position.x * 2.0); }`
+          : mode === 'tree' ? `vec3 transformed = position; { vec2 o = instanceMatrix[3].xz; float w = position.y * position.y * 0.0016; transformed.x += w * sin(uTime * 1.1 + o.x * 0.01 + position.y); transformed.z += w * 0.8 * sin(uTime * 0.83 + o.y * 0.013 + position.x * 2.0); ${live ? 'float lf = 0.014 * dot(position.xz, position.xz) / (0.4 + dot(position.xz, position.xz)); transformed += lf * vec3(sin(uTime * 2.9 + position.y * 9.0 + o.x), sin(uTime * 3.7 + position.x * 11.0), cos(uTime * 3.1 + position.z * 9.0 + o.y));' : ''} }`
           : '#include <begin_vertex>')
         .replace('#include <fog_vertex>', `#include <fog_vertex>\n ${mode === 'tree' || mode === 'far' ? 'vFd = 1.0 - smoothstep(uLod.x - uLod.y, uLod.x, distance(cameraPosition.xz, instanceMatrix[3].xz));' : mode === 'detail' ? 'vFd = 1.0 - smoothstep(uDet.x - uDet.y, uDet.x, distance(cameraPosition.xz, transformed.xz));' : ''}`);
       sh.fragmentShader = (fade ? 'varying float vFd;\n' : '') + sh.fragmentShader
         .replace('#include <map_fragment>', `${fade ? `if (${mode === 'far' ? `vFd > ${IGN}` : `vFd <= ${IGN}`}) discard;` : ''}\n vec4 sampledDiffuseColor = texture2D(map, vMapUv, ${mode === 'far' ? '-0.4' : '-0.8'}); diffuseColor *= sampledDiffuseColor;`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('saturate( dot( geometryNormal, directLight.direction ) )', 'saturate( dot( geometryNormal, directLight.direction ) * 0.74 + 0.26 )'));
+      // (on the big map: leaves with the sun behind them glow)
+      if (live) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n #if NUM_DIR_LIGHTS > 0\n { float th = saturate(dot(-normalize(vViewPosition), directionalLights[0].direction)); th *= th; reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.25, 1.2, 0.45) * th * th * smoothstep(0.0, 0.03, diffuseColor.g - diffuseColor.r) * 0.34; }\n #endif`);
     };
-    m.customProgramCacheKey = () => 'foliage-' + mode; return m;
+    m.customProgramCacheKey = () => 'foliage-' + mode + !!live; return m;
   };
 
   // ---- the near trees' shapes, and pictures of them for far away
@@ -348,8 +350,8 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
   const grow = (t, i, o) => {
     const nb = hash(Math.floor(t.x / 1300) + 501, Math.floor(t.y / 1300) + 77), h = hash(i, 77), mixes = nb < 0.2 ? [0.1, 0.2, 0.28, 0.36, 0.44, 1] : nb < 0.34 ? [0.12, 0.26, 0.36, 0.5, 0.95, 1] : nb < 0.55 ? [0.18, 0.4, 0.62, 0.96, 0.98, 1] : [0.36, 0.7, 0.88, 0.96, 0.985, 1];
     const sp = t.sp ?? mixes.findIndex(v => h < v), r = t.r * (0.92 + hash(i, 5) * 0.2), y = (sp === 2 ? 1.05 : 0.92) + hash(i, 6) * 0.22;
-    const wa = (hash(i, 9) - 0.5) * 0.16, li = 0.88 + hash(i, 8) * 0.26;
-    return { x: t.x, z: t.y, g: groundH(t.x, t.y) - r * 0.04, r, y, sp, a: hash(i, 3) * TAU, c: [li * (1 + wa), li, li * (1 - Math.abs(wa) * 0.8)], d: 0, o };
+    const wa = (hash(i, 9) - 0.5) * 0.16, li = 0.88 + hash(i, 8) * 0.26, bk = live && sp === 0 && t.r > 26 ? hash(i, 14) : 1;   // (bk: some of the broad ones are beech, and the odd one a copper beech)
+    return { x: t.x, z: t.y, g: groundH(t.x, t.y) - r * 0.04, r, y, sp, a: hash(i, 3) * TAU, c: [li * (1 + wa), li, li * (1 - Math.abs(wa) * 0.8)], d: 0, o, ...(bk < 0.07 ? { y: y * 1.06, c: [li * 1.25, li * 0.4, li * 0.95] } : bk < 0.35 ? { y: y * 1.1, c: [li * 1.12, li * 1.06, li * 0.72] } : null) };
   }, list = trees.map((t, i) => grow(t, i));   // (live: { near, far }, room for as many trees as that at once, for a map whose trees come and go: see addTrees)
   const dyn = im => { im.setColorAt(0, C.set('#fff')); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage); group.add(im); return im; };
   const tm = material(tex, 'tree'), near = SPECIES.map((s, k) => {

@@ -3661,7 +3661,7 @@ function skyMaterial(clouds) {
     const tm = new THREE.Mesh(g, tmats); tm.receiveShadow = true; tm.renderOrder = gOrd(-25); scene.add(tm); FAR_CULL.push(tm);
     const dm = new THREE.Mesh(g, depthM); dm.renderOrder = -50; scene.add(dm); FAR_CULL.push(dm);   // (its depth first, so hidden things are never lit)
   }
-  var terrainCol = (x, z) => ISL ? isleCol(x, z) : drawnCol ? drawnCol(x, z) : fieldCol(Math.floor(x / CELL), Math.floor(z / CELL));   // (for ultra's grass)
+  var terrainCol = (x, z) => BIG ? STR.fields.colAt(x, z) : ISL ? isleCol(x, z) : drawnCol ? drawnCol(x, z) : fieldCol(Math.floor(x / CELL), Math.floor(z / CELL));   // (for ultra's grass)
   // base under everything out to the hills (below the river bed; only seen past the edge of the terrain)
   const bt = grassTex.clone(); bt.repeat.set(188, 188); bt.needsUpdate = true;
   const base = new THREE.Mesh(new THREE.PlaneGeometry(BIG ? 400000 : 60000, BIG ? 400000 : 60000).rotateX(-Math.PI / 2), THEME.sea || MD.ISLAND ? new THREE.MeshLambertMaterial({ color: '#1d4f6c' }) : new THREE.MeshLambertMaterial({ color: '#5a8f3c', map: bt }));
@@ -4143,7 +4143,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
   const m = new Mesher(), win = col('#2b3a4a'), frame = col('#f8f8f8'), doorC = ['#7a1d1d', '#1d3f7a', '#1d6a3a', '#333', '#6a4a2a'];
   const LEVEL = 34, labels = [], realH = [], yards = [];
   for (const b of buildings) {
-    if (b.own || b.big && !b.church) continue;   // (drawn by real/island.js, or as he comes to them by game/stream.js)
+    if (b.own || b.big) continue;   // (drawn by real/island.js, or as he comes to them by game/stream.js)
     if (REAL && (!b.church || CAPE)) {   // the realistic houses: these are built by real/houses.js
       const ca = Math.cos(b.a), sa = Math.sin(b.a), [ri] = nearestIdx(b.x, b.y); let rp = T[ri], rd = Math.hypot(rp.x - b.x, rp.y - b.y);
       for (const sr of SIDE) for (const q of sr.pts) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < rd) { rd = d; rp = q; } }
@@ -4279,7 +4279,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
 // ---- trees (instanced): lumpy broadleaf canopies and layered conifers
 let treeLeaves = null, canopyHi = null, canopyLo = null;
 // the rest of the big map, as he comes to it (the picture of the whole of it, and all the far country, are made here)
-const STR = BIG ? STREAM.makeStream({ THREE, F: MD, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, demH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water: WATER, bridges: BRIDGES, STATIC: { trees, loop: { code: 1, fl: 0, hw: 85, pts: T.concat(T[0]) } }, ...LANDS, HS, VILLAGES, signs, street: STREET, lamps: STREET.list, foliage: () => foliage }) : null;
+const STR = BIG ? STREAM.makeStream({ THREE, F: MD, photoLo, hedges: hedgeSegs, look: () => [camera, TWO ? Math.min(QL, 1) : QL, now / 1000, GUST], msaa: renderer.getContext().getContextAttributes().antialias, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, demH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water: WATER, bridges: BRIDGES, STATIC: { trees, loop: { code: 1, fl: 0, hw: 85, pts: T.concat(T[0]) } }, ...LANDS, HS, VILLAGES, signs, street: STREET, lamps: STREET.list, foliage: () => foliage }) : null;
 if (BIG) { const m = new Mesher(); BRIDGES.body(m, col, meshH, buildings, onSide); const b = new THREE.Mesh(m.geo(), vcMat({ flatShading: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); b.castShadow = b.receiveShadow = true; b.renderOrder = -48; b.name = 'bridges'; scene.add(b); }
 const treesBy = BIG ? STR.treesBy : () => trees;   // the trees that could be touching anything round about x, y
 if (REAL) {   // the realistic ones: six species, leafy hedges, long grass and weeds on the verges
