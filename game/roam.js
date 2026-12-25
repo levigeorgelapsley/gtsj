@@ -38,14 +38,14 @@ export function makeRoam(E) {
 
   // ---------------------------------------------------------------- places: metres on the map, moved to clear ground at the roadside nearest to them
   const taken = [];
-  function kerb(xm, ym, gap = 26, ok) {   // -> { x, y, a (along the road), rx, ry (on the road) }
+  function kerb(xm, ym, gap = 26, ok, pad = 26) {   // -> { x, y, a (along the road), rx, ry (on the road) }
     let best = null, bd = Infinity;
     for (const i of graph.all) {
       const n = ND[i], d0 = Math.hypot(n.x - xm * S, n.y - ym * S); if (d0 > bd + 400 || !n.to.length) continue;
       const m = ND[n.to[0]], a = Math.atan2(m.y - n.y, m.x - n.x);
       for (const s of [-1, 1]) {
         const x = n.x - Math.sin(a) * s * (n.hw + gap), y = n.y + Math.cos(a) * s * (n.hw + gap), d = Math.hypot(x - xm * S, y - ym * S);
-        if (d < bd && inB(x, y) && !inBuilding(x, y, 26) && !inRiver(x, y, 40) && roadEdge(x, y) > gap - 14 && !onSide(x, y, gap - 14) && !taken.some(q => Math.hypot(q.x - x, q.y - y) < 95) && !E.treesBy(x, y).some(t => Math.hypot(t.x - x, t.y - y) < t.r + 26) && (!ok || ok(x, y))) { bd = d; best = { x, y, a: s > 0 ? a + Math.PI : a, rx: n.x, ry: n.y }; }
+        if (d < bd && inB(x, y) && !inBuilding(x, y, pad) && !inRiver(x, y, 40) && roadEdge(x, y) > gap - 14 && !onSide(x, y, gap - 14) && !taken.some(q => Math.hypot(q.x - x, q.y - y) < 95) && !E.treesBy(x, y).some(t => Math.hypot(t.x - x, t.y - y) < t.r + 26) && (!ok || ok(x, y))) { bd = d; best = { x, y, a: s > 0 ? a + Math.PI : a, rx: n.x, ry: n.y }; }
       }
     }
     if (best) taken.push(best); return best;
@@ -58,7 +58,9 @@ export function makeRoam(E) {
     ['packie', 'BIG PACKIE\'S', ...at(0.79)], ['monreagh', 'THE UPPER SCHOOL', 73, -1442], ['foyle', 'THE FOYLE SHORE', ...at(0.2)], ['bridie', 'BRIDIE\'S', -700, 420], ['ciaran', 'YOUNG CIARÁN\'S', -1330, 1010], ['bingo', 'BINGO HALL', 1340, -1090],
     ['hills', 'THE HILL ROAD', -450, -1660], ['west', 'THE BACK ROAD', -1600, 610], ['south', 'THE LIFFORD ROAD', -1330, 1240],
     ...(E.STR ? [['lifford', 'LIFFORD', -2350, 11925], ['courthouse', 'THE OLD COURTHOUSE', -2150, 11830], ['bridge', 'LIFFORD BRIDGE', -2330, 11990], ['liffordgarda', 'LIFFORD GARDA STATION', -2205, 11808], ['tinnies', 'THE TINNIES', -1746, 12185], ['dogs', 'THE DOG TRACK', (E.STR.marks[2]?.x ?? -19717) / S, (E.STR.marks[2]?.y ?? 87622) / S], ['strabane', 'STRABANE', -1230, 12480], ['ballindrait', 'BALLINDRAIT', -5205, 10520], ['porthall', 'PORTHALL', -1101, 7577], ['killea', 'KILLEA', 2277, -4201], ['derry', 'THE DERRY ROAD', 1900, -5000], ['bready', 'BREADY', 1562, 2657], ['ballymagorry', 'BALLYMAGORRY', 970, 8964]] : []),
-  ]) { const k = kerb(x, y); if (k) PLACES[id] = Object.assign({ id, name }, k); }
+  ]) { let k = kerb(x, y); const off = k ? Math.hypot(k.x - x * S, k.y - y * S) : 0;
+    if (E.STR && off > 170 && off < 700) { taken.pop(); const q = kerb(x, y, -8, null, 8); if (q && Math.hypot(q.x - x * S, q.y - y * S) < off * 0.6) k = q; else { if (q) taken.pop(); taken.push(k); } }   // (a street with the houses right up to it: at the edge of the road, rather than round the corner)
+    if (k) PLACES[id] = Object.assign({ id, name }, k); }
 
   graph.here = () => human();
   // ---------------------------------------------------------------- what's kept between visits
@@ -285,11 +287,11 @@ export function makeRoam(E) {
     if (c.hp <= 0) { c.fuse = (c.fuse ?? 3.2) - dt; if (Math.random() < 0.6) puff(c.x + Math.cos(c.angle) * 20, c.y + Math.sin(c.angle) * 20, 1, '#ff8a10', 30, 9, 0.5, -50, 'flame', 22); if (c === car && !c.warned) { c.warned = true; HUD.note('SHE\'S GOIN\' UP! GET OUT!', '#ff8a5a'); } if (c.fuse <= 0) bang(c); }
   }
   function bang(c) {
-    c.dead = true; emit('bang', c); c.ai = null; c.copOn = false; c.siren = false; c.burn = 14; c.deadT = 0; const mine = c === car, near = onFoot() ? dist(c, foot) : 0;
+    c.dead = true; emit('bang', c); c.ai = null; c.copOn = false; c.siren = false; c.burn = 14; c.deadT = 0; const mine = c === car, near = dist(c, human()) + (car ? car.alt || 0 : 0);
     puff(c.x, c.y, 40, '#ff8a10', 260, 14, 0.9, -40, 'flame', 20); puff(c.x, c.y, 26, 'rgba(40,36,34,.7)', 160, 18, 1.8, -50, 'puff', 24); puff(c.x, c.y, 16, '#ffd400', 300, 5, 0.7, 260, 'star', 24); sfx('crash', { x: c.x, y: c.y, g: 1.4, rate: 0.55 }); sfx('thud', { x: c.x, y: c.y, g: 1.3, rate: 0.5 });
     for (const o of G.cars) if (o !== c && dist(o, c) < 190) { const a = Math.atan2(o.y - c.y, o.x - c.x), k = (1 - dist(o, c) / 190) * 300 / o.mass; o.vx += Math.cos(a) * k; o.vy += Math.sin(a) * k; o.speed = o.vx * Math.cos(o.angle) + o.vy * Math.sin(o.angle); o.hp -= 25; }
     for (const p of G.peds) if (!p.gone && !p.me && p.state === 'walk' && dist(p, c) < 120) { const a = Math.atan2(p.y - c.y, p.x - c.x); p.state = 'fly'; p.vx = Math.cos(a) * 200; p.vy = Math.sin(a) * 200; p.vz = 420; p.z = 1; p.spin = rand(-10, 10); p.hitBy = null; }
-    if (mine) { leave(true); hp = 0; knock(Math.random() * 6, 240); flattened(); } else if (near < 130 && !down) { hp -= (1 - near / 130) * 70; knock(Math.atan2(foot.y - c.y, foot.x - c.x), 220); if (hp <= 0) flattened(); }
+    if (mine) { leave(true); hp = 0; knock(Math.random() * 6, 240); flattened(); } else if (near < 130 && !down) { hp -= (1 - near / 130) * (car ? 30 : 70); if (onFoot()) knock(Math.atan2(foot.y - c.y, foot.x - c.x), 220); if (hp <= 0) flattened(); }
     fit(c, true); if (c.stolen) crime(1.5, 'The whole parish heard that'); scare(c, 700); story.wrecked(c);
   }
   function knock(a, v) { me.state = 'fly'; me.vx = Math.cos(a) * v; me.vy = Math.sin(a) * v; me.vz = 280 + v * 0.5; me.z = 1; me.spin = rand(-9, 9); me.hitBy = null; }

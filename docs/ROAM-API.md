@@ -81,3 +81,5 @@ About 11 x 18 km, 11,700 buildings and 50,000 road points: **never go through al
 - Rooms are at x > `R.INSIDE` (90,000): never write the number.
 - New `R.PLACES`: lifford, courthouse, bridge, liffordgarda, tinnies, dogs, strabane, ballindrait, porthall, killea, derry, bready, ballymagorry. The first two of `E.VILLAGES` are still Carrigans and St Johnston.
 - A building's `front` (when it has one) says where its street side is: ox, oz corner, tx, tz along, nx, nz out, L, D, base.
+- At start-up `gradeRoads` (stream.js) shapes the ground to the roads: no steeper than 0.3, up to each bridge's ends, out of the water. `makeHouses` moves or trims houses that stood on a road or in the river. A bridge over a road is left out (one height anywhere), so those are crossroads.
+- `c.flat` is null or four numbers, one a tyre (1 is burst): never a plain number.

@@ -15,7 +15,7 @@ const PREMISES = [   // [room, metres east, metres south (as roam.js's PLACES), 
 export function addPremises({ buildings, T, N, S, SIDE, rectClash }) {
   // the real post office, and the shop at the top of the St Johnston street
   const near = (l, x, y) => buildings.filter(b => b.label === l).sort((a, b) => Math.hypot(a.x - x * S, a.y - y * S) - Math.hypot(b.x - x * S, b.y - y * S))[0];
-  const po = near('CARRIGANS POST OFFICE', 1127, -1212), sh = near('SHOP', -880, 560) || near('KNIT WITS', -809, 465); if (po) po.room = 'post'; if (sh) { sh.room = 'shop'; sh.label = 'HARRIGAN & DAUGHTERS'; sh.wall = '#5a2340'; }
+  const po = near('CARRIGANS POST OFFICE', 1127, -1212), sh = near('SHOP', -880, 560) || near('KNIT WITS', -809, 465) || buildings.filter(b => b.big && b.front?.street && !b.shed && !b.church && !b.label && !b.kind && b.w > 80 && Math.hypot(b.x + 880 * S, b.y - 560 * S) < 400).sort((a, b) => Math.hypot(a.x + 880 * S, a.y - 560 * S) - Math.hypot(b.x + 880 * S, b.y - 560 * S))[0]; if (po) po.room = 'post'; if (sh) { sh.room = 'shop'; sh.label = 'HARRIGAN & DAUGHTERS'; sh.wall = '#5a2340'; sh.special = true; }
   for (const [room, xm, ym, w, h, o] of PREMISES) {
     let best = null, bd = 150; const X = xm * S, Y = ym * S;
     const look = (x, y, a, hw) => { if (Math.abs(x - X) > 800 || Math.abs(y - Y) > 800) return; for (const s of [-1, 1]) {   // 58 back from the road: room for the footpath, and for whoever waits outside
