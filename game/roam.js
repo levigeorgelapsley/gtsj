@@ -334,7 +334,7 @@ export function makeRoam(E) {
   const far = c => { if (c === car) return false; const h = here(), D = HIDE + (car && car.alt || 0) * 1.7; return Math.abs(c.x - h.x) > D || Math.abs(c.y - h.y) > D || dist(c, h) > D; };   // (further from up in the air)
   function update(dt) {
     t += dt; if (slow > 0) slow -= dt;
-    ctl.aim = !busy() && !down && (held.aim || padHeld.aim); ctl.fire = !busy() && !down && (held.fire || padHeld.fire);
+    ctl.aim = !busy() && !down && (held.aim || padHeld.aim || !!R.combat?.thumb); ctl.fire = !busy() && !down && (held.fire || padHeld.fire);
     if (onFoot() && !down && !busy()) { if (ctl.melee || ctl.fireHit) { if (!first('attack', ctl)) dig(); } if (ctl.jump && !first('jump') && me.state === 'walk' && !(me.jump > 0) && !inside) me.jump = 0.6; }
     if (down) { down.t -= dt; if (down.t <= 0) backUp(); }
     if (car) { car.idleT = 0; } else walk(dt);
@@ -440,7 +440,7 @@ export function makeRoam(E) {
 
   // ---------------------------------------------------------------- what the modules use to hurt people, and to be told about it
   // o: { by: a car, a ped or foot, kind: 'fist', 'hurl', 'spud', 'fire', 'bang'..., a: which way they go, v: how fast }
-  function hurtPlayer(n, o = {}) { if (down || R.god) return; emit('hurt', n, o); const s = Math.min(armour, n * 0.7); armour -= s; hp -= n - s; if (o.v && me.state === 'walk' && onFoot()) knock(o.a || 0, o.v); if (hp <= 0) { hp = 0; flattened(); } }
+  function hurtPlayer(n, o = {}) { if (down || R.god) return; n = R.combat?.takes?.(n, o) ?? n; if (n <= 0) return; emit('hurt', n, o); const s = Math.min(armour, n * 0.7); armour -= s; hp -= n - s; if (o.v && me.state === 'walk' && onFoot()) knock(o.a || 0, o.v); if (hp <= 0) { hp = 0; flattened(); } }
   const TOUGH = { garda: 70, granny: 35, priest: 45, lad: 55, farmer: 75 };
   function hurtPed(p, n, o = {}) {   // true: that's them on the ground. Nobody dies in this: they lie there and then get up (or an ambulance comes)
     if (p.me) { hurtPlayer(n, o); return false; } if (p.gone || p.state !== 'walk') return false; if (p.hp === undefined || p.hp <= 0) p.hp = p.maxHp || TOUGH[p.kind] || 50; p.hp -= n; p.hitBy = o.by || foot; emit('pedHurt', p, n, o); if (p.hp > 0) return false;

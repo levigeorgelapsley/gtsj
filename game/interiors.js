@@ -241,7 +241,8 @@ export function makeInteriors(R) {
     let hand = false; for (const p of K.guards) { if (p.gone || p.state !== 'walk') continue; const d = dist(p, R.foot); if (d > 21) walkTo(p, R.foot.x, R.foot.y, 98 + R.stars * 3, dt); else { p.wait = 1; p.face = Math.atan2(R.foot.y - p.y, R.foot.x - p.x); if (Math.hypot(R.foot.vx, R.foot.vy) < 70 || R.me.state !== 'walk') hand = true; } }
     burst.grab = hand && !R.down ? burst.grab + dt : Math.max(0, burst.grab - dt * 1.5); if (burst.grab > 1.1) { burst.grab = 0; R.lifted(); }
   }
-  R.on('pedHurt', (p, n, o) => { if (cur && p === staff[cur.id] && (!o || !o.by || o.by === R.foot || o.by === R.me)) threat(cur, p); });
+  R.on('pedHurt', (p, n, o) => { if (burst?.on && cur?.guards.includes(p)) burst.grab = Math.max(0, burst.grab - 0.7);   // (a dunt loosens his grip)
+    if (cur && p === staff[cur.id] && (!o || !o.by || o.by === R.foot || o.by === R.me)) threat(cur, p); });
 
   // ---------------------------------------------------------------- games. Each: { quit, act (the button), update(dt), cam(v), hud(x, W, H, o) }; he can't walk about while one's on
   const stick = () => { const k = E.keys; let x = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), y = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0); for (const P of E.pads) { const g = E.padOf(P); if (!g) continue; const v = g.axes[1] || 0; x += P.steer; if (Math.abs(v) > 0.2 && Math.abs(v) <= 1.01) y -= v; if (g.mapping === 'standard') { for (const [i, X, Y] of [[12, 0, 1], [13, 0, -1], [14, -1, 0], [15, 1, 0]]) if (g.buttons[i]?.pressed) { x += X; y += Y; } } } if (E.TOUCH()) x += E.touchSteer(); return [clamp(x, -1, 1), clamp(y, -1, 1)]; };

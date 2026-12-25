@@ -50,8 +50,9 @@ export function makeCombat(R) {
   function cycle(d) { const l = owned(), i = l.findIndex(w => w.id === SV.cur); if (l.length > 1) choose(l[(i + d + l.length) % l.length].id); else stripT = 2; }
 
   // ---------------------------------------------------------------- what's in the way of a line from one point to another. The answer's in HIT
-  const CELL = 256; let grid = null; const cellOf = (x, y) => (Math.floor(x / CELL) + 2000) * 5000 + Math.floor(y / CELL) + 2000;
-  function lay() { grid = new Map(); const put = (o, r) => { for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let j = Math.floor((o.y - r) / CELL); j <= Math.floor((o.y + r) / CELL); j++) { const k = (i + 2000) * 5000 + j + 2000; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(o); } }; for (const b of E.buildings) put(b, hyp(b.w, b.h) / 2 + 90); for (const t of E.trees) put(t, 100); }
+  const CELL = 256; let grid = null, laid = 0; const cellOf = (x, y) => (Math.floor(x / CELL) + 2000) * 5000 + Math.floor(y / CELL) + 2000;
+  function lay() { grid = new Map(); laid = E.buildings.length; const put = (o, r) => { for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let j = Math.floor((o.y - r) / CELL); j <= Math.floor((o.y + r) / CELL); j++) { const k = (i + 2000) * 5000 + j + 2000; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(o); } }; for (const b of E.buildings) put(b, hyp(b.w, b.h) / 2 + 90); for (const t of E.trees) put(t, 100); }
+  const under = c => (c.boat || c.air) && c.zz !== undefined ? c.zz : groundH(c.x, c.y) + (c.alt || 0);   // (the bottom of a car, or of a boat, which isn't on the bed of the Foyle)
   const HIT = { t: 1, kind: null, it: null, nx: 0, nh: 1, ny: 0 }, NONE = [], P1 = { x: 0, y: 0 };
   function slab(x, y, h, dx, dy, dh, bx, by, a, hw, hd, lo, hi, kind, it) {   // a box turned by a
     const c = Math.cos(a), s = Math.sin(a), X = x - bx, Y = y - by, px = X * c + Y * s, py = -X * s + Y * c, vx = dx * c + dy * s, vy = -dx * s + dy * c; let t0 = 0, t1 = HIT.t, ax = -1, sg = 0;
@@ -64,11 +65,12 @@ export function makeCombat(R) {
     HIT.t = t; HIT.kind = kind; HIT.it = o; const nx = x + dx * t - o.x, ny = y + dy * t - o.y, l = hyp(nx, ny) || 1; HIT.nx = nx / l; HIT.ny = ny / l; HIT.nh = 0;
   }
   function trace(x, y, h, x1, y1, h1, owner, rad = 0) {   // short lines, up to 160 or so
-    if (!grid) lay(); const dx = x1 - x, dy = y1 - y, dh = h1 - h, mx = (x + x1) / 2, my = (y + y1) / 2, L = hyp(dx, dy) / 2; HIT.t = 1; HIT.kind = null; HIT.it = null;
+    if (!grid || laid !== E.buildings.length) lay(); const dx = x1 - x, dy = y1 - y, dh = h1 - h, mx = (x + x1) / 2, my = (y + y1) / 2, L = hyp(dx, dy) / 2; HIT.t = 1; HIT.kind = null; HIT.it = null;
     const mine = owner === R.foot || owner === me();
-    if (x < R.INSIDE) for (const o of grid.get(cellOf(mx, my)) || NONE) { if (o.levels !== undefined) { const g = o.g0 ??= groundH(o.x, o.y); slab(x, y, h, dx, dy, dh, o.x, o.y, o.a, o.w / 2 + rad, o.h / 2 + rad, g - 60, g + (o.shed ? 48 : o.church ? 96 : 12 + o.levels * 34) + rad, 'wall', o); } else round(x, y, h, dx, dy, dh, o, o.r * 0.2 + rad, -1e4, groundH(o.x, o.y) + 70, 'tree'); }
+    if (x < R.INSIDE) for (const o of grid.get(cellOf(mx, my)) || NONE) { if (o.w !== undefined) { const g = o.g0 ??= o.base ?? groundH(o.x, o.y); slab(x, y, h, dx, dy, dh, o.x, o.y, o.a, o.w / 2 + rad, o.h / 2 + rad, g - 60, o.top !== undefined ? o.top + rad : g + (o.shed ? 48 : o.church ? 96 : 12 + (o.levels ?? 1) * 34) + rad, 'wall', o); } else round(x, y, h, dx, dy, dh, o, o.r * 0.2 + rad, -1e4, groundH(o.x, o.y) + 70, 'tree'); }
+    else if (R.interiors?.room) { const K = R.interiors.room; for (const s of K.solids) slab(x, y, h, dx, dy, dh, K.ox + s.x, K.oy + s.y, s.a, s.hw + rad, s.hh + rad, -1, (s.top ?? 22) + rad, 'wall', s); const w = K.w / 2 - rad, d = K.d / 2 - rad; for (const [n0, n1, w0, p, v] of [[-1, 0, w, x - K.ox, dx], [1, 0, w, K.ox - x, -dx], [0, -1, d, y - K.oy, dy], [0, 1, d, K.oy - y, -dy]]) { const t = v > 1e-6 ? Math.max(0, (w0 - p) / v) : 2; if (t < HIT.t) { HIT.t = t; HIT.kind = 'wall'; HIT.it = null; HIT.nx = n0; HIT.ny = n1; HIT.nh = 0; } } }   // (over the counter's all right, through it isn't)
     else { P1.x = x1; P1.y = y1; R.step(P1, 0, 0, 2); const ex = P1.x - x1, ey = P1.y - y1, l = hyp(ex, ey); if (l > 0.3 && h1 < groundH(x1, y1) + 60) { HIT.t = 0.9; HIT.kind = 'wall'; HIT.nx = ex / l; HIT.ny = ey / l; HIT.nh = 0; } }   // (indoors the walls are game/interiors.js's)
-    for (const c of G.cars) { if (c === owner || mine && c === R.car || c.sunk > 0) continue; const r = L + 60; if (Math.abs(c.x - mx) > r || Math.abs(c.y - my) > r) continue; const g = groundH(c.x, c.y) + (c.alt || 0); slab(x, y, h, dx, dy, dh, c.x, c.y, c.angle, c.len / 2 + rad, c.wid / 2 + rad, g, g + (c.bike ? 22 : c.type === 'tractor' || c.type === 'van' ? 33 : 24) + rad, 'car', c); }
+    for (const c of G.cars) { if (c === owner || mine && c === R.car || c.sunk > 0) continue; const r = L + 60; if (Math.abs(c.x - mx) > r || Math.abs(c.y - my) > r) continue; const g = under(c); slab(x, y, h, dx, dy, dh, c.x, c.y, c.angle, c.len / 2 + rad, c.wid / 2 + rad, g, g + (c.bike ? 22 : c.type === 'tractor' || c.type === 'van' ? 33 : 24) + rad, 'car', c); }
     for (const p of G.peds) { if (p.gone || p === owner || p.me && mine) continue; const r = L + 12; if (Math.abs(p.x - mx) > r || Math.abs(p.y - my) > r) continue; const g = groundH(p.x, p.y) + (p.z || 0); round(x, y, h, dx, dy, dh, p, 7.5 + rad, g - 2, g + (p.state === 'down' ? 9 : p === me() && R.moves?.crouched ? 20 : 31) + rad, 'ped'); }
     for (const s of G.sheep) if (Math.abs(s.x - mx) < L + 14 && Math.abs(s.y - my) < L + 14) { const g = groundH(s.x, s.y); round(x, y, h, dx, dy, dh, s, 10 + rad, g, g + 20, 'sheep'); } for (const s of G.cows) if (Math.abs(s.x - mx) < L + 24 && Math.abs(s.y - my) < L + 24) { const g = groundH(s.x, s.y); round(x, y, h, dx, dy, dh, s, 18 + rad, g, g + 30, 'cow'); }
     const u = HIT.t, gx = x + dx * u, gy = y + dy * u, gh = h + dh * u, g1 = groundH(gx, gy) + rad * 0.5; if (gh < g1) { const g0 = groundH(x, y) + rad * 0.5, a = Math.max(0, h - g0), b = g1 - gh, t = u * a / Math.max(a + b, 1e-4); HIT.t = t; HIT.kind = 'ground'; HIT.it = null; const e = 5, nx = groundH(gx - e, gy) - groundH(gx + e, gy), ny = groundH(gx, gy - e) - groundH(gx, gy + e), l = hyp(nx, 10, ny); HIT.nx = nx / l; HIT.ny = ny / l; HIT.nh = 10 / l; }
@@ -98,7 +100,7 @@ export function makeCombat(R) {
   }
   const blind = (a, b) => { const n = Math.ceil(hyp(b.x - a.x, b.y - a.y) / 40); if (a.x > R.INSIDE) return false; for (let k = 1; k < n; k++) if (R.inBuilding(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n, 0)) return true; return false; };
   function aiming(dt) {
-    const w = W[SV.cur], ok = R.onFoot() && !R.down && !R.busy() && me().state === 'walk' && !R.moves?.swimming, on = ok && (ctl.aim || touchAim && E.TOUCH()), c = R.cam;
+    const w = W[SV.cur], ok = R.onFoot() && !R.down && !R.busy() && me().state === 'walk' && R.moves?.free !== false, on = ok && (ctl.aim || touchAim && E.TOUCH()), c = R.cam;
     if (on && !A.on) { yawW = c.yaw; pitchW = c.pitch * 0.6; lock = soft() ? nearest(c.yaw, 620, 0.75) : null; flick = 0; } if (!on && A.on) { c.want.d = 86; c.want.side = 9; c.want.fov = 62; lock = null; c.pitch = Math.max(c.pitch, -0.05); }
     A.on = on; if (!on) { if (c.pitch < -0.05) c.pitch = -0.05; return; }
     c.want.d = w.melee && !w.shot ? 64 : 44; c.want.side = w.melee && !w.shot ? 11 : 15; c.want.fov = w.melee && !w.shot ? 60 : 50;
@@ -122,7 +124,7 @@ export function makeCombat(R) {
     let n = 0; const h = R.here(); for (const p of G.peds) {
       const id = p.item; if (!id || !ITEM[id] || p.gone || n >= helds.length || Math.abs(p.x - h.x) > 1100 && !p.me || Math.abs(p.y - h.y) > 1100 && !p.me || p.state !== 'walk') continue; if (p.me && (W[id].thrown || id === 'rocket') && (!(SV.have[id] > 0) || cd > W[id].rate * 0.45 && !pend)) continue;   // (just thrown it)
       const w = W[id], m = helds[n++]; const to = p.face ?? (hyp(p.mvx || 0, p.mvy || 0) > 8 ? Math.atan2(p.mvy, p.mvx) : p.gearYaw ?? 0); p.gearYaw = p.gearYaw === undefined ? to : p.gearYaw + wrapA(to - p.gearYaw) * Math.min(1, dt * 9); if (m.geometry !== gear.models[id]) m.geometry = gear.models[id]; const q = hand(p); m.position.copy(q); m.visible = true; m.scale.setScalar(w.gun ? 0.86 : 1);
-      let pitch = w.melee ? 1.15 : w.gun ? -0.75 : 0.2, yaw = 0, roll = 0; const aim = p.me ? A.on : p.aimT > 0;
+      let pitch = w.melee ? 1.15 : w.gun ? -0.75 : 0.2, yaw = 0, roll = 0; const aim = p.pose === 'aim' || (p.me ? A.on : p.aimT > 0);
       if (w.melee) { if (p.swing > 0) { const t = clamp((0.34 - p.swing) / 0.3, 0, 1), e = t * t * (3 - 2 * t); if (p.over) { pitch = lerp(2.3, -0.5, e); } else { pitch = lerp(0.5, 0, e); yaw = lerp(1.7, -1.5, e); roll = -0.4; } } else if (aim) { pitch = id === 'pan' ? 1.35 : 0.95; yaw = id === 'pan' ? 0 : -0.5; roll = id === 'pan' ? 1.57 : 0.3; } }
       else if (aim || p.swing > 0) { pitch = p.me ? aimPitch : p.aimP || 0; if (w.thrown) pitch += 0.4; else if (p.me) m.position.x -= Math.cos(p.gearYaw) * recoil * 3, m.position.z -= Math.sin(p.gearYaw) * recoil * 3; }
       m.rotation.set(roll, -(p.gearYaw + yaw), pitch);
@@ -163,7 +165,7 @@ export function makeCombat(R) {
     id = idOf(id) || 'spud'; const w = W[id]; if (!w.shot) return false; const s = SHOT[w.shot], c = Math.cos(pitch) * s.v; LV.x = Math.cos(angle) * c; LV.y = Math.sin(angle) * c; LV.h = Math.sin(pitch) * s.v; launch(id, from.x, from.y, groundH(from.x, from.y) + (from.h ?? 24), owner); return true;
   }
   // the same, but lobbed so that it lands on them
-  function throwAt(p, id, them, miss = 0) { const h0 = 22, h = groundH(p.x, p.y) + h0, car = them.len > 20, w = W[id]; const pitch = lob(SHOT[w.shot], p.x, p.y, h, them.x + rand(-miss, miss), them.y + rand(-miss, miss), car ? groundH(them.x, them.y) + 14 : chest(them === R.foot ? me() : them), them, null); launch(id, p.x + LV.x * 0.012, p.y + LV.y * 0.012, h, p); p.aimP = pitch; }
+  function throwAt(p, id, them, miss = 0) { const h0 = 22, h = groundH(p.x, p.y) + h0, car = them.len > 20, w = W[id]; const pitch = lob(SHOT[w.shot], p.x, p.y, h, them.x + rand(-miss, miss), them.y + rand(-miss, miss), car ? groundH(them.x, them.y) + 14 : chest(them === R.foot ? me() : them), them, null); launch(id, p.x + LV.x * 0.012, p.y + LV.y * 0.012, h, p); p.aimP = pitch; p.aimPitch = w.thrown ? 0 : clamp(pitch, -0.6, 0.6); }
 
   function fly(dt) {
     for (const p of SHOTS) {
@@ -185,12 +187,12 @@ export function makeCombat(R) {
       if (kind === 'ped') hurt(it, s.dmg, p.id, a, foe, 60); if (kind === 'car') soil(it, p, p.kind === 'flour' ? '#f4efe2' : '#6f7a2a', 15, foe); p.on = false; cloud(p.kind, p.x, p.y, p.h, foe); return;
     }
     if (kind === 'ped') {
-      p.on = false; if (it.state !== 'walk') { splash(p, 0.6); return; } hurt(it, s.dmg, p.id, a, foe, p.kind === 'sliotar' ? 150 : 100);
+      p.on = false; if (it.state !== 'walk') { splash(p, 0.6); return; } hurt(it, it.me ? s.dmg * 0.42 : s.dmg, p.id, a, foe, p.kind === 'sliotar' ? 150 : 100);
       if (s.col && (p.kind !== 'blob' || Math.random() < 0.3)) gear.splat(it.x + nx * 3.1, clamp(p.h, groundH(it.x, it.y) + 9, groundH(it.x, it.y) + 22), it.y + ny * 3.1, nx, 0.12, ny, p.kind === 'blob' ? 3.6 : 3.1, s.col, 13, it); splash(p, 1); if (p.kind === 'sliotar') { NOISE.crack(p.x, p.y); NOISE.thump(p.x, p.y); } else if (p.kind !== 'blob' || Math.random() < 0.2) NOISE.splat(p.x, p.y); if (it.me && s.col && p.kind !== 'spud') mess(s.col); return;
     }
     if (p.kind === 'sliotar') { NOISE.crack(p.x, p.y); if (kind === 'car') { bash(it, s.car, foe, p.x, p.y, a); } else if (kind === 'cow' || kind === 'sheep') beast(it, kind, a); if (p.left-- > 0 && sp > 90 && kind) { const d = p.vx * nx + p.vy * ny + p.vh * nh; p.vx = (p.vx - 1.7 * d * nx) * 0.62; p.vy = (p.vy - 1.7 * d * ny) * 0.62; p.vh = (p.vh - 1.7 * d * nh) * 0.62; p.x += nx; p.y += ny; p.h += nh; p.owner = null; } else p.on = false; return; }
     p.on = false; splash(p, 1); if (p.kind !== 'blob' || Math.random() < 0.12) NOISE.splat(p.x, p.y);
-    if (kind === 'car') { soil(it, p, s.col, s.size * 0.8, foe); if (s.car) bash(it, s.car, foe, p.x, p.y, a); } else if (kind === 'cow' || kind === 'sheep') beast(it, kind, a); else if (kind === 'wall') { if (p.kind !== 'blob' || Math.random() < 0.5) gear.splat(p.x + nx * 0.9, p.h, p.y + ny * 0.9, nx, nh, ny, s.size * rand(0.8, 1.2), s.col); } else if (kind === 'ground') { if (p.kind !== 'blob' || Math.random() < 0.45) gear.ground(p.x, p.y, s.size * rand(0.8, 1.25), s.col, p.kind === 'blob' ? 16 : 22); }
+    if (kind === 'car') { soil(it, p, s.col, s.size * 0.8, foe); if (s.car) bash(it, it === R.car ? s.car * 0.55 : s.car, foe, p.x, p.y, a); } else if (kind === 'cow' || kind === 'sheep') beast(it, kind, a); else if (kind === 'wall') { if (p.kind !== 'blob' || Math.random() < 0.5) gear.splat(p.x + nx * 0.9, p.h, p.y + ny * 0.9, nx, nh, ny, s.size * rand(0.8, 1.2), s.col); } else if (kind === 'ground') { if (p.kind !== 'blob' || Math.random() < 0.45) gear.ground(p.x, p.y, s.size * rand(0.8, 1.25), s.col, p.kind === 'blob' ? 16 : 22); }
   }
   function splash(p, k) { const c = p.s.col; if (!c) return; const n = p.kind === 'blob' ? 1 : 7 * k, z = p.h - groundH(p.x, p.y); R.puff(p.x, p.y, n, c, 80, 2.6, 0.45, 520, 'drop', Math.max(1, z)); if (p.kind === 'egg') R.puff(p.x, p.y, 4, '#fbf3e2', 70, 2, 0.5, 420, 'straw', Math.max(1, z)); }
   function beast(b, kind, a) { if (kind === 'cow') { b.mooT = 1.5; b.wait = 0; R.sfx('cow', { x: b.x, y: b.y }); R.addText(b.x, b.y, 'MOOO?!', '#fff', 26, 1.2); } else if (b.state === 'walk') { b.state = 'fly'; b.vx = Math.cos(a) * 60; b.vy = Math.sin(a) * 60; b.vz = 170; b.z = 1; b.spin = 0; R.sfx('sheep', { x: b.x, y: b.y }); } }
@@ -241,11 +243,13 @@ export function makeCombat(R) {
   let marked = 0, markCol = '#fff';
   function offence(p, n, foe) { if (foe !== R.foot || p.offT > R.t) return; p.offT = R.t + 1.4; R.crime(p.kind === 'garda' ? Math.max(1.2, n * 2.6) : n, p.kind === 'garda' ? 'That\'s assaultin\' a guard, Dezzie' : 'Somebody rang the guards'); }
   function hurt(p, n, id, a, foe, v = 95, gently) {
-    if (p.me) { if (dash.t > 0) return false; if (foe && foe !== R.foot && guard(a)) n *= 0.25; R.hurtPlayer(n, { by: foe || undefined, kind: id, a }); if (id === 'slurry') slow(p, 0.55, 0.8); else if (!gently) E.buzz(70, R.human()); return false; }
+    if (p.me) { if (dash.t > 0) return false; if (foe && foe !== R.foot && guard(a)) n *= 0.25; ours = true; R.hurtPlayer(n, { by: foe || undefined, kind: id, a }); ours = false; if (id === 'slurry') slow(p, 0.55, 0.8); else if (!gently) E.buzz(70, R.human()); return false; }
     if (p.gone || p.state !== 'walk') return false; const k = id === 'eggs' || id === 'slurry' || id === 'silage' ? 0.3 : 0.55; offence(p, k, foe); const down = R.hurtPed(p, n, { by: foe || undefined, kind: id, a, v });
     if (foe === R.foot) { marked = 0.16; markCol = down ? '#ff5a4a' : '#fff'; } if (!down && !gently) { if (n > 12) { p.x += Math.cos(a) * 5; p.y += Math.sin(a) * 5; } if (id === 'slurry') slow(p, 0.42, 1.6); if (n > 12) R.puff(p.x, p.y, 3, '#fff6a0', 90, 3, 0.35, 0, 'star', 24); } return down;
   }
-  const guard = a => A.on && W[SV.cur].melee && !(me().swing > 0) && Math.abs(wrapA(a + Math.PI - me().face)) < 1.25;   // a: which way the blow's going
+  const guard = a => A.on && W[SV.cur].melee && (me().fistsUp || !(me().swing > 0)) && Math.abs(wrapA(a + Math.PI - me().face)) < 1.25;   // a: which way the blow's going
+  // batons, handbags and other people's digs come straight to R.hurtPlayer: how much of one gets through
+  let ours = false; function takes(n, o) { if (ours || o.a === undefined || !/^(baton|fist|handbag|pan)$/.test(o.kind)) return n; const f = R.foot; if (dash.t > 0) { R.addText(f.x, f.y, 'MISSED!', '#cfe6ff', 24, 0.8); return 0; } if (!guard(o.a)) return n; if (SV.cur === 'pan') NOISE.bong(f.x, f.y, 1.2); else NOISE.thump(f.x, f.y); R.addText(f.x, f.y, 'BLOCKED', '#cfe6ff', 24, 0.8); return n * 0.25; }
   const mind = p => p.nerve ??= Math.random() < (BRAVE[p.kind] ?? 0.4);
   R.on('pedHurt', (p, n, o) => {
     recent.set(p, 2.6); const by = o.by || R.foot, foe = by === R.car || by === me() ? R.foot : by, F = fights.get(p); if (call && call.p === p) hangUp(); if ((!p.say || p.say.t < 0.6) && (n > 3 || Math.random() < 0.12)) p.say = { text: p.kind === 'garda' ? pick(['That\'s assault, Dezzie!', 'Me good hat!', 'I\'ll have ye for that!']) : pick(SAY[idOf(o.kind)] || SAY.fists), t: 1.7 };
@@ -276,9 +280,9 @@ export function makeCombat(R) {
   function fight(p, target, says) {   // has them go for target: another person, or Dezzie if it's left out. False if they can't
     if (!p || p.me || p.gone || p.state !== 'walk' || fights.size >= 16 && !fights.has(p)) return false; const tgt = !target || target.me || target === R.car ? R.foot : target; if (tgt === p) return false; let F = fights.get(p);
     if (!F) { F = { roam: p.roam, tgt, t: 0, cd: rand(0.3, 0.9), wind: 0, lost: 0, downs: 0, stun: 0, side: Math.random() < 0.5 ? -1 : 1, item: null, shots: 0, was: 'walk', px: p.x, py: p.y }; fights.set(p, F); if (!p.item || !ITEM[p.item]) { F.own = true; F.item = p.item = p.kind === 'garda' ? null : arm(p); } else F.item = p.item; F.shots = F.item && W[F.item].shot ? 4 + Math.floor(Math.random() * 5) : 0; }
-    F.tgt = tgt; F.t = 0; p.roam = true; p.fighting = true; p.flee = 0; p.wait = 1; p.angry = 0; if (says) p.say = { text: says, t: 2 }; if (!(p.hp > 0)) p.hp = undefined; return true;
+    if (!p.fighting) { R.world?.loose?.(p); p.up = 0; p.pose = null; p.grip = F.item && (W[F.item].thrown || F.item === 'pan') ? 1 : 0; } F.tgt = tgt; F.t = 0; p.roam = true; p.fighting = true; p.flee = 0; p.wait = 1; p.angry = 0; if (says) p.say = { text: says, t: 2 }; if (!(p.hp > 0)) p.hp = undefined; return true;
   }
-  function calm(p, flee, says) { const F = fights.get(p); if (!F) return; fights.delete(p); p.fighting = false; p.roam = F.roam; p.face = F.roam ? p.face : undefined; if (F.own) p.item = null; p.aimT = 0; if (p.pose === 'aim') p.pose = null; if (says && p.state === 'walk') p.say = { text: says, t: 2 }; if (!F.roam) { E.newPedTarget(p); p.wait = flee ? 0 : 1.2; if (flee) { p.flee = 6; p.fleeC = { x: F.tgt.x, y: F.tgt.y }; } } }
+  function calm(p, flee, says) { const F = fights.get(p); if (!F) return; fights.delete(p); p.fighting = false; p.roam = F.roam; p.face = F.roam ? p.face : undefined; if (F.own) p.item = null; p.aimT = p.aimPitch = p.grip = 0; if (p.pose === 'aim') p.pose = null; if (says && p.state === 'walk') p.say = { text: says, t: 2 }; if (!F.roam) { E.newPedTarget(p); p.wait = flee ? 0 : 1.2; if (flee) { p.flee = 6; p.fleeC = { x: F.tgt.x, y: F.tgt.y }; } } }
   function brawl(dt) {
     if (!fights.size) return; const f = R.foot, m = me(); let close = 0;
     for (const [p, F] of fights) {
@@ -310,7 +314,7 @@ export function makeCombat(R) {
   let combo = 0, comboT = 0, pend = null, shake = 0; const dash = { t: 0, a: 0, cd: 0 };
   function swing(id) {   // fists, hurl or pan: three in a row and the third's a big one
     const w = W[id], m = me(), f = R.foot; if (cd > 0 || pend) return; if (comboT <= 0) combo = 0; const n = combo; combo = (combo + 1) % 3; comboT = 0.95; cd = w.cd + (n === 2 ? 0.22 : 0);
-    const t = A.on && lock || nearest(A.on ? yawW : m.face ?? 0, 62, 1.5); if (t) m.face = f.angle = Math.atan2(t.y - f.y, t.x - f.x); m.swing = 0.34; m.over = n === 2 || id === 'pan' && n === 1; m.hand = id === 'fists' ? -(m.hand || 1) : 1; m.wait = 1; pend = { t: id === 'fists' ? 0.1 : 0.15, id, n }; NOISE.whoosh(f.x, f.y);
+    const t = A.on && lock || nearest(A.on ? yawW : m.face ?? 0, 62, 1.5); if (t) m.face = f.angle = Math.atan2(t.y - f.y, t.x - f.x); m.fistsUp = false; m.swing = 0.34; m.over = n === 2 || id === 'pan' && n === 1; m.hand = id === 'fists' ? -(m.hand || 1) : 1; m.wait = 1; pend = { t: id === 'fists' ? 0.1 : 0.15, id, n }; NOISE.whoosh(f.x, f.y);
   }
   function connect(id, n) {
     const w = W[id], f = R.foot, m = me(), big = n === 2, face = m.face ?? 0; let got = 0; for (const p of G.peds) { if (p.me || p.gone || p.state !== 'walk' || got > (big ? 3 : 1)) continue; const dx = p.x - f.x, dy = p.y - f.y, d = hyp(dx, dy); if (d > w.reach + (R.car ? 26 : 0) || d > 14 && Math.abs(wrapA(Math.atan2(dy, dx) - face)) > (id === 'fists' ? 0.95 : 1.25)) continue; if (id === 'fists' && got) break; got++; const a = Math.atan2(dy, dx); hurt(p, w.dmg[n], id, a, f, big ? 190 : 100); if (big && p.state === 'walk') { p.x += Math.cos(a) * 9; p.y += Math.sin(a) * 9; } const F = fights.get(p); if (F && !F.wind) F.stun = big ? 0.7 : 0.28; }
@@ -320,8 +324,8 @@ export function makeCombat(R) {
   }
   const MZ = { x: 0, y: 0, h: 0 };
   function muzzle(id) {   // where it leaves from: the end of whatever's in his hand, or the driver's window
-    const c = R.car, f = R.foot; if (c) { const s = Math.sin(c.angle), k = Math.cos(c.angle), side = (A.x - c.x) * -s + (A.y - c.y) * k < 0 ? -1 : 1, o = c.wid / 2 + 5; MZ.x = c.x - s * o * side; MZ.y = c.y + k * o * side; MZ.h = groundH(c.x, c.y) + (c.alt || 0) + (c.bike ? 27 : 23); return; }
-    const a = me().face ?? 0, l = id === 'spud' ? 17 : id === 'slurry' ? 18 : 9, x = f.x + Math.cos(a) * l - Math.sin(a) * 4, y = f.y + Math.sin(a) * l + Math.cos(a) * 4; MZ.h = groundH(f.x, f.y) + (me().z || 0) + 24; if (R.inBuilding(x, y, 3)) { MZ.x = f.x; MZ.y = f.y; } else { MZ.x = x; MZ.y = y; }
+    const c = R.car, f = R.foot; if (c) { const s = Math.sin(c.angle), k = Math.cos(c.angle), side = (A.x - c.x) * -s + (A.y - c.y) * k < 0 ? -1 : 1, o = c.wid / 2 + 5; MZ.x = c.x - s * o * side; MZ.y = c.y + k * o * side; MZ.h = under(c) + (c.bike ? 27 : 23); return; }
+    const a = me().face ?? 0, l = id === 'spud' ? 17 : id === 'slurry' ? 18 : 9, x = f.x + Math.cos(a) * l - Math.sin(a) * 4, y = f.y + Math.sin(a) * l + Math.cos(a) * 4; MZ.h = groundH(f.x, f.y) + (me().z || 0) + (R.moves?.crouched ? 17 : 24); if (R.inBuilding(x, y, 3)) { MZ.x = f.x; MZ.y = f.y; } else { MZ.x = x; MZ.y = y; }
   }
   // pick a target, turn to it and let go. After this LV is how it leaves and MZ from where
   function sight(id) {
@@ -341,13 +345,13 @@ export function makeCombat(R) {
     cd = w.rate; const m = me(); if (w.thrown || w.melee) { m.swing = 0.34; m.hand = 1; m.over = false; m.wait = 1; pend = { t: 0.13, id, shot: true }; if (!R.car) { const y = A.on ? yawW : R.cam.yaw; m.face = R.foot.angle = y; } } else letGo(id);
   }
   function hero(dt) {
-    const m = me(), c = R.car, live = !R.down && !R.busy() && (c || m.state === 'walk'); if (cd > 0) cd -= dt; if (comboT > 0) comboT -= dt; if (dash.t > 0) dash.t -= dt; if (dash.cd > 0) dash.cd -= dt; if (recoil > 0) recoil = Math.max(0, recoil - dt * 7); if (stripT > 0) stripT -= dt; if (tip > 0) tip -= dt; if (marked > 0) marked -= dt; if (!live) { pend = null; return; }
-    if (R.moves?.swimming) return; if (ctl.next) cycle(1); if (ctl.prev) cycle(-1); if (ctl.slot) { const w = WEAPONS.find(w => w.slot === ctl.slot); if (w && !choose(w.id)) stripT = 2; }
+    const m = me(), c = R.car, live = !R.down && !R.busy() && (c || m.state === 'walk'); if (cd > 0) cd -= dt; if (comboT > 0) comboT -= dt; if (dash.t > 0) dash.t -= dt; if (dash.cd > 0) dash.cd -= dt; if (recoil > 0) recoil = Math.max(0, recoil - dt * 7); if (stripT > 0) stripT -= dt; if (tip > 0) tip -= dt; if (marked > 0) marked -= dt; if (!c && (R.moves?.free === false || m.pose && m.pose !== 'aim' && m.pose !== 'hold')) m.item = null; if (!live) { pend = null; if (m.pose === 'aim') m.pose = m.item ? 'hold' : null; return; }   // (swimming, climbing, or with a pint: it's in his pocket)
+    if (!c && R.moves?.free === false) { pend = null; if (m.pose === 'aim' || m.pose === 'hold') m.pose = null; return; } if (ctl.next) cycle(1); if (ctl.prev) cycle(-1); if (ctl.slot) { const w = WEAPONS.find(w => w.slot === ctl.slot); if (w && !choose(w.id)) stripT = 2; }
     if (pend && (pend.t -= dt) <= 0) { const p = pend; pend = null; if (p.shot) letGo(p.id); else connect(p.id, p.n); }
     const w = W[SV.cur], held = ctl.fire || E.TOUCH() && (E.keys.h && !c || touchFire);
     if (c) { if (ctl.fireHit || touchFire && cd <= 0) carFire(true); else if (held && w.auto) carFire(false); } else if (held && w.auto && w.shot) fire(false);
-    if (!c) { m.item = SV.cur === 'fists' ? null : SV.cur; const up = A.on || w.gun && cd > 0; if (up && !w.melee && !(m.swing > 0) && !R.moves?.hand) { m.swing = 0.17; m.hand = 1; } const pose = R.moves?.swimming ? null : up ? w.melee && !w.shot ? 'hold' : 'aim' : m.item ? 'hold' : null; if (m.pose === undefined || m.pose === null || m.pose === 'aim' || m.pose === 'hold') m.pose = pose;
-      if (A.on && !w.melee) { muzzle(SV.cur); aimPitch += (-pitchW * 0.8 - aimPitch) * Math.min(1, dt * 10); } if (A.on && w.id === 'fists' && !(m.swing > 0)) { m.swing = 0.335; } }
+    if (!c) { m.item = SV.cur === 'fists' || m.pose && m.pose !== 'aim' && m.pose !== 'hold' ? null : SV.cur; m.grip = w.thrown || w.id === 'pan' ? 1 : 0; const up = A.on || w.gun && cd > 0; if (up && !w.melee && !(m.swing > 0) && !R.moves?.hand) { m.swing = 0.17; m.hand = 1; } const pose = R.moves?.swimming ? null : up ? w.melee && !w.shot ? 'hold' : 'aim' : m.item ? 'hold' : null; if (m.pose === undefined || m.pose === null || m.pose === 'aim' || m.pose === 'hold') m.pose = pose;
+      if (A.on && !w.melee) { muzzle(SV.cur); aimPitch += (-pitchW * 0.8 - aimPitch) * Math.min(1, dt * 10); } m.aimPitch = up && w.shot && !w.thrown ? clamp(aimPitch, -0.6, 0.7) : 0; if (A.on && w.id === 'fists' && (m.fistsUp || !(m.swing > 0))) { m.swing = 0.335; m.fistsUp = true; } else if (m.fistsUp) { m.fistsUp = false; m.swing = 0; } }
   }
   function carFire(first) { const w = W[SV.cur]; if (w.shot && !w.melee) { fire(first); return; } if (!first || cd > 0) return; cd = 0.5; const c = R.car, f = R.foot; NOISE.whoosh(c.x, c.y); c.arm = 0.5; let b = null, bd = c.wid / 2 + 44; for (const p of G.peds) { if (p.me || p.gone || p.state !== 'walk') continue; const s = Math.abs(-(p.x - c.x) * Math.sin(c.angle) + (p.y - c.y) * Math.cos(c.angle)), l = Math.abs((p.x - c.x) * Math.cos(c.angle) + (p.y - c.y) * Math.sin(c.angle)); if (l < 45 && s < bd) { bd = s; b = p; } } if (b) { if (w.id === 'pan') NOISE.bong(b.x, b.y); else NOISE.thump(b.x, b.y); hurt(b, w.dmg[2] + Math.abs(c.speed) * 0.06, w.id, c.angle, f, 90 + Math.abs(c.speed) * 0.4); R.addText(b.x, b.y, WORDS[w.id][2], '#ffd23a', 30, 0.9); } }   // (a clip out of the window)
 
@@ -403,7 +407,7 @@ export function makeCombat(R) {
     if (R.down || R.busy()) return null; const t = E.TOUCH(), p = padOn() && !t; if (tip > 0 && R.onFoot()) return t ? 'AIM, then HIT. Tap the picture for another weapon' : p ? 'Hold LT to aim, RT to let fly. LB and RB to switch' : 'Hold the right mouse button to aim, left to let fly. Wheel or number keys to switch';
     if (R.car && carTip > 0) return t ? 'CHUCK: let fly out the window' : p ? 'D-pad up: let fly out the window. D-pad down: something else' : 'Mouse to aim out the window, click (or G) to let fly'; return null;
   }
-  let carTip = 0; R.on('enterCar', () => { touchAim = false; sx = 0; sy = -0.12; const w = W[SV.cur]; if (SV.cartip < 3 && w.shot && !w.melee && ammo() > 0) { SV.cartip++; carTip = 7; } }); R.on('lifted', () => strip()); R.on('backUp', () => { pend = null; blots.length = 0; for (const p of [...fights.keys()]) calm(p); });
+  let carTip = 0; R.on('enterCar', () => { touchAim = false; sx = 0; sy = -0.12; const w = W[SV.cur]; if (SV.cartip < 3 && w.shot && !w.melee && ammo() > 0) { SV.cartip++; carTip = 7; } }); R.on('lifted', () => strip()); R.on('backUp', () => { pend = null; touchAim = touchFire = false; blots.length = 0; for (const p of [...fights.keys()]) calm(p); });
 
   // ---- thumbs: AIM (held on till it's tapped again, CHUCK in a car), and the weapon's picture for the next one
   const thumb = (id, label, css, down, up) => { const b = document.createElement('div'); b.className = 'tb'; b.id = id; b.textContent = label; b.style.cssText = css; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) {} down(b); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => up && up(b)); b.addEventListener('contextmenu', e => e.preventDefault()); document.getElementById('touch')?.append(b); return b; };
@@ -413,7 +417,7 @@ export function makeCombat(R) {
   // ---------------------------------------------------------------- the hooks
   let last = null;
   return {
-    WEAPONS, give, has, current, holster, strip, fight, shoot, blast, choose, ammo: id => SV.have[idOf(id || SV.cur)] || 0, calm: p => calm(p), fighting: p => fights.has(p), blocking: a => guard(a), pic: id => gear.pic(idOf(id) || 'fists'), cloud: (kind, x, y, owner) => cloud(kind, x, y, groundH(x, y) + 14, owner), get aiming() { return A.on; }, get hidden() { return !!inCloud && inCloud.kind === 'flour'; }, get lying() { return lying; }, dropped, drop, fights, shots: SHOTS, gear,
+    WEAPONS, give, has, current, holster, strip, fight, shoot, blast, choose, ammo: id => SV.have[idOf(id || SV.cur)] || 0, calm: p => calm(p), fighting: p => fights.has(p), blocking: a => guard(a), takes, get thumb() { return touchAim && E.TOUCH() && !R.car; }, pic: id => gear.pic(idOf(id) || 'fists'), cloud: (kind, x, y, owner) => cloud(kind, x, y, groundH(x, y) + 14, owner), get aiming() { return A.on; }, get hidden() { return !!inCloud && inCloud.kind === 'flour'; }, get lying() { return lying; }, dropped, drop, fights, shots: SHOTS, gear,
     reset() {
       SV = R.slot('combat', DEF); if (!has(SV.cur)) SV.cur = 'fists'; fights.clear(); slows.clear(); recent.clear(); clouds.length = dirty.length = hops.length = blots.length = 0; call = null; callT = 0; inCloud = null; pend = null; lock = null; A.on = touchAim = touchFire = false; dash.t = 0; cd = comboT = stripT = tip = carTip = shake = recoil = 0; for (const p of SHOTS) p.on = false; for (const d of dropped) d.t = 0; if (lying) for (const o of lying) o.off = 0; else lie(); gear.clear(); R.cam.want = { d: 86, side: 9, fov: 62 }; last = null;
     },

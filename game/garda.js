@@ -314,9 +314,10 @@ export function makeGarda(R) {
   function watch(dt) {
     if (!L.stars) return; const h = R.here(), hunt = hunting(); sightT -= dt;
     if (sightT <= 0) {
-      sightT = 0.22; seen = false; swapped = !!(hunt && R.car && known && known !== plate(R.car) && L.stars < 5);
-      const f = (hunt ? 0.72 : 1) * (R.moves?.crouched ? 0.55 : 1) * (1 - 0.28 * (R.clock.dark || 0)) * (swapped ? 0.35 : 1); let hidden = !!R.inside; if (!hidden && R.moves?.crouched && R.onFoot() && underTree(h)) hidden = 'bush';
-      if (hidden !== true) { const q = hidden ? 0.15 : f; for (const c of G.cars) if (c.law && c.copOn && !c.dead && sees(c, h, 700 * q)) { seen = true; break; } if (!seen) for (const o of R.officers) if (!o.gone && o.state === 'walk' && sees(o, h, (o.mode === 'block' ? 700 : 480) * q)) { seen = true; break; } if (!seen && !hidden && H.state === 'on' && H.sees(h)) seen = true; }
+      sightT = 0.22; seen = false; const foxed = !!R.moves?.fooled, ear = hunt && R.onFoot() && !foxed ? 30 + 170 * (R.moves?.loud || 0) : 0;   // (in the uniform he's one of their own till they're up close; and they'll hear him if he comes runnin' past)
+      swapped = !!(hunt && R.car && known && known !== plate(R.car) && L.stars < 5);
+      const f = (hunt ? 0.72 : 1) * (R.moves?.crouched ? 0.55 : 1) * (1 - 0.28 * (R.clock.dark || 0)) * (swapped ? 0.35 : 1) * (foxed ? 0.22 : 1); let hidden = !!R.inside; if (!hidden && R.moves?.crouched && R.onFoot() && underTree(h)) hidden = 'bush';
+      if (hidden !== true) { const q = hidden ? 0.15 : f; for (const c of G.cars) if (c.law && c.copOn && !c.dead && sees(c, h, 700 * q)) { seen = true; break; } if (!seen) for (const o of R.officers) if (!o.gone && o.state === 'walk' && (sees(o, h, (o.mode === 'block' ? 700 : 480) * q) || dist(o, h) < ear)) { seen = true; break; } if (!seen && !hidden && !foxed && H.state === 'on' && H.sees(h)) seen = true; }
       if (!seen && R.first('sees')) seen = true;
     }
     if (seen) { contact = true; if (L.unseen > 4) R.HUD.note(swapped ? 'They\'ve copped the new car' : 'THEY\'VE SEEN YE', '#ff9a8a'); L.unseen = 0; lastSeen.x = h.x; lastSeen.y = h.y; L.seenAt = lastSeen; known = plate(R.car); }

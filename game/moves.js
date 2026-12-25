@@ -325,7 +325,7 @@ export function makeMoves(R) {
     get free() { return !R.car && (mode === 'foot' || mode === 'air') && !R.down; },   // are his hands his own?
     move, getIn, gotOut, bail, hurry: finish, wantJump: false, topAt: (x, y) => floorAt(x, y, 1e9),
     reset() { sv = R.slot('moves', blank); mode = 'foot'; get = null; lx = NaN; vx = vy = vz = 0; on = null; crouched = false; idle = 0; fidget = null; danced = false; blown = -99; doorC = null; doorK = doorW = 0; door.visible = false; R.me.outfit = sv.wear; R.me.stagAt = undefined; set(null); label = ''; },
-    jump() { if (R.me.state === 'walk') api.wantJump = true; return true; },
+    jump() { if (api.free && R.combat?.jump?.()) return true; if (R.me.state === 'walk') api.wantJump = true; return true; },
     attack: () => mode !== 'foot' && mode !== 'air' || false,
     key(k) { if (k === 'r' && E.TOUCH() && R.onFoot() && !R.down) { ctl.crouch = true; return true; } return false; },
     use() { if (R.interiors && R.interiors.enter || !R.onFoot() || R.inside || !R.PLACES.home || R.dist(R.PLACES.home, R.foot) > 55) return false; wardrobe(); return true; },

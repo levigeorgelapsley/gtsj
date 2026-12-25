@@ -216,6 +216,8 @@ export function makeWorld(R) {
     // roam.js hands these over
     trafficDrive: cars.drive, newTraffic: cars.newTraffic, tidyUp: cars.tidy, trafficMax: cars.max, park: cars.park,
     // for the other modules
+    // (combat has taken somebody on: whatever they were at here is over)
+    loose(p) { const w = p.w; if (!w) return; w.upT = w.cow = w.film = w.rest = 0; w.held = null; pose(p, null); p.up = 0; },
     ambulanceTo: aid.ambulanceTo, brigade: aid, talk, standing: g => sv()[g] || 0, W,
     get crowd() { return W.crews.peds; }, get people_() { return all; },
     people(make) {   // (thirty at the most on a computer)
