@@ -5022,7 +5022,7 @@ function soundFrame(dt) {
   SND.frame(dt, { on, countdown: cd, cars: ROAM ? ROAM.live(5) : tr.length ? cars.concat(tr) : cars, ears: E, quiet: talking(), water: sndWater, wild: THEME.mountain && E[0] ? clamp(groundH(E[0].x, E[0].y) / (150 * S), 0.15, 1) : 0 });
 }
 function frame(t) {
-  const rawDt = (t - last) / 1000, dt = Math.min(0.033, rawDt); last = t;
+  const rawDt = (t - last) / 1000, dt = Math.min(0.033, rawDt) * (ROAM?.time || 1); last = t;   // (ROAM.time: slow motion for a stunt)
   if (rawDt > 0 && rawDt < 0.5) fpsAvg += (1 / rawDt - fpsAvg) * 0.05;
   if (state === 'race' && !paused && document.visibilityState === 'visible') autoRes(rawDt); else autoResReset();
   pollPad();
