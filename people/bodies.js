@@ -1,9 +1,9 @@
 // The shapes: people, cows and a sheep, as low-poly lofted meshes with smooth normals and two bones a vertex.
 // Everything here is in metres, feet at y = 0, facing +x, right hand side +z.
-import { TILE } from './sheet.js';
+import { TILE, SHEET_H } from './sheet.js';
 
 const TAU = Math.PI * 2, sgnpow = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e), mix = (a, b, t) => a + (b - a) * t;
-const uv = (px, py) => [px / 1024, 1 - py / 1024];
+const uv = (px, py) => [px / 1024, 1 - py / SHEET_H];
 export const lin = c => { const n = parseInt(c.length === 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); };
 
 // People's bones (the joint each turns about, at rest)
@@ -141,7 +141,8 @@ export function buildPerson(K) {
   ring(1.462, -.018, .062, .088, ch); ring(1.44, -.016, .08, .146 * sh, ch); ring(1.41, -.012, .092, .165 * sh, ch); ring(1.35, -.004, .108, .176 * sh, ch);
   ring(1.27, .004 + bust * .4, .114 + bust * .55, .168 * mix(1, sh, .6), ch); ring(1.19, .004 + bust * .2 + bel * .3, .106 + bel * .5 + bust * .1, .15 * mix(1, wst, .5), ch, .97);
   ring(1.09, .004 + bel * .5, .1 + bel, .138 * wst, [B.PEL, B.CHEST, .55], .93); ring(1.0, bel * .4, .108 + bel * .8, .15 * mix(wst, hip, .6), pel, .92); ring(.92, -.006, .116 + bel * .4, .163 * hip, pel, .9);
-  if (hem < .8) { ring(.8, -.004, .124, .172 * hip, null, .88); ring(mix(.8, hem, .5), 0, .128, .176 * hip, null, .86); ring(hem, 0, .134, .182 * hip, null, .82); } else ring(hem, -.006, .118, .166 * hip, pel, .78);
+  const fl = T.flare ?? 1;   // (a dress: out at the bottom)
+  if (hem < .8) { ring(.8, -.004, .124 * mix(1, fl, .3), .172 * hip * mix(1, fl, .3), null, .88); ring(mix(.8, hem, .5), 0, .128 * mix(1, fl, .65), .176 * hip * mix(1, fl, .65), null, .86); ring(hem, 0, .134 * fl, .182 * hip * fl, null, .82); } else ring(hem, -.006, .118, .166 * hip, pel, .78);
   R.push({ c: [0, hem + .015, 0], r: [.06, .08], b: pel, v: .985, s: .25 }, { c: [0, hem + .02, 0], r: [0, 0], b: pel, v: .99, s: .2 });   // (closed underneath, dark)
   m.tube(R, 12, T.tile, T.tint, { e: .88, bf: (p, th, r) => r.b || skirtBone(p[1], th, .92, hem) });
   if (T.hood) m.tube([0, 1, 2, 3, 4, 5, 6].map(k => { const a = (k / 6 - .5) * Math.PI * 1.25, r = [.012, .032, .046, .05, .046, .032, .012][k]; return { c: [-.028 - Math.cos(a) * .075, 1.455 + Math.cos(a) * .012, Math.sin(a) * .1], r: [r * .8, r], A: [-Math.cos(a), 0, Math.sin(a)], B: [0, 1, 0], b: ch }; }), 6, T.sleeve, T.tint.map(a => a * .85));
@@ -173,6 +174,7 @@ export function buildPerson(K) {
     if (G.short) { const y = G.short, r = .074 * lw + .02; m.tube([{ c: [-.004, .96, z(.07)], r: [.1 * hip, .082], b: [B.PEL, U, .5], v: 0 }, { c: [-.004, .84, z(.085)], r: [r + .014, r + .006], b: [B.PEL, U, .85], v: .2 }, { c: [0, mix(.84, y, .5), z(.089)], r: [r + .006, r], b: u, v: .4 }, { c: [.002, y, z(.092)], r: [r + .004, r], b: u, v: .6, s: .9 }, { c: [.002, y + .01, z(.092)], r: [.04, .04], b: u, v: .6, s: .35 }], 8, G.shortTile, G.shortTint); }
     m.tube([[-.078, .045, 0, 0], [-.072, .05, .046, .03], [-.03, .055, .054, .036], [.03, .05, .049, .038], [.09, .038, .037, .043], [.145, .031, .030, .042], [.18, .026, .022, .028], [.188, .024, 0, 0]].map(([x, y, a, b]) => ({ c: [x * (K.shoes.size ?? 1), Math.max(a, y), z(.097) + s * .004 * (x > .05)], r: [a, b * (boot ? 1.12 : 1)] })), 7, K.shoes.tile, K.shoes.tint, { A: [0, 1, 0], B: [0, 0, 1], e: .75, b: f });
     if (boot === 'wellie') m.tube([{ c: [-.012, .36, z(.096)], r: [.06, .055], b: l, s: .5 }, { c: [-.012, .365, z(.096)], r: [.073, .067], b: l }, { c: [-.014, .25, z(.097)], r: [.064, .058], b: l }, { c: [-.014, .13, z(.097)], r: [.054, .049], b: [L, ft, .4] }, { c: [-.012, .05, z(.097)], r: [.058, .047], b: f }], 8, 's_wellie', K.shoes.tint);
+    else if (boot === 'sock') m.tube([{ c: [-.012, .43, z(.096)], r: [.055, .05], b: l, s: .6 }, { c: [-.012, .435, z(.096)], r: [.062 * lw, .057 * lw], b: l }, { c: [-.012, .35, z(.096)], r: [.063 * lw, .057 * lw], b: l }, { c: [-.014, .2, z(.097)], r: [.053 * lw, .049 * lw], b: l }, { c: [-.013, .09, z(.097)], r: [.05, .046], b: [L, ft, .4] }], 8, 's_sock', K.sock || [.02, .3, .08]);
     else if (boot) m.tube([{ c: [-.013, .21, z(.097)], r: [.054 * lw, .05 * lw], b: l }, { c: [-.013, .12, z(.097)], r: [.05, .046], b: [L, ft, .4] }, { c: [-.012, .05, z(.097)], r: [.056, .043], b: f }], 7, 'leather', K.shoes.tint);
   }
   // hair and hats
@@ -195,6 +197,30 @@ export function buildPerson(K) {
   } else if (K.hat === 'beanie' || K.hat === 'bobble') {
     m.tube([[.138, -.002, .1, .087], [.142, -.002, .108, .094], [.175, -.002, .108, .094], [.18, -.002, .1, .088], [.215, -.004, .086, .076], [.244, -.006, .05, .046], [.254, -.006, 0, 0]].map(([y, x, a, b], k) => ({ c: [x, HY + y, 0], r: [a, b], v: 1 - k / 6, s: k ? 1 : .6 })), 12, 'knithat', K.hatTint, { b: hb });
     if (K.hat === 'bobble') m.blob([-.006, HY + .285, 0], [.042, .04, .042], 'curls', K.bobTint || [.9, .9, .9], hb, 4, 7);
+  } else if (K.hat === 'peak') {   // a guard's cap: a band, a wide flat top, a shiny peak and a badge
+    m.tube([[.142, -.002, .099, .086], [.145, -.002, .106, .092], [.178, .002, .107, .093], [.208, .01, .138, .124], [.224, .004, .134, .12], [.234, -.004, .08, .07], [.236, -.004, 0, 0]].map(([y, x, a, b], k) => ({ c: [x, HY + y, 0], r: [a, b], s: k < 2 ? .6 : k === 3 ? .8 : 1 })), 14, 'plain', K.hatTint, { b: hb });
+    m.tube([[0, 0, 0], [.03, .006, .074], [.09, .006, .068], [.125, .005, .046], [.14, 0, 0]].map(([x, t, w]) => ({ c: [x + .03, HY + .158 - x * .34, 0], r: [t, w] })), 8, 'plain', [.012, .012, .016], { A: [0, 1, 0], B: [0, 0, 1], b: hb }).box([.121, HY + .19, 0], [.012, .026, .026], 'gold', [1, 1, 1], hb, .2);
+  } else if (K.hat === 'santa') {
+    m.tube([[.134, .1, .087], [.138, .118, .104], [.158, .126, .112], [.18, .118, .104], [.184, .09, .08]].map(([y, a, b]) => ({ c: [-.002, HY + y, 0], r: [a, b] })), 12, 'curls', [1.35, 1.35, 1.33], { b: hb });
+    m.tube([[-.002, .175, 0, .1, .088], [-.012, .225, .005, .088, .078], [-.04, .28, .02, .064, .058], [-.085, .305, .05, .042, .04], [-.125, .27, .08, .028, .028], [-.14, .215, .095, .02, .02]].map(([x, y, z, a, b]) => ({ c: [x, HY + y, z], r: [a, b] })), 9, 'knithat', K.hatTint, { b: hb }); m.blob([-.142, HY + .185, .097], [.036, .036, .036], 'curls', [1.35, 1.35, 1.33], hb, 4, 7);
+  } else if (K.hat === 'hard') {
+    m.tube([[.136, .148, .112, .02], [.14, .15, .114, .02], [.15, .116, .102, 0], [.19, .12, .106, 0], [.228, .1, .09, 0], [.255, .055, .05, 0], [.263, 0, 0, 0]].map(([y, a, b, x], k) => ({ c: [x - .004, HY + y, 0], r: [a, b], s: k ? 1 : .6 })), 14, 'plain', K.hatTint, { b: hb }).box([-.005, HY + .25, 0], [.17, .022, .03], 'plain', K.hatTint.map(a => a * .9), hb);
+  } else if (K.hat === 'cowboy') {
+    const curl = p => { const d = Math.abs(p[2]); if (d > .09) p[1] += (d - .09) * .62; };
+    m.tube([[.146, .1, .088], [.144, .2, .176], [.152, .204, .18], [.158, .108, .094]].map(([y, a, b], k) => ({ c: [0, HY + y, 0], r: [a, b], s: k < 2 ? .6 : 1 })), 16, 'leather', K.hatTint, { b: hb, fix: curl });
+    m.tube([[.15, .107, .093], [.178, .106, .092], [.24, .096, .078], [.272, .078, .058], [.266, .04, .026], [.258, 0, 0]].map(([y, a, b]) => ({ c: [0, HY + y, 0], r: [a, b] })), 12, 'leather', K.hatTint, { b: hb }).tube([[.156, .109, .095], [.158, .112, .098], [.176, .112, .098], [.178, .108, .094]].map(([y, a, b]) => ({ c: [0, HY + y, 0], r: [a, b] })), 12, 'plain', K.bandTint || [.02, .015, .01], { b: hb });
+  } else if (K.hat === 'beret') {
+    m.tube([[.144, .1, .087, 0], [.148, .106, .093, 0], [.166, .108, .096, 0], [.186, .126, .122, .022], [.206, .116, .112, .03], [.216, .06, .06, .024], [.218, 0, 0, .02]].map(([y, a, b, z]) => ({ c: [-.004, HY + y, z], r: [a, b] })), 12, 'plain', K.hatTint, { b: hb, sf: p => p[1] < HY + .166 ? .6 : 1 }).box([.104, HY + .172, -.034], [.01, .026, .022], 'gold', [1, 1, 1], hb);
+  } else if (K.hat === 'band') m.tube([[.146, .1, .087], [.148, .107, .094], [.178, .108, .095], [.18, .1, .088]].map(([y, a, b]) => ({ c: [-.002, HY + y, 0], r: [a, b] })), 12, 'knithat', K.hatTint, { b: hb });
+  else if (K.hat === 'scarf') { shell(m, [1, 1, 1], .026, a => a < 1 ? .205 : a < 1.5 ? mix(.205, .03, (a - 1) / .5) : mix(.03, -.012, Math.min(1, (a - 1.5) / .8)), 't_dress', 0, .012); m.tube([[.06, -.03, .02, .016], [.075, -.035, .02, .03], [.07, -.07, .012, .034], [.066, -.1, 0, 0]].map(([x, y, a, b]) => ({ c: [x, HY + y, 0], r: [a, b] })), 6, 's_dress', [1, 1, 1], { b: [B.HEAD, B.CHEST, .4] }); }
+  if (K.veil) m.tube([[.235, .02, .05], [.215, .03, .1], [.1, .026, .125], [-.06, .024, .15], [-.2, .02, .165], [-.205, 0, 0]].map(([y, a, b], k) => ({ c: [-.075 - k * .024, HY + y, 0], r: [a, b], b: k < 3 ? hb : [B.HEAD, B.CHEST, .6] })), 10, 'plain', K.veil, {});
+  if (K.beard) m.tube([[.088, .02, .068, .066], [.066, .05, .062, .074], [.02, .062, .062, .072], [-.03, .072, .054, .062], [-.09, .082, .034, .042], [-.135, .088, 0, 0]].map(([y, x, a, b]) => ({ c: [x, HY + y, 0], r: [a, b], b: y > -.05 ? hb : [B.HEAD, B.CHEST, .3] })), 11, 'curls', K.beard, {}).tube([[-.045, .078, .008], [-.03, .082, .014], [0, .078, .016], [.03, .082, .014], [.045, .078, .008]].map(([z, y, r], k) => ({ c: [.108 - Math.abs(z) * .5, HY + y, z], r: k % 4 ? [r, r] : [0, 0] })), 6, 'curls', K.beard, { A: [1, 0, 0], B: [0, 1, 0], b: hb });
+  if (K.bow) for (const s of [-1, 1]) m.tube([[.004, .01], [.03, .022], [.05, .024], [.052, 0]].map(([z, r]) => ({ c: [.074 + lo, 1.448, s * z], r: [r ? .012 : 0, r] })), 6, 'plain', K.bow, { A: [1, 0, 0], B: [0, 1, 0], b: ch });
+  if (K.instr === 'accordion') { m.box([.235 + bel, 1.19, .0], [.17, .3, .34], 'accordion', [1, 1, 1], ch); }
+  else if (K.instr === 'guitar') {   // across the front of him, the neck out to his left
+    const D = [0, .34, -.94], U = [0, .94, .34], P = (d, u = 0) => [.165 + bel, 1.1 + D[1] * d + U[1] * u, .05 + D[2] * d + U[2] * u];
+    m.tube([[-.25, 0, 0], [-.245, .12, .045], [-.16, .165, .05], [-.05, .12, .05], [.06, .135, .05], [.13, .09, .045], [.135, 0, 0]].map(([d, a, b]) => ({ c: P(d), r: [b, a], v: Math.min(1, Math.max(0, (.14 - d) / .4)) })), 12, 'guitar', [1, 1, 1], { A: [1, 0, 0], B: U, b: ch });
+    m.tube([[.12, .02, .026], [.5, .016, .022], [.51, .018, .035], [.6, .014, .04], [.605, 0, 0]].map(([d, a, b]) => { const p = P(d); p[0] += .028; return { c: p, r: [a, b] }; }), 5, 'leather', [.16, .07, .03], { A: [1, 0, 0], B: U, b: ch });
   }
   // things carried
   const pr = [B.PROP, B.PROP, 0], [px, py, pz] = PIVOT[B.PROP];
