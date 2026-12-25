@@ -3602,7 +3602,8 @@ function skyMaterial(clouds) {
   for (const m of tmats) { once(m); m.polygonOffset = true; m.polygonOffsetFactor = -0.5; m.polygonOffsetUnits = -1; }
   const depthM = new THREE.MeshBasicMaterial({ colorWrite: false });
   const FX = (TNX - 1) / 8, FY = (TNY - 1) / 8, gx0 = Math.round(TX0 / CELL), gy0 = Math.round(TY0 / CELL);
-  const fieldCol = (gx, gy) => { const h = hash(gx, gy); return THEME.urban ? col(FIELD[Math.floor(h * FIELD.length)]) : THEME.mountain ? col(FIELD[Math.floor(h * FIELD.length)]) : h > 0.93 ? col('#c9b45e') : h > 0.89 ? col('#8a6a45') : col(FIELD[Math.floor(h * FIELD.length)]); };
+  const crop = (gx, gy) => { const h = hash(gx, gy); return BIG && h > 0.89 && VILLAGES.some(v => Math.hypot((gx + 0.5) * 640 - v.x, (gy + 0.5) * 640 - v.y) < v.r) ? h - 0.5 : h; };   // (no ploughin' up the main street)
+  const fieldCol = (gx, gy) => { const h = crop(gx, gy); return THEME.urban ? col(FIELD[Math.floor(h * FIELD.length)]) : THEME.mountain ? col(FIELD[Math.floor(h * FIELD.length)]) : h > 0.93 ? col('#c9b45e') : h > 0.89 ? col('#8a6a45') : col(FIELD[Math.floor(h * FIELD.length)]); };
   // the mountain has no fields: grazed grass by the road and low down, giving way to moor grass, heather and wet bog, in patches
   const hN = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return lerp(lerp(hash(i, j), hash(i + 1, j), a), lerp(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
   const HC = ['#688f4c', '#8c9452', '#6f5c55', '#56603c', '#8a8a86'].map(col), hc3 = new THREE.Color();
@@ -3613,7 +3614,7 @@ function skyMaterial(clouds) {
   };
   const drawnCol = CAPE ? CAPE.groundTint({ THREE, hN, groundH, roadEdge }) : THEME.mountain && REAL ? hillCol : null;
   const isleCol = ISL ? ISL[1].groundColour({ THREE, ISLAND: MD.ISLAND, S, groundH, roadEdge }) : null;
-  var LANDS = { tmats, depthM, fieldCol, furrow: (gx, gy) => { const h = hash(gx, gy); return h > 0.89 && h <= 0.93; } };
+  var LANDS = { tmats, depthM, fieldCol, furrow: (gx, gy) => { const h = crop(gx, gy); return h > 0.89 && h <= 0.93; } };
   if (!BIG) for (let cy = 0; cy < FY; cy += 4) for (let cx = 0; cx < FX; cx += 4) {
     const pos = [], nrm = [], cl = [], uv = [], idx = [[], []];
     for (let fy = cy; fy < Math.min(FY, cy + 4); fy++) for (let fx = cx; fx < Math.min(FX, cx + 4); fx++) {

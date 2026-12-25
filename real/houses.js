@@ -157,8 +157,8 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
 
     const two = b.levels > 1, lv1 = Math.min(b.tall ? 6 : 3, b.levels), hw = two ? 10 + lv1 * 34 : 43, bung = !two && b.roofShape === 1;
     const depth = D > 104 && b.roofShape !== 2 ? 80 : D, o0 = -depth, rise = Math.min(two ? 34 : 30, depth * 0.37);
-    const flat = b.roofShape === 2, stone = b.label === 'HALL' || (two && !b.label && !b.wing && h(2) < 0.13), shop = !!b.label && b.label !== 'HALL' && b.label !== 'SCHOOL';
-    const terr = two && street, n = terr && !stone ? Math.max(1, Math.round(L / 92)) : 1, hip = bung && L > depth * 1.05 ? depth * 0.5 : 0;
+    const flat = b.roofShape === 2, stone = b.label === 'HALL' || (two && !b.label && !b.wing && h(2) < 0.13), shop = !!b.label && !b.plain && b.label !== 'HALL' && b.label !== 'SCHOOL';
+    const terr = two && street, n = terr && !stone && !b.plain ? Math.max(1, Math.round(L / 92)) : 1, hip = bung && L > depth * 1.05 ? depth * 0.5 : 0;
     const sl = pick(SLATE, 3), wt = stone ? B.stone : B.render, ws = stone ? 34 : 28;
     for (let k = 0; k < n; k++) {
       const u0 = L * k / n, u1 = L * (k + 1) / n, w = u1 - u0, mid = (u0 + u1) / 2, hk = j => h(j + k * 11 + 20), of = (a, j) => a[Math.floor(hk(j) * a.length) % a.length];
@@ -186,12 +186,13 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
         holes.push({ s0: d0, s1: d1, y0: 0.6, y1: 32, cell: hk(5) < 0.7 ? 5 : 7, c: dc, d: 3 }); box(B.trim, d0 - 3, d1 + 3, lo, 0.7, 0, 6, CONC);
         if (stone || (sash && hk(6) < 0.45)) { const f = stone ? col('#d8d3c4') : wc.map((v, i) => Math.min(1, v * 0.5 + dc[i] * 0.55)); box(B.trim, d0 - 3, d0, 0, 34, 0, 0.8, f); box(B.trim, d1, d1 + 3, 0, 34, 0, 0.8, f); box(B.trim, d0 - 3, d1 + 3, 32, 35, 0, 1, f); }
         row(two ? 9.5 : 10.5, true);
+        if (b.plain && b.label && k === 0) { const s = Math.min(w - 6, 24 + b.label.length * 4.4, 84); box(B.trim, doorAt - s / 2 - 1.5, doorAt + s / 2 + 1.5, 35.4, 43.4, 0, 1.2, mul(col(b.wall), 0.8)); signs.push({ label: b.label, p: P(doorAt, 39.4, 1.5), w: s, h: 7, n: F, bg: b.wall }); }
       }
       for (let lv = 1; lv < lv1; lv++) row(10 + lv * 34, false);
       front(wt, u0, u1, lo, hw, holes, wc, shopU ? null : pl, ws);
       const bh = []; if (D === depth) for (const f of [0.28, 0.72]) for (let lv = 0; lv < lv1; lv++) bh.push({ s0: u0 + w * f - 8, s1: u0 + w * f + 8, y0: 12 + lv * 34, y1: 29 + lv * 34, cell: 2 });
       backW(wt, o0, u0, u1, lo, hw, bh, wc, pl, ws);
-      const gw = depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
+      const gn = Math.floor(depth / 62), gw = depth > 100 ? Array.from({ length: gn * lv1 }, (_, i) => { const c = o0 * ((i % gn) + 0.5) / gn, y = 12 + Math.floor(i / gn) * 34; return { s0: c - 8, s1: c + 8, y0: y, y1: y + 18, cell: 2 }; }) : depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
       if (k === 0) { sideW(wt, u0, -1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u0, -1, o0, 0, hw, rise, wc, ws); }
       if (k === n - 1) { sideW(wt, u1, 1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u1, 1, o0, 0, hw, rise, wc, ws); }
       if (flat) { box(B.trim, u0 - 2, u1 + 2, hw, hw + 5, o0 - 2, 2, mul(wc, 0.82)); box(B.trim, u0, u1, hw + 5, hw + 5.2, o0, 0, col('#77787a')); continue; }

@@ -15,7 +15,7 @@ const PREMISES = [   // [room, metres east, metres south (as roam.js's PLACES), 
 export function addPremises({ buildings, T, N, S, SIDE, rectClash }) {
   // the real post office, and the shop at the top of the St Johnston street
   const near = (l, x, y) => buildings.filter(b => b.label === l).sort((a, b) => Math.hypot(a.x - x * S, a.y - y * S) - Math.hypot(b.x - x * S, b.y - y * S))[0];
-  const po = near('CARRIGANS POST OFFICE', 1127, -1212), sh = near('SHOP', -880, 560); if (po) po.room = 'post'; if (sh) { sh.room = 'shop'; sh.label = 'HARRIGAN & DAUGHTERS'; sh.wall = '#5a2340'; }
+  const po = near('CARRIGANS POST OFFICE', 1127, -1212), sh = near('SHOP', -880, 560) || near('KNIT WITS', -809, 465); if (po) po.room = 'post'; if (sh) { sh.room = 'shop'; sh.label = 'HARRIGAN & DAUGHTERS'; sh.wall = '#5a2340'; }
   for (const [room, xm, ym, w, h, o] of PREMISES) {
     let best = null, bd = 150; const X = xm * S, Y = ym * S;
     const look = (x, y, a, hw) => { if (Math.abs(x - X) > 800 || Math.abs(y - Y) > 800) return; for (const s of [-1, 1]) {   // 58 back from the road: room for the footpath, and for whoever waits outside
@@ -36,6 +36,7 @@ export function makeInteriors(R) {
   // ---------------------------------------------------------------- the doors
   // where the front of a building is: its corner, the way along it, the way out of it (as index.html works it out for the houses' builder)
   function front(b) {
+    if (b.front) { const f = b.front; return { x: f.ox + f.tx * f.L / 2, y: f.oz + f.tz * f.L / 2, nx: f.nx, ny: f.nz, L: f.L, b }; }
     const ca = Math.cos(b.a), sa = Math.sin(b.a); let rp = null, rd = Infinity; const p = R.T[E.nearestIdx(b.x, b.y)[0]]; rp = p; rd = Math.hypot(p.x - b.x, p.y - b.y);
     for (const r of E.SIDE) for (const q of r.pts) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < rd) { rd = d; rp = q; } }
     const dx = (rp.x - b.x) * ca + (rp.y - b.y) * sa, dy = -(rp.x - b.x) * sa + (rp.y - b.y) * ca, along = Math.abs(dx) / b.w > Math.abs(dy) / b.h, s = Math.sign(along ? dx : dy) || 1;
