@@ -79,7 +79,7 @@ export function makeWeather(o) {
     vec3 V = normalize(cameraPosition - wxP); float dist = length(cameraPosition - wxP);
     float pud = smoothstep(0.5, 0.64, wxN(wxP.xz / 105.0) * 0.65 + wxN(wxP.xz / 31.0 + 7.0) * 0.35);   // where the water lies
     ${ATM ? `pud = smoothstep(0.52, 0.6, texture2D(tNoise, wxP.xz / 1150.0).r * 0.66 + texture2D(tNoise, wxP.xz / 260.0).r * 0.34 - 0.04 + 0.05 * uWet.x) * smoothstep(0.975, 0.995, wxNw.y); vec2 rp = vec2(0.0);
-    if (uAir[5].w > 0.01 && dist < 620.0) for (int k = 0; k < 2; k++) {   // rings where the drops land
+    if (uAir[5].w > 0.01 && dist < 620.0 && uGx[11].x > 0.5) for (int k = 0; k < 2; k++) {   // rings where the drops land
       vec2 q = wxP.xz / 11.0 + float(k) * 17.3, i = floor(q); float r = wxH(i + 3.0), t = uWet.y * 1.6 + r * 7.0, a = fract(t); vec2 d = fract(q) - 0.5 - (vec2(wxH(i + floor(t)), wxH(i + 9.0 + floor(t))) - 0.5) * 0.5; float l = length(d), w = l - a * 0.4; rp += d / max(l, 0.01) * sin(w * 44.0) * exp(-w * w * 240.0) * (1.0 - a); }
     vec3 n = normalize(wxNw + vec3(rp.x, 0.0, rp.y) * uAir[5].w * mix(0.1, 0.16, pud) * (1.0 - smoothstep(200.0, 620.0, dist)) + vec3(texture2D(tNoise, wxP.xz / 90.0).b - 0.5, 0.0, texture2D(tNoise, wxP.zx / 90.0 + 0.5).b - 0.5) * mix(0.14, 0.012, pud));` : `vec2 rp = vec2(wxN(wxP.xz * 0.45 + uWet.y * 3.1), wxN(wxP.zx * 0.45 - uWet.y * 2.7)) - 0.5;           // stippled by the drops, less so far off
     vec3 n = normalize(wxNw + vec3(rp.x, 0.0, rp.y) * mix(0.2, 0.035, pud) * (1.0 - smoothstep(150.0, 900.0, dist)));`}
@@ -247,7 +247,7 @@ export function makeWeather(o) {
     FX?.frame(dt, cars, live); snd?.frame(live, wind ? wind.g : 0, now.rain, now.inside);
   }
   // ---- for each view, just before it is drawn: the lights that matter there, and the rain around that camera
-  const reach = [900, 1250, 1500], beams = [], points = [], tails = [], T3 = [0, 0, 0], scaled = (c, k) => { T3[0] = c[0] * k; T3[1] = c[1] * k; T3[2] = c[2] * k; return T3; }; let lampK = 1;
+  const reach = [900, 1250, 1500], nl = Array.from({ length: NP + 1 }, () => [0, null]), beams = [], points = [], tails = [], T3 = [0, 0, 0], scaled = (c, k) => { T3[0] = c[0] * k; T3[1] = c[1] * k; T3[2] = c[2] * k; return T3; }; let lampK = 1;
   function view(cam, car, cars, humans, ql, vh) {
     uView.value.set(vh / 2 / Math.tan(cam.fov * Math.PI / 360) * renderer.getPixelRatio(), 1); if (ATM && !now.inside && car === humans[0]) { cam.getWorldDirection(V3); ATM.farShade(cam.position.x + V3.x * 1500, cam.position.z + V3.z * 1500, SUN_DIR); }
     wetF[2] = 0; if (now.dark > 0.12 && glow.visible) {
@@ -260,8 +260,8 @@ export function makeWeather(o) {
       for (const c of cars) if (c.lit > 0 && !humans.includes(c) && !(c.sunk > 0) && !c.boat && !(c.alt > 4) && !c.dead) near.push([Math.hypot(c.x - fx, c.y - fz), c]);
       near.sort((a, b) => a[0] - b[0]); const farB = Math.min(1500, near[NB - beams.length]?.[0] ?? 1500);   // (the first one left out sets how far off they've faded away)
       for (const [d, c] of near) { const k = fade(d, farB); if (k > 0 && beams.length < NB) beam(c, 8 * k * day * c.lit); if (d < 500 && tails.length < NT) tail(c, fade(d, 500) * day); }
-      const nl = []; for (const l of lamps) if (l.on > 0) { const d = Math.hypot(l.x - fx, l.z - fz); if (d < 1500) nl.push([d, l]); } nl.sort((a, b) => a[0] - b[0]);
-      const farL = Math.min(1500, nl[NP]?.[0] ?? 1500); for (const [d, l] of nl) if (points.length < NP) points.push([l.x, l.y, l.z, 1 / 360 / 360, 3.9 * fade(d, farL) * lampK * l.on * day]);
+      let nn = 0; for (const l of lamps) if (l.on > 0 && Math.abs(l.x - fx) < 1500 && Math.abs(l.z - fz) < 1500) { const d = Math.hypot(l.x - fx, l.z - fz); if (d >= (nn > NP ? nl[NP][0] : 1500)) continue; let k = nn > NP ? NP : nn++; const q = nl[k]; for (; k > 0 && nl[k - 1][0] > d; k--) nl[k] = nl[k - 1]; q[0] = d; q[1] = l; nl[k] = q; }   // (the nine nearest, in order: the ninth only says where they fade)
+      const farL = nn > NP ? nl[NP][0] : 1500; for (let i = 0; i < nn && i < NP; i++) { const [d, l] = nl[i]; points.push([l.x, l.y, l.z, 1 / 360 / 360, 3.9 * fade(d, farL) * lampK * l.on * day]); }
       wetF[2] = beams.length + points.length ? 1 : 0; WL.fill(0); beams.slice(0, NB).forEach((l, i) => { for (let k = 0; k < 8; k++) WL[k * 4 + i] = l[k]; }); points.concat(Array(NP - points.length).fill(null), tails.slice(0, NT)).forEach((l, i) => { if (l) for (let k = 0; k < 5; k++) WL[(8 + (i >> 2) * 5 + k) * 4 + (i & 3)] = l[k]; });
     }
     if (rain.visible = now.rain > 0.02 && !now.inside) {
