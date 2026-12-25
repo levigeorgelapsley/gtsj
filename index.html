@@ -131,8 +131,14 @@
   }
   #boot{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99;background:#111d;color:#fff;font:bold 16px Arial,sans-serif;padding:8px 18px;border-radius:20px}
   #boot.bad{bottom:auto;top:35%;width:min(420px,84vw);padding:22px;border-radius:12px;background:#111;text-align:center;line-height:1.5} #boot button{display:block;margin:14px auto 0}
+  /* the controls, on the title and again on the pause screen; and what there's no call for with the map or the pause screen up */
+  .keys kbd+kbd{margin-left:2px} @media (min-width:700px){#title .keys,#pauseKeys .keys{grid-template-columns:auto auto auto auto} #title .padhelp{font-size:12.5px;line-height:1.5;margin:4px 0}} #pauseKeys{margin-top:16px} #pauseKeys .keys{font-size:13px;gap:4px 12px;max-width:720px;margin:0 auto} #padHelp2{margin:12px auto 0;font-size:13px;line-height:1.5}
+  body.pad:not(.touch) .keys{display:none} #pause .panel{max-width:860px}
+  #pause:not(.hidden)~#rmenu,#pause:not(.hidden)~#eco{display:none!important}
+  body.map #steer,body.map #pedals,body.map .tb:not([data-k="m"]):not([data-k="e"]):not([data-k="n"]){display:none!important}
+  @media (max-width:760px) and (orientation:landscape){.tb.xs{margin-left:-46px}}
   /* Grand Theft St Johnston: what the race's menus had and this hasn't */
-  #twoBtn,#netBtn,#ttBtn,#cupBtn,.acctline,#pickBtn,#mapDL,#mapCT,#mapMG,#mapIY,.norace,#menuBtn,.modeinfo,#modeInfo,.mappick:has(#mapDL),.mappick:has(#mayOn),#vehBtn,#title .pickbtn{display:none!important}
+  #twoBtn,#netBtn,#ttBtn,#cupBtn,.acctline,#pickBtn,#mapDL,#mapCT,#mapMG,#mapIY,.norace,#menuBtn,.mappick:has(#mapDL),.mappick:has(#mayOn),#vehBtn,#title .pickbtn{display:none!important}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/jsm/"}}</script>
 </head>
@@ -174,21 +180,27 @@
     <div class="blurb">They've cut Dezzie Rodgers' pension. Again. So he's taking it out of the parish, one borrowed vehicle at a time.
       Go where you like, on foot or in anything with wheels. Follow the yellow rings for work. Mind the guards.</div>
     <div class="keys">
-      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</span><span>Walk / drive</span>
-      <span><kbd>Shift</kbd></span><span>Run / boost</span>
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Walk, drive</span>
+      <span><kbd>Shift</kbd></span><span>Run, swim hard, boost</span>
+      <span>Mouse</span><span>Look. Right: aim. Left: hit</span>
+      <span>Wheel, <kbd>1</kbd>-<kbd>9</kbd></span><span>Weapons. <kbd>X</kbd>: away</span>
       <span><kbd>F</kbd></span><span>Get in, get out, steal it</span>
-      <span>Mouse</span><span>Look about (click first), then click for a dig</span>
-      <span><kbd>Q</kbd></span><span>A dig on foot / "Some yock there boys!" driving</span>
-      <span><kbd>Space</kbd></span><span>Jump / handbrake</span>
-      <span><kbd>E</kbd> / <kbd>H</kbd></span><span>Buy chips / horn</span>
-      <span><kbd>M</kbd> / <kbd>P</kbd> / <kbd>N</kbd></span><span>Map / pause / mute</span>
-      <span><kbd>R</kbd></span><span>Back on the road</span>
+      <span><kbd>E</kbd></span><span>Go in, buy, talk, use</span>
+      <span><kbd>Space</kbd></span><span>Jump, climb, handbrake</span>
+      <span><kbd>C</kbd> / <kbd>Q</kbd></span><span>Crouch / a dig</span>
+      <span><kbd>T</kbd></span><span>Work: taxi, 999, chips...</span>
+      <span><kbd>G</kbd> / <kbd>H</kbd></span><span>Shoot from a car / horn</span>
+      <span><kbd>J</kbd> / <kbd>B</kbd></span><span>Yer book / eat yer chips</span>
+      <span><kbd>M</kbd></span><span>Map: click to mark a spot</span>
+      <span><kbd>R</kbd> / <kbd>Enter</kbd></span><span>Unstick / skip the talk</span>
+      <span><kbd>P</kbd> / <kbd>N</kbd></span><span>Pause / mute</span>
     </div>
-    <div class="touchhelp">Left thumb: slide on the steering pad. Right thumb: GO / BRAKE (slide between them). BOOST and DRIFT sit above the pedals. Best played sideways.</div>
+    <div class="touchhelp"><b>Left thumb</b> steers, <b>right thumb</b> does GO and BRAKE (GO walks him too). Drag anywhere else to look about.
+      <b>IN/OUT</b> gets in, out, or steals it · <b>USE</b> goes in, buys and talks · <b>AIM</b> then <b>HIT</b> lets fly, and tapping the weapon changes it · <b>JUMP</b> climbs as well · <b>MAP</b>: tap it to mark where to go. Best played sideways.</div>
     <div class="padhelp"><span id="padHelpText"></span><br>
       <button id="padLayoutBtn" class="small">CHANGE A/B LAYOUT</button> <button id="padSetupBtn" class="small">SET UP EVERY BUTTON</button> <button id="padSetup2Btn" class="small" style="display:none">SET UP P2 CONTROLLER</button>
       <div id="padDiag" style="font-size:12px;opacity:.6;margin-top:6px"></div></div>
-    <button id="startBtn" class="sel"><span class="onlytouch">AWAY YE GO!</span><span class="notouch">AWAY YE GO!</span> (Enter<span class="padonly"> / A</span>)</button>
+    <button id="startBtn" class="sel"><span class="onlytouch">AWAY YE GO!</span><span class="notouch">AWAY YE GO!</span><span class="notouch"> (Enter<span class="padonly"> / A</span>)</span></button>
     <button id="twoBtn" class="notouch">2 PLAYERS (2)</button>
     <button id="netBtn">ONLINE (O)</button>
     <div class="acctline"><span id="acctLine">Racing as a guest</span> <button id="acctBtn" class="small">GARAGE &amp; ACCOUNT (G)</button></div>
@@ -215,7 +227,8 @@
 
 <div id="pause" class="overlay hidden">
   <div class="panel"><h1>PAUSED</h1><h2>Dezzie's having a wee cup of tea. Press P (or tap here<span class="padonly">, or A / Start on the controller</span>) to go on.</h2>
-    <div class="mappick gfxpick">GRAPHICS (V): <button data-gfx="auto" class="small">AUTO</button> <button data-gfx="low" class="small">LOW</button> <button data-gfx="med" class="small">MEDIUM</button> <button data-gfx="high" class="small">HIGH</button> <button data-gfx="ultra" class="small">ULTRA</button></div></div>
+    <div class="mappick gfxpick">GRAPHICS (V): <button data-gfx="auto" class="small">AUTO</button> <button data-gfx="low" class="small">LOW</button> <button data-gfx="med" class="small">MEDIUM</button> <button data-gfx="high" class="small">HIGH</button> <button data-gfx="ultra" class="small">ULTRA</button></div>
+    <div id="pauseKeys"></div><div class="padhelp" id="padHelp2"></div></div>
 </div>
 
 <div id="lobby" class="overlay hidden">
@@ -1380,9 +1393,10 @@ function padMapFor(g) {
 }
 const padDiagOf = (P, g) => `${g.id} · ${g.mapping || 'raw'} mapping · ${padLayout || '?'} layout${localStorage.getItem(padKey(g)) ? ' · custom buttons' : ''} · steer: ${P.map && P.map.steer ? 'axis ' + P.map.steer.i : 'buttons'}${P.ax0ok ? ' + axis 0' : ''}${P.map && Object.values(P.map).some(v => Array.isArray(v) && v.some(b => b.t === 'h')) ? ' · hat' : ''} · ${g.axes.length} axes, ${g.buttons.length} buttons`;
 function updatePadHelp() {
-  const n = padName;
-  document.getElementById('padHelpText').innerHTML = `<b>Controller:</b> left stick walks and steers · right stick looks · <b>${n('gas')}</b> go / run · <b>${n('brake')}</b> brake / a dig · <b>${n('yock')}</b> get in, get out, steal it ·
-    <b>${n('horn')}</b> horn / a dig · <b>${n('drift')}</b> handbrake / jump · <b>${n('boost')}</b> boost / run · ${n('reset')} map · ${n('pause')} pause`;
+  const n = padName, sw = padLayout !== 'xbox';
+  document.getElementById('padHelpText').innerHTML = `<b>On foot:</b> sticks walk and look · <b>${n('gas')}</b> use, hold to run · <b>${n('brake')}</b> a dig · <b>${n('horn')}</b> jump, climb · <b>${n('yock')}</b> get in, steal it · <b>${sw ? 'ZL' : 'LT'}</b> aim, <b>${sw ? 'ZR' : 'RT'}</b> let fly · <b>${sw ? 'L, R' : 'LB, RB'}</b> weapons · left stick in: crouch<br>
+    <b>Driving:</b> <b>${n('gas')}</b> go · <b>${n('brake')}</b> brake · <b>${n('drift')}</b> handbrake · <b>${n('boost')}</b> boost · <b>${n('horn')}</b> horn · <b>D-pad</b> up: work, down: let fly · <b>${n('reset')}</b> map, then <b>${n('horn')}</b>: yer book · <b>${n('pause')}</b> pause`;
+  const p2 = document.getElementById('padHelp2'); if (p2) p2.innerHTML = document.getElementById('padHelpText').innerHTML;
   const g = padOf(pad), g2 = padOf(pads[1]);
   document.getElementById('padDiag').textContent = (g ? (g2 ? 'P1: ' : '') + padDiagOf(pad, g) : '') + (g2 ? (g ? '  |  ' : '') + 'P2: ' + padDiagOf(pads[1], g2) : '');
   document.getElementById('padSetup2Btn').style.display = g2 ? '' : 'none';
@@ -1605,14 +1619,14 @@ function swapPads() {
 const SETUP_STEPS = [
   ['left', 'STEER LEFT', 'push the left stick (or D-pad) LEFT'],
   ['right', 'STEER RIGHT', 'push the left stick (or D-pad) RIGHT'],
-  ['gas', 'ACCELERATE', 'Mario Kart: A (on a Switch pad, the right-hand button)'],
+  ['gas', 'GO / USE THINGS', 'Mario Kart: A (on a Switch pad, the right-hand button)'],
   ['brake', 'BRAKE / A DIG', 'Mario Kart: B (on a Switch pad, the bottom button)'],
-  ['drift', 'HANDBRAKE / JUMP', 'Mario Kart: the right trigger (ZR / RT)'],
-  ['boost', 'BOOST / RUN', 'Mario Kart: the left trigger (ZL / LT)'],
+  ['drift', 'HANDBRAKE', 'Mario Kart: the right trigger (ZR / RT)'],
+  ['boost', 'BOOST', 'Mario Kart: the left trigger (ZL / LT)'],
   ['yock', 'GET IN / GET OUT', 'e.g. Y'],
-  ['horn', 'HORN', 'e.g. X'],
+  ['horn', 'HORN / JUMP', 'e.g. X'],
   ['pause', 'PAUSE', '+ / Start / Menu'],
-  ['reset', 'BACK ON THE ROAD', '− / Back / Select / View'],
+  ['reset', 'THE MAP', '− / Back / Select / View'],
 ];
 let padSetup = null; const setupQueue = [];
 function startPadSetup(P = pad, g0) {
@@ -1858,6 +1872,7 @@ function setTitleSel() { MENU.nav.select(TOUCH ? null : document.getElementById(
 function showModeInfo() {
   const t = bestLap(MAP_ID, trialKey(), N), n = CUP.next(), from = ROAM?.clock2?.from; MENU.cond(from ? null : COND.id);
   if (from) { MENU.info(`Carries on from where ye left it: <b>${from}</b>. Or pick a time.`); return; }
+  if (ROAM) { MENU.info({ rain: 'Slippery roads. Bring a coat.', night: 'Shops shut, pubs full, mind the ditches.', storm: 'Slippery, dark, and it\'d blow the cap off ye.' }[COND.id] || ''); return; }
   MENU.info([COND.id !== 'evening' && COND.id !== 'day' && `<b>${condName(COND)}</b>: ${{ rain: 'slippery out there, brake early', night: 'mind what\'s beyond the headlights', storm: 'slippery, dark, and the wind shoves the car about' }[COND.id]}`,
     MAYHEM && '<b>MAYHEM</b>: traffic, near misses, slipstreams and combos, no quid', t && `Your best lap here: <b>${fmt2(t)}</b>`].filter(Boolean).join(' · ')
     || 'One race, one lap at a time, or the whole cup. Pick your road and your weather.');
@@ -1885,7 +1900,7 @@ function startRace(two = TWO) {
   if (TOUCH) two = false;   // no split screen on phones
   if (two !== TWO) { TWO = two; applyMode(); }
   if (PICK && PICK.busy && !NET.on) { const was = state; PICK.busy.then(() => { if (state === was) startRace(two); }); return; }   // (picked it this second and its model's still on the way: go as soon as it's here, not in a Polo's body)
-  newRace(); state = ROAM ? 'race' : 'countdown';
+  newRace(); state = ROAM ? 'race' : 'countdown'; if (ROAM) ROAM.grab();
 }
 function openLobby() {
   if (TOUCH) return;
@@ -1962,10 +1977,10 @@ function onPress(k) {
   if ((k === 'm' && !TWO) || k === 'n') toggleMute();
   if (state !== 'race' && state !== 'countdown') return;
   if (k === 'p' && NET.on) { toast('No pausing in an online race!'); return; }
-  if (k === 'p') { paused = !paused; document.getElementById('pause').classList.toggle('hidden', !paused); if (paused) MENU.pauseNav.select(TOUCH ? null : MENU.resumeBtn); }
+  if (k === 'p') { paused = !paused; document.getElementById('pause').classList.toggle('hidden', !paused); if (paused) MENU.pauseNav.select(TOUCH ? null : MENU.resumeBtn); else if (ROAM) ROAM.grab(); }
   if (paused) {   // (Enter on a button reached with Tab is the browser's to press; and not from behind the controller set-up)
     const walk = !TOUCH && !padSetup && !padPick;
-    if (k === 'enter') { if (walk && !document.activeElement?.closest('#pause button')) MENU.pauseNav.press(); } else if (k.startsWith('arrow')) { if (walk) MENU.pauseNav.move(k === 'arrowright' ? 1 : k === 'arrowleft' ? -1 : 0, k === 'arrowdown' ? 1 : k === 'arrowup' ? -1 : 0); } else if (k === 'v') nextGfx(); else if (k === 'q') quitRace(); else if (k === 't' && MODE !== 'cup') { unpause(); startRace(TWO); } return; }
+    if (k === 'enter') { if (walk && !document.activeElement?.closest('#pause button')) MENU.pauseNav.press(); } else if (k.startsWith('arrow')) { if (walk) MENU.pauseNav.move(k === 'arrowright' ? 1 : k === 'arrowleft' ? -1 : 0, k === 'arrowdown' ? 1 : k === 'arrowup' ? -1 : 0); } else if (k === 'v') nextGfx(); else if (ROAM) return; else if (k === 'q') quitRace(); else if (k === 't' && MODE !== 'cup') { unpause(); startRace(TWO); } return; }
   const p1 = humans[0], p2 = TWO ? humans[1] : null;
   if (!TWO) {
     if (k === 'y') yock(player);
@@ -5004,6 +5019,14 @@ function renderSplit(dt) {
 const SHADOW_SHARED_MAX = 1900;
 let shadowPasses = 1;
 // everything 2D for one view, in that view's coordinates: particles, floating texts, name tags, speech, HUD, banners
+// in the open world there's often a crowd talking at once: the nearest few, and none on top of another
+const bubL = [], bubBox = [];
+function roamBubbles() {
+  if (ROAM.map) return; bubL.length = bubBox.length = 0;
+  for (const p of peds) if (p.say && p.state === 'walk' && !p.gone) { const s = proj(p.x, (CREAT ? 37 : 52) + (p.z || 0) + Math.min(0, groundH(p.x, p.y)), p.y); if (s && s[3] < 800 && s[0] > -60 && s[0] < W + 60 && s[1] > -20 && s[1] < H + 50) bubL.push([p.me ? 0 : s[3], s[0], s[1], p.say.text]); }
+  bubL.sort((a, b) => a[0] - b[0]); const most = TOUCH ? 3 : 5;
+  for (const [, x, y, t] of bubL) { if (bubBox.length >= most) break; ctx.font = 'bold 14px "Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive'; const w = ctx.measureText(t).width + 18, X = clamp(x - w / 2, 6, W - w - 6), Y = Math.max(6, y - 38); if (bubBox.some(q => X < q[0] + q[2] + 6 && X + w + 6 > q[0] && Math.abs(Y - q[1]) < 34)) continue; bubBox.push([X, Y, w]); speechBubble(x, y, t, 14, '#fff8e0'); }
+}
 function drawView(v) {
   const me = v.car;
   drawParticles();
@@ -5026,7 +5049,7 @@ function drawView(v) {
     const name = c.player ? `P${c.pi + 1} ${c.name}` : c.name;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(name, s[0], s[1]); ctx.fillStyle = c.player ? c.who.col : '#fff'; ctx.fillText(name, s[0], s[1]);
   }
-  for (const p of peds) if (p.say && p.state === 'walk') {
+  if (ROAM) roamBubbles(); else for (const p of peds) if (p.say && p.state === 'walk') {
     const s = proj(p.x, (CREAT ? 37 : 52) + (p.z || 0) + Math.min(0, groundH(p.x, p.y)), p.y); if (s && s[3] < 1500 && s[0] > -100 && s[0] < W + 100 && s[1] > -50 && s[1] < H + 50) speechBubble(s[0], s[1], p.say.text, 14, '#fff8e0');
   }
   for (const h of humans) {
@@ -5054,7 +5077,7 @@ let last = performance.now(), fpsAvg = 60;
 let sndWaterT = 0, sndWater = 0;
 function soundFrame(dt) {
   if (!SND || !AC || AC.state !== 'running') return;   // (carries on while muted, so nothing is left hanging when it's unmuted)
-  const on = !!cars && !paused && (state === 'race' || state === 'countdown' || state === 'finished'), cd = state === 'countdown', E = on ? ears() : [];
+  const on = !!cars && !paused && !(ROAM && ROAM.map) && (state === 'race' || state === 'countdown' || state === 'finished'), cd = state === 'countdown', E = on ? ears() : [];
   if (on && (sndWaterT -= dt) < 0) { sndWaterT = 0.4; const h = E[0] || player; sndWater = inRiver(h.x, h.y, 90) ? 1 : inRiver(h.x, h.y, 250) ? 0.7 : inRiver(h.x, h.y, 600) ? 0.35 : inRiver(h.x, h.y, 1300) ? 0.12 : THEME.mountain && inRiver(h.x, h.y, 4000) ? 0.35 : 0; }   // (the open lough carries further than the Foyle)
   if (cd) for (const h of E) h.gas = wantsGo(h);
   // traffic: the four nearest only (every engine is a few running loops)
@@ -5066,7 +5089,7 @@ function frame(t) {
   if (rawDt > 0 && rawDt < 0.5) fpsAvg += (1 / rawDt - fpsAvg) * 0.05;
   if (state === 'race' && !paused && document.visibilityState === 'visible') autoRes(rawDt); else autoResReset();
   pollPad();
-  if (cars && !paused && state !== 'title' && state !== 'lobby' && state !== 'online' && state !== 'cup') update(dt);
+  if (cars && !paused && !(ROAM && ROAM.map && state === 'race') && state !== 'title' && state !== 'lobby' && state !== 'online' && state !== 'cup') update(dt);
   else if (state === 'title' || state === 'lobby' || state === 'online' || state === 'cup') { now += dt * 1000; updatePeds(dt); updateSheep(dt); updateCows(dt); }
   soundFrame(dt);
   if (state !== 'title') screenT = null;

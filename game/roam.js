@@ -45,7 +45,7 @@ export function makeRoam(E) {
       const m = ND[n.to[0]], a = Math.atan2(m.y - n.y, m.x - n.x);
       for (const s of [-1, 1]) {
         const x = n.x - Math.sin(a) * s * (n.hw + gap), y = n.y + Math.cos(a) * s * (n.hw + gap), d = Math.hypot(x - xm * S, y - ym * S);
-        if (d < bd && inB(x, y) && !inBuilding(x, y, 26) && !inRiver(x, y, 40) && roadEdge(x, y) > gap - 14 && !onSide(x, y, gap - 14) && !taken.some(q => Math.hypot(q.x - x, q.y - y) < 95) && !E.trees.some(t => Math.hypot(t.x - x, t.y - y) < t.r + 26) && (!ok || ok(x, y))) { bd = d; best = { x, y, a: s > 0 ? a + Math.PI : a, rx: n.x, ry: n.y }; }
+        if (d < bd && inB(x, y) && !inBuilding(x, y, 26) && !inRiver(x, y, 40) && roadEdge(x, y) > gap - 14 && !onSide(x, y, gap - 14) && !taken.some(q => Math.hypot(q.x - x, q.y - y) < 95) && !E.trees.some(t => Math.hypot(t.x - x, t.y - y) < t.r + 26) && (!ok || ok(x, y, s > 0 ? a + Math.PI : a))) { bd = d; best = { x, y, a: s > 0 ? a + Math.PI : a, rx: n.x, ry: n.y }; }
       }
     }
     if (best) taken.push(best); return best;
@@ -68,7 +68,7 @@ export function makeRoam(E) {
   const slot = (name, def = {}) => save.ext[name] = Object.assign(JSON.parse(JSON.stringify(def)), save.ext[name]);
 
   // ---------------------------------------------------------------- the modules, and how they're told things
-  let mods = []; const heard = {}, on = (n, f) => { (heard[n] ||= []).push(f); }, emit = (n, ...a) => { for (const f of heard[n] || []) f(...a); };
+  let mods = []; const named = {}; const heard = {}, on = (n, f) => { (heard[n] ||= []).push(f); }, emit = (n, ...a) => { for (const f of heard[n] || []) f(...a); };
   const each = (h, ...a) => { for (const m of mods) if (m[h]) m[h](...a); }, first = (h, ...a) => { for (const m of mods) if (m[h]) { const v = m[h](...a); if (v) return v; } return null; }, every = (h, ...a) => mods.flatMap(m => m[h] ? m[h](...a) || [] : []);
 
   // ---------------------------------------------------------------- state
@@ -295,9 +295,10 @@ export function makeRoam(E) {
   // (what's on the road, and tidying up after him: game/worldcars.js)
   let tidyT = 0;
   // where things are left, to be borrowed: [vehicle, metres east, metres south, paint]
+  const roomTo = (x, y, a) => { for (let d = -40; d <= 170; d += 14) if (inBuilding(x + Math.cos(a) * d, y + Math.sin(a) * d, 17)) return false; return true; };   // (not with their nose against a pole)
   const LEFT = [['polo', 958, -1186, null, true], ['van', 1118, -1210], ['tractor', ...at(0.785)], ['subaru', -1322, 1006], ['micra', -712, 428], ['honda50', -880, 600], ['racer', -1160, 900], ['quad', ...at(0.72)], ['landy', ...at(0.66)], ['hiace', -1080, 840], ['icecream', -1130, 750], ['hearse', 1220, -1190], ['corolla', 1330, -1100],
     ['micra', -840, 660, '#2b4a7a'], ['polo', -1010, 760, '#8a1f24'], ['micra', -1240, 960, '#c07a2a'], ['polo', -780, 330, '#2f5a3a'], ['micra', 1040, -1290, '#e8e6de'], ['polo', 1420, -1060, '#30343a'], ['tractor', ...at(0.1)], ['vintage', 70, -1460], ['tourer', -460, -1650]];
-  const spots = LEFT.map(([k, x, y, paint, mine]) => { const q = kerb(x, y, 21); return q && { k, q, paint, mine }; }).filter(Boolean);
+  const spots = LEFT.map(([k, x, y, paint, mine]) => { const q = kerb(x, y, 21, roomTo); return q && { k, q, paint, mine }; }).filter(Boolean);
   // Dezzie's lost bingo dabbers, hidden all over
   const TAPES = (() => { const out = []; let k = 0; while (out.length < 20 && k++ < 900) { const i = graph.all[Math.floor(E.hash(k, 71) * graph.all.length)], n = ND[i], a = E.hash(k, 72) * 6.28, d = n.hw + 40 + E.hash(k, 73) * 150, x = n.x + Math.cos(a) * d, y = n.y + Math.sin(a) * d; if (inB(x, y) && !inBuilding(x, y, 14) && !inRiver(x, y, 20) && roadEdge(x, y) > 20 && !out.some(o => Math.hypot(o.x - x, o.y - y) < 900)) out.push({ x, y, id: out.length }); } return out; })();
   const tapeGeo = new THREE.CylinderGeometry(4, 4, 13, 12), tapeMat = new THREE.MeshStandardMaterial({ color: '#ff3fa0', emissive: '#c01060', emissiveIntensity: 0.9 }), tape3 = TAPES.map(p => { const m = new THREE.Mesh(tapeGeo, tapeMat); m.position.set(p.x, groundH(p.x, p.y) + 18, p.y); m.rotation.z = 0.5; m.visible = false; scene.add(m); return m; });
@@ -306,14 +307,14 @@ export function makeRoam(E) {
 
   // ---------------------------------------------------------------- a fresh start (or back to the title)
   function start() {
-    inside = null; armour = 0; if (menu) menu.close();
+    inside = null; armour = 0; map = false; held.aim = held.fire = padHeld.aim = padHeld.fire = false; if (menu) menu.close(); HUD?.reset();
     building = true; const go = ++run;
     G.clear(); down = null; car = null; heat = stars = 0; unseen = 0; hp = 100; wind = 1; gettingT = 0; seenAt = null; slow = 0; const few = E.TOUCH();
     foot = E.makeCar({ type: 'foot', name: 'Dezzie', player: true, who, stats, pi: 0, driver: 'foot', maxSpeed: 300, len: 14, wid: 14, banner: null, bubble: null, quip: null, hintT: 0, lastLap: 1, lastVillage: -2, shake: 0, topKmh: 0 });
     const h = PLACES.home; foot.x = h.x; foot.y = h.y; foot.angle = h.a - Math.PI / 2; G.cars = []; G.player = foot; G.humans = [foot];
     const leaveOne = ({ k, q, paint, mine }) => { const c = spawn(k, q.x, q.y, q.a, { paint: paint || undefined }); if (c) { c.home = { x: q.x, y: q.y, a: q.a }; c.mine = !!mine; if (mine) c.name = 'yer own Polo'; } return c; };
     for (const s of spots) if (!leaveOne(s)) E.loadVeh(E.vehById(s.k).model).then(ok => { if (ok && go === run && !building) leaveOne(s); });   // (its model's still on the way)
-    { const p = PLACES.station, q = kerb(p.x / S + 12, p.y / S + 8, 21); if (q) { const c = spawn('polo', q.x, q.y, q.a, { paint: '#f1f4f6', garda: true, name: 'the Garda car', maxSpeed: 680, accel: 300, turn: 2.8, mass: 1.25 }); c.home = { x: q.x, y: q.y, a: q.a }; taken.pop(); } }
+    { const p = PLACES.station, q = kerb(p.x / S + 12, p.y / S + 8, 21, roomTo); if (q) { const c = spawn('polo', q.x, q.y, q.a, { paint: '#f1f4f6', garda: true, name: 'the Garda car', maxSpeed: 680, accel: 300, turn: 2.8, mass: 1.25 }); c.home = { x: q.x, y: q.y, a: q.a }; taken.pop(); } }
     R.world.park(few); for (let k = 0; k < R.world.trafficMax(few); k++) { const c = R.world.newTraffic(); let i, g = 0; do { i = graph.any(); } while ((ND[i].code > 3 || Math.hypot(ND[i].x - foot.x, ND[i].y - foot.y) < 500) && ++g < 60); putOnRoad(c, i); }
     // people: the two villages', a few out the country, then Dezzie, the guards and whoever's been turfed out of a car. (No children: not in this one)
     const adult = p => { while (p.kind === 'child') p.kind = pick(['granny', 'lad', 'farmer', 'priest', 'woman', 'man']); return p; }, peds = [];
@@ -358,10 +359,11 @@ export function makeRoam(E) {
     if (h.rd < 900) { const v = T[h.idx].vil; if (v !== h.lastVillage) { if (v >= 0) HUD.place(VILLAGES[v].name, VILLAGES[v].tag); h.lastVillage = v; } }
     // the dabbers
     for (const p of TAPES) if (!save.tapes.includes(p.id) && Math.hypot(p.x - h.x, p.y - h.y) < (car ? 34 : 24)) { save.tapes.push(p.id); earn(50); HUD.note(save.tapes.length === TAPES.length ? 'EVERY LAST DABBER! FULL HOUSE! +€1000' : `BINGO DABBER ${save.tapes.length} OF ${TAPES.length}`, '#ff8ac8'); if (save.tapes.length === TAPES.length) earn(1000); keep(); }
-    story.update(dt); siren(dt);
+    story.update(dt); HUD.big.step(); siren(dt);
     for (const k in ctl) if (k !== 'aim' && k !== 'fire') ctl[k] = k === 'slot' ? 0 : false;
   }
   function draw(dt) {   // things that only show
+    document.body.classList.toggle('map', map && G.state === 'race' && !G.paused);
     const on = Math.floor(t * 5) % 2; const lit = stars || R.garda.lit; lampOn[0].color.set(lit ? on ? '#5a9bff' : '#0a1a4a' : '#24509a'); lampOn[1].color.set(lit ? on ? '#0a1a4a' : '#5a9bff' : '#24509a');
     each('draw', dt); const h = human(); TAPES.forEach((p, i) => { const m = tape3[i]; m.visible = !save.tapes.includes(p.id) && Math.hypot(p.x - h.x, p.y - h.y) < 1500; if (m.visible) { m.rotation.y = G.now * 0.002; m.position.y = groundH(p.x, p.y) + 18 + Math.sin(G.now * 0.003 + i) * 3; } });
     const L = G.state === 'race' && !down ? marks().filter(m => m.ring && Math.hypot(m.x - h.x, m.y - h.y) < 3000).slice(0, rings.length) : []; rings.forEach((m, i) => { const q = L[i]; m.visible = !!q && Math.hypot(q.x - h.x, q.y - h.y) < 3000; if (m.visible) { const r = (q.r || 42) * 0.8; m.position.set(q.x, groundH(q.x, q.y) + 20, q.y); m.scale.set(r, 1 + 0.12 * Math.sin(G.now * 0.004), r); m.material.color.set(q.col || '#ffd400'); m.material.opacity = 0.26 + 0.1 * Math.sin(G.now * 0.004); } });
@@ -397,12 +399,16 @@ export function makeRoam(E) {
   // the mouse: click to look about, click again for a dig
   const gl = document.getElementById('gl'); let map = false;
   const locked = () => document.pointerLockElement === gl;
-  addEventListener('mousedown', e => { if (G.state !== 'race' || G.paused || E.TOUCH() || e.target.closest?.('button,a,.overlay,.tb')) return; if (map) return; if (!locked()) { try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } else if (menu && menu.open) return; else if (e.button === 2) held.aim = true; else if (e.button === 0) { held.fire = true; ctl.fireHit = true; } });
+  addEventListener('mousedown', e => { if (G.state !== 'race' || G.paused || E.TOUCH() || e.target.closest?.('button,a,.overlay,.tb,#rmenu,#eco')) return; if (map || menu.open) return; if (!locked()) { try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } else if (e.button === 2) held.aim = true; else if (e.button === 0) { held.fire = true; ctl.fireHit = true; } });
   addEventListener('mouseup', e => { if (e.button === 2) held.aim = false; else if (e.button === 0) held.fire = false; }); addEventListener('blur', () => { held.aim = held.fire = false; });
-  addEventListener('contextmenu', e => { if (G.state === 'race' && !G.paused) e.preventDefault(); }); addEventListener('wheel', e => { if (!locked() || G.state !== 'race' || G.paused) return; ctl[e.deltaY > 0 ? 'next' : 'prev'] = true; }, { passive: true });
-  addEventListener('mousemove', e => { if (!locked() || G.state !== 'race' || G.paused || !onFoot()) return; cam.yaw += e.movementX * 0.0026; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.05, 0.9); lookT = t; });
-  document.addEventListener('pointerlockchange', () => { if (!locked() && G.state === 'race' && !G.paused && !quietUnlock) E.onPress('p'); quietUnlock = false; });   // (Esc lets the mouse go, and the browser keeps that key to itself)
-  let quietUnlock = false; const unlock = () => { if (locked()) { quietUnlock = true; document.exitPointerLock(); } };
+  // a thumb drawn across the picture looks about
+  let look = null; addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && E.TOUCH() && !look && onFoot() && !map && G.state === 'race' && !G.paused && !busy() && !e.target.closest?.('button,a,.overlay,.tb,#steer,#pedals,#rmenu,#eco')) look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  addEventListener('pointermove', e => { if (!look || e.pointerId !== look.id) return; if (!G.paused && !map && onFoot()) { cam.yaw += (e.clientX - look.x) * 0.0065; cam.pitch = clamp(cam.pitch + (e.clientY - look.y) * 0.0045, -0.05, 0.9); lookT = t; } look.x = e.clientX; look.y = e.clientY; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (look && e.pointerId === look.id) look = null; });
+  addEventListener('contextmenu', e => { if (G.state === 'race' && !G.paused) e.preventDefault(); }); addEventListener('wheel', e => { if (!locked() || G.state !== 'race' || G.paused || map) return; ctl[e.deltaY > 0 ? 'next' : 'prev'] = true; }, { passive: true });
+  addEventListener('mousemove', e => { if (!locked() || G.state !== 'race' || G.paused || map || !onFoot()) return; cam.yaw += e.movementX * 0.0026; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.05, 0.9); lookT = t; });
+  document.addEventListener('pointerlockchange', () => { if (!locked() && G.state === 'race' && !G.paused && !quietUnlock) { held.aim = held.fire = false; if (map) map = false; else E.onPress('p'); } quietUnlock = false; });   // (Esc lets the mouse go, and the browser keeps that key to itself)
+  let quietUnlock = false; const grab = () => { if (E.TOUCH() || locked() || menu.open || E.pads.some(p => p.used)) return; try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} };   // (taken straight away when he starts or comes back from a pause: the browser allows it on a key or a click)
+  const unlock = () => { if (locked()) { quietUnlock = true; document.exitPointerLock(); } };
 
   // ---------------------------------------------------------------- keys and buttons. True: dealt with here
   function key(k) {
@@ -410,9 +416,10 @@ export function makeRoam(E) {
     if (G.state !== 'race') return false;
     if (G.paused) { map = false; if (k === 'escape') { E.onPress('p'); return true; } return false; }
     if (k === 'escape') { if (map) map = false; else if (menu.open) menu.close(); else if (!first('back')) E.onPress('p'); return true; }
+    if (map && k !== 'p' && k !== 'n') { if (k === 'm' || k === 'tab') map = false; else if (k === 'j' || k === 'e' && E.TOUCH()) first('book'); else if (!/^code:/.test(k)) HUD.big.key(k); return true; }
     if (k === 'p') { map = false; unlock(); quietSiren(); return false; }
     if (menu.open) return menu.key(k);
-    if (k === 'tab' || k === 'm') { map = !map; return true; }
+    if (k === 'tab' || k === 'm') { openMap(); return true; }
     if (k === 'f' || k === 'y') { if (!(k === 'y' && E.TOUCH() && story.press())) inOut(); return true; }
     if (k === 'code:Enter') return story.skip();
     if (first('key', k)) return true;
@@ -422,15 +429,16 @@ export function makeRoam(E) {
     if (car && k === 'q') { shout(); return true; }
     return false;
   }
+  function openMap() { map = !map; held.aim = held.fire = padHeld.aim = padHeld.fire = false; }   // (the world waits while it's up: index.html)
   function shout() { if (car.bubble) return; car.bubble = { text: who.yock, t: 2.8 }; car.arm = 2.8; E.say(who.yock, who.pitch); }
-  function use() { if (busy() || down) return; if (map && first('book')) return; ctl.use = true; story.press() || first('use'); }   // E, A or the USE button: whatever's in front of him
+  function use() { if (map) { first('book'); return; } if (busy() || down) return; ctl.use = true; story.press() || first('use'); }   // E, A or the USE button: whatever's in front of him
   const PB = [];
   function pad(hit, P, dx = 0, dy = 0) {   // the controller, while he's out and about
     const g = P && E.padOf(P), std = g && g.mapping === 'standard', was = PB[P ? P.slot : 0] || [], bt = std ? g.buttons.map(b => b.pressed || b.value > 0.4) : [], down1 = i => bt[i] && !was[i]; PB[P ? P.slot : 0] = bt;
-    if (menu.open) { menu.pad(hit, dx, dy); return; } if (hit('pause')) return;
-    if (std && onFoot()) { padHeld.aim = bt[6]; padHeld.fire = bt[7]; if (down1(7)) ctl.fireHit = true; if (down1(4)) ctl.prev = true; if (down1(5)) ctl.next = true; if (down1(10)) ctl.crouch = true; if (first('pad', hit, down1, dx, dy)) return; if (hit('yock')) inOut(); if (hit('reset')) map = !map; if (hit('horn')) ctl.jump = true; if (hit('brake')) ctl.melee = true; if (hit('gas')) use(); return; }
+    if (menu.open) { menu.pad(hit, dx, dy); return; } if (hit('pause')) return; if (map) { padHeld.aim = padHeld.fire = false; HUD.big.pad(hit); return; }
+    if (std && onFoot()) { padHeld.aim = bt[6]; padHeld.fire = bt[7]; if (down1(7)) ctl.fireHit = true; if (down1(4)) ctl.prev = true; if (down1(5)) ctl.next = true; if (down1(10)) ctl.crouch = true; if (first('pad', hit, down1, dx, dy)) return; if (hit('yock')) inOut(); if (hit('reset')) openMap(); if (hit('horn')) ctl.jump = true; if (hit('brake')) ctl.melee = true; if (hit('gas')) use(); return; }
     if (std) padHeld.aim = padHeld.fire = false; if (first('pad', hit, down1, dx, dy)) return;
-    if (hit('yock')) inOut(); if (hit('reset')) map = !map; if (hit('mute')) return;
+    if (hit('yock')) inOut(); if (hit('reset')) openMap(); if (hit('mute')) return;
     if (hit('gas') && (onFoot() || Math.abs(car.speed) < 30)) use(); if (hit('horn')) { if (onFoot()) ctl.melee = true; else return 'horn'; } if (hit('brake') && onFoot()) ctl.melee = true; if (hit('drift') && onFoot()) ctl.jump = true;
   }
   // a pedestrian's been hit: by whom?
@@ -448,7 +456,7 @@ export function makeRoam(E) {
   }
   function hurtCar(c, n, o = {}) { if (c.dead) return; c.hp -= n; emit('carHurt', c, n, o); }
   function moveTo(x, y, face) { if (car) leave(true); foot.x = me.x = x; foot.y = me.y = y; foot.vx = foot.vy = foot.speed = 0; me.gone = false; me.z = 0; if (face !== undefined) { foot.angle = me.face = cam.yaw = face; } cam.init = false; locate(foot, true); }
-  const marks = () => story.marks().concat(every('marks'));
+  const marks = () => { const L = story.marks().concat(HUD.marks()); for (const k in named) { const l = named[k].marks?.(); if (l) for (const m of l) { m.of = k; L.push(m); } } return L; };   // (of: which module's it is)
   // a made-up noise: { type: 'square', f0, f1 (slides to), t (seconds), g, noise: true (hiss instead, through a filter at f0..f1) }, heard from x, y if given
   let hiss = null; function synth(o, x, y) {
     const { AC, master, muted } = E.sound(); if (!AC || AC.state !== 'running' || muted) return; const h = human(), g = (o.g ?? 0.15) * (x === undefined ? 1 : clamp(1 - Math.hypot(x - h.x, y - h.y) / 1500, 0, 1) ** 2); if (g < 0.002) return;
@@ -460,8 +468,8 @@ export function makeRoam(E) {
   const R = { INSIDE, outdoors, law: LAW, LINES, on, emit, slot, ctl, clock, here, busy, use, marks, first, hurtPlayer, hurtPed, hurtCar, moveTo, synth, step, pushOut, knock, bang, locate, inB, sendHome, scare, floor: (x, y) => first('floor', x, y) || 0, get inside() { return inside; }, set inside(v) { inside = v; }, get armour() { return armour; }, set armour(v) { armour = clamp(v, 0, 100); }, set wind(v) { wind = v; }, get menu() { return menu; }, get mods() { return mods; }, get spares() { return spares; }, inBuilding, inRiver, roadEdge, onSide, pick, rand, clamp, lerp, wrapA, groundH, THREE, scene, sfx, puff, addText,
     E, G, S, KMH: 0.19, T, N, ND, graph, PLACES, TAPES, save, keep, dist, SPEC, spawn, scrap, fit, putOnRoad, follow, ahead, enter, leave, toRoad, kerb, at, earn, crime, clearHeat, inOut, turf, edge, dig, start, update, draw, camera, far, live, hit, key, pad, trafficDrive, offstage, seenByCam, cam, laneOf,
     get car() { return car; }, get foot() { return foot; }, get me() { return me; }, get officers() { return officers; }, human, onFoot, nearestCar, get hp() { return hp; }, set hp(v) { hp = v; }, get wind() { return wind; }, get stars() { return stars; }, get heat() { return heat; }, get unseen() { return unseen; }, get down() { return down; }, get getting() { return gettingT; }, headStart(s) { copT = s; }, get map() { return map; }, set map(v) { map = v; }, get t() { return t; },
-    get HUD() { return HUD; }, get story() { return story; }, wipe() { Object.assign(save, blank()); keep(); }, flattened, lifted, unlock, hud: () => HUD.draw() };
+    get HUD() { return HUD; }, get story() { return story; }, wipe() { Object.assign(save, blank()); keep(); }, flattened, lifted, unlock, grab, hud: () => HUD.draw() };
   HUD = makeRoamHUD(R); story = makeStory(R); menu = makeRoamMenu(R);
-  for (const [k, make] of Object.entries({ places: makePlaces, clock2: makeClock, moves: makeMoves, combat: makeCombat, craft: makeCraft, interiors: makeInteriors, economy: makeEconomy, garda: makeGarda, world: makeWorld, activities: makeActivities })) { const m = make(R) || {}; R[k] = m; mods.push(m); }   // (so R.combat, R.interiors... are what those hand back)
+  for (const [k, make] of Object.entries({ places: makePlaces, clock2: makeClock, moves: makeMoves, combat: makeCombat, craft: makeCraft, interiors: makeInteriors, economy: makeEconomy, garda: makeGarda, world: makeWorld, activities: makeActivities })) { const m = make(R) || {}; R[k] = named[k] = m; mods.push(m); }   // (so R.combat, R.interiors... are what those hand back)
   return R;
 }

@@ -114,7 +114,7 @@ export function makeCrews(R, W, props) {
   function mockLight(dt) { sayT -= dt; if (sayT > 0) return; sayT = rand(3, 5); const g = pick(['stj', 'carr']), p = pick(C[g].peds.filter(up)); if (p) talk(p, pick(CREW[g].mock), 2.2); }
 
   function hud(x, W2, H, o) {   // how he stands with them, while it matters
-    if (showT <= 0 || o.small && R.car) return; const w = o.small ? 150 : 210, X = W2 / 2 - w / 2, Y0 = o.small ? 64 : 82, k = stand(showG) / 100, D = CREW[showG]; x.globalAlpha = clamp(showT, 0, 1); o.text(x, D.name, W2 / 2, Y0, D.col, o.F(o.small ? 14 : 18), 'center', 4);
+    if (showT <= 0 || R.inside || o.small && R.car) return; const w = o.small ? 150 : 210, X = W2 / 2 - w / 2, Y0 = (o.small ? 64 : 82) + (R.activities?.on ? 44 : 0), k = stand(showG) / 100, D = CREW[showG]; x.globalAlpha = clamp(showT, 0, 1); o.text(x, D.name, W2 / 2, Y0, D.col, o.F(o.small ? 14 : 18), 'center', 4);
     x.fillStyle = 'rgba(0,0,0,.6)'; o.box(x, X - 2, Y0 + 7, w + 4, 11, 5); x.fill(); x.fillStyle = k < 0 ? '#e0523f' : '#6fd05a'; const l = Math.abs(k) * w / 2; if (l > 1) x.fillRect(k < 0 ? W2 / 2 - l : W2 / 2, Y0 + 9, l, 7); x.fillStyle = '#fff'; x.fillRect(W2 / 2 - 1, Y0 + 6, 2, 13); x.globalAlpha = 1;
   }
   return {

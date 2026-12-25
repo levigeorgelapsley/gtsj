@@ -134,7 +134,9 @@ export function makeInteriors(R) {
   function tidy() { const was = cur; cur = null; hold = null; game = null; burst = null; called = null; near = null; for (const p of pool) away(p); dog.on = 0; dog.off = 0; for (const k in rooms) rooms[k].root.visible = false; hideProps(); return was; }
   function depart() {
     const K = cur, d = doorOf[K.id], H = hold, h = R.inside?.door; if (H && H.bag > 0.25 && !H.done) { const n = Math.round(H.take * H.bag); spend(K.id); R.earn(n); R.HUD.note(`Ye got away with €${n} of it`, '#8fe08a'); }
-    tidy(); R.inside = null; const q = { x: d ? d.sx + d.nx * 6 : h.x, y: d ? d.sy + d.ny * 6 : h.y }; R.step(q, 0, 0, 7); R.moveTo(q.x, q.y, d ? d.a : 0); R.cam.pitch = 0.28; const f = R.foot; f.lastVillage = f.rd < 900 ? R.T[f.idx].vil : -2; R.emit('outside', K.id);
+    tidy(); R.inside = null; const q = { x: d ? d.sx + d.nx * 6 : h.x, y: d ? d.sy + d.ny * 6 : h.y }; R.step(q, 0, 0, 7); R.moveTo(q.x, q.y, d ? d.a : 0); R.cam.pitch = 0.28;
+    if (d) { const room = s => { let n = 0; for (let l = 20; l <= 90; l += 10) { if (R.inBuilding(q.x - Math.cos(d.a + s) * l, q.y - Math.sin(d.a + s) * l, 9)) break; n = l; } return n; }, l = room(-1.35), r = room(1.35); R.cam.yaw = d.a + (l > 60 || l > r ? -1.35 : 1.35); }   // (looking along the street: straight out, there'd be a wall at the camera's back)
+    const f = R.foot; f.lastVillage = f.rd < 900 ? R.T[f.idx].vil : -2; R.emit('outside', K.id);
     if (R.stars > 1) R.HUD.note('They\'ll be waitin\' for ye...', '#8fb8ff');
   }
   function enter(id) { if (!info[id] || fade || R.down || R.inside?.id === id) return false; sfx('bump', { g: 0.25, rate: 0.8 }); R.synth({ type: 'triangle', f0: 1568, f1: 1500, t: 0.5, g: 0.07, at: 0.15 }); R.synth({ type: 'triangle', f0: 1175, f1: 1150, t: 0.7, g: 0.06, at: 0.3 }); black1(() => arrive(id)); return true; }
@@ -251,7 +253,7 @@ export function makeInteriors(R) {
   addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (!game || !t) return; if (game.x && t.clientX > game.x[0] && t.clientX < game.x[2] && t.clientY > game.x[1] && t.clientY < game.x[3]) { quit(); return; } if (!e.target.closest?.('.tb,.ped,button')) thumb = [t.clientX, t.clientY]; }, { passive: true });
   addEventListener('touchmove', e => { const t = e.changedTouches[0]; if (!game || !thumb || !t) return; drift.x += (t.clientX - thumb[0]) * 2; drift.y += (t.clientY - thumb[1]) * 2; thumb = [t.clientX, t.clientY]; }, { passive: true }); addEventListener('touchend', () => { thumb = null; });
   function quit() { if (!game) return; const g = game; if (g.stake) over(false, g.stake, 'YE WALKED AWAY', 'That counts as losin\''); else { game = null; for (const d of dartG) d.visible = false; arms.visible = false; } }
-  const quitX = (g, x, W, H, o) => { o.text(x, o.touch ? '✕ LEAVE' : o.fill('X: give up'), W - 18, o.touch ? 150 : 150, '#ffe9a0', o.UI(o.touch ? 18 : 14, 'bold '), 'right', 4); g.x = o.touch ? [W - 130, 120, W, 175] : null; };
+  const quitX = (g, x, W, H, o) => { o.text(x, o.touch ? '✕ LEAVE' : o.fill('{quit}: give up'), W - 18, o.touch ? 150 : 150, '#ffe9a0', o.UI(o.touch ? 18 : 14, 'bold '), 'right', 4); g.x = o.touch ? [W - 130, 120, W, 175] : null; };
   const world = (x, z, y) => E.proj(x, z, y);
 
   function startDarts(stake) {
