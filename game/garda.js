@@ -172,12 +172,12 @@ export function makeGarda(R) {
     o.off = null; if (R.car && (hv > 130 || d > 300) && o.car) { o.mode = 'back'; return; } if (R.car && !o.car && hv > 130 && d > 700 && !R.seenByCam(o.x, o.y)) { home(o); return; }
     if (R.inside) { if (walkTo(o, h.x + (o.side || 0) * 22 - 14, h.y + 16, 100, dt) < 24) stand(o, h); return; }
     if (n < 2 && !warned && !warn && d < 95) { warn = { t: 11, o, ran: 0 }; o.mode = 'talk'; o.say = { text: pick(SAY.word), t: 3 }; return; }
-    if (o.gun && d > 80 && d < 420 && gunning(o, h, d, dt)) return;
+    const cold = R.gore && n > 3; if (o.gun && d > (cold ? 34 : 80) && d < 420 && gunning(o, h, d, dt)) return; if (cold && o.gun && d > 34 && d < 150 && o.restT > 0 && clear(o.x, o.y, h.x, h.y)) { stand(o, h); return; }   // (a man with a real one stays back and uses it)
     // on he comes, till he's out of puff
     const near = R.car ? 46 : 20; if (d > near) {
       if (o.puffed > 0) { o.puffed -= dt; walkTo(o, h.x, h.y, 46, dt); } else { o.ran = (o.ran || 0) + dt; walkTo(o, h.x + (o.side ? 12 : 0), h.y, d > 120 || hv > 70 ? RUN[n] + (o.unit ? 3 : 0) : 100, dt); if (o.ran > (n > 3 ? 20 : 12)) { o.ran = 0; o.puffed = n > 3 ? 2.2 : 4; clip(o, SAY.puffed); } }
     } else { stand(o, h); if (hv < 60) arrest = true; }
-    if (R.onFoot() && d < 27 && n > 1 && o.cd <= 0 && R.me.state === 'walk' && (hv > 60 || R.me.swing > 0 || Math.random() < 0.3)) { o.cd = rand(1.1, 1.7); o.swing = 0.34; o.hand = 1; o.face = Math.atan2(h.y - o.y, h.x - o.x); if (Math.random() < 0.4) clip(o, SAY.baton, 1.4); sfx('thud', { x: o.x, y: o.y, g: 0.6, rate: 1.3 }); R.hurtPlayer(5 + n * (o.unit ? 1.6 : 1), { by: o, kind: 'baton', a: o.face }); puff(h.x, h.y, 3, '#fff6a0', 80, 3, 0.4, 0, 'star', 24); }
+    if (R.onFoot() && d < 27 && n > 1 && o.cd <= 0 && R.me.state === 'walk' && (hv > 60 || R.me.swing > 0 || Math.random() < 0.3)) { o.cd = rand(1.1, 1.7) * (cold ? 1.8 : 1); o.swing = 0.34; o.hand = 1; o.face = Math.atan2(h.y - o.y, h.x - o.x); if (Math.random() < 0.4) clip(o, SAY.baton, 1.4); sfx('thud', { x: o.x, y: o.y, g: 0.6, rate: 1.3 }); R.hurtPlayer(5 + n * (o.unit ? 1.6 : 1), { by: o, kind: 'baton', a: o.face }); puff(h.x, h.y, 3, '#fff6a0', 80, 3, 0.4, 0, 'star', 24); }
   }
   const spread = o => { const a = Math.random() * TAU, r = Math.min(520, searchR() * 0.6) * Math.sqrt(Math.random()); return { x: L.seenAt.x + Math.cos(a) * r, y: L.seenAt.y + Math.sin(a) * r }; };
   // stop, take aim, a couple of spuds, and on again
