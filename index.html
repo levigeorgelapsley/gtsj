@@ -555,7 +555,7 @@ function riverNear(x, y) { // nearest point on the centreline (shared result obj
   _rn.d = Math.sqrt(bd); return _rn;
 }
 function inRiver(x, y, margin = 0) {
-  if (BIG) return x < INSIDE && !BRIDGES.onDeck(x, y) && !PLX.onDeck(x, y) && WATER.dist(x, y) < margin;
+  if (BIG) return x < INSIDE && !BRIDGES.onDeck(x, y) && !PLX.onDeck(x, y) && WATER.dist(x, y) < margin && (margin > 0 || !onSide(x, y));
   if (MD.ISLAND) return MD.ISLAND.sd(x / S, y / S) * S < margin;
   if (x < RIV_BOX[0] - 6000 || x > RIV_BOX[2] + 6000 || y < RIV_BOX[1] - 6000 || y > RIV_BOX[3] + 6000) return false;
   if (PLX.onDeck(x, y)) return false;   // (dry on the pier)
@@ -678,6 +678,7 @@ const LB = T.reduce((b, p) => [Math.min(b[0], p.x - 700), Math.min(b[1], p.y - 7
 for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) { const x = TX0 + i * TG, y = TY0 + j * TG; TH[j * TNX + i] = !BIG || x > LB[0] && x < LB[2] && y > LB[1] && y < LB[3] ? groundA(x, y) : demH(x, y); }
 // the rivers of the big map, flat, with the ground under them kept down; and its bridges (the roads' heights at each end are in the map)
 const WATER = BIG && STREAM.makeWater(MD, HS, TX0, TY0, (TNX - 1) * TG, (TNY - 1) * TG);
+const TH1 = BIG && TH.slice();
 if (BIG) for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) { const x = TX0 + i * TG, y = TY0 + j * TG, d = WATER.dist(x, y); if (d < 0) TH[j * TNX + i] = Math.min(TH[j * TNX + i], WATER.z - Math.min(30, 5 - d * 0.12)); else if (d < 46 && roadEdge(x, y) > 40) TH[j * TNX + i] = Math.min(TH[j * TNX + i], WATER.z + d * 0.12 - 1); }
 PLX.shapeGround({ TH, TNX, TNY, TG, TX0, TY0, roadEdge });
 // Cape Town's realistic look redraws the shore and the hill (promenade, beach, true proportions); the slopes the cars feel
@@ -755,6 +756,7 @@ const SIDE = OSM_SIDE.map(([code, first, f]) => {
 if (BIG) SIDE.forEach(r => { if (!r.foot) return; const m = r.pts[r.pts.length >> 1]; let bd = 3; VILLAGES.forEach((v, i) => { const d = Math.hypot(m.x - v.x, m.y - v.y) / v.r; if (d < bd) { bd = d; r.vil = i; } }); });   // (vil: with a footpath down each side)
 else SIDE.forEach(r => { r.vil = r.vil >= 0 && r.code !== 5 && r.code !== 4 ? r.vil : -1; });
 const BRIDGES = BIG && STREAM.makeBridges(MD, SIDE, HS); if (BIG) DECK = (x, y) => Math.max(PLX.deckH(x, y), BRIDGES.deckH(x, y));
+if (BIG) STREAM.gradeRoads({ F: MD, SIDE, bridges: BRIDGES, water: WATER, TH, TH0: TH1, TNX, TNY, TG, TX0, TY0, meshH, roadEdge }), BRIDGES.meet(meshH, TH, TNX, TNY, TG, TX0, TY0);
 const SGRID = new Map(), SG = 500, SPAD = HWV ? 235 : 150;
 for (const r of SIDE) for (let i = 0; i < r.pts.length - 1; i++) {
   const a = r.pts[i], b = r.pts[i + 1], seg = { a, b, r };
@@ -887,7 +889,7 @@ const rectOK = (b, minRoad) => !rectClash(b, minRoad);
   const WALLS = ['#efece4', '#e9e3d3', '#f3eedd', '#e4e1da', '#d9d4c7', '#efe2bd', '#e8d9b0', '#dfe6e8', '#f0dcd2', '#e3ead9', '#c9c1b0', '#f2efe6'];
   const generic = THEME.urban ? [['CAFÉ', '#2e5e3a'], ['BOTTLE STORE', '#7a1d1d'], ['FISH & CHIPS', '#d4a017'], ['BIOSCOPE', '#6a4a8a'], ['BARBER', '#2a4f8a'], ['HOTEL', '#c94f2a'], ['GARAGE', '#4a4a4a'], ['RECORDS', '#b0306a'], ['BUTCHERY', '#8a2a2a'], ['SURF SHOP', '#1d6a8a']]
     : [['PUB', '#2e5e3a'], ['SHOP', '#c94f2a'], ['CHIPPER', '#d4a017'], ['BOOKIES', '#7a1d1d'], ['BARBER', '#2a4f8a'], ['HALL', '#6a4a8a'], ['GARAGE', '#4a4a4a']];
-  if (BIG) STREAM.makeHouses({ F: MD, buildings, VILLAGES, ROOFS, WALLS, hash, groundH, roadEdge, sideClear, onSide });
+  if (BIG) STREAM.makeHouses({ F: MD, SIDE, buildings, VILLAGES, ROOFS, WALLS, hash, groundH, roadEdge, sideClear, onSide });
   const real = BIG ? [] : OSM_BUILDINGS.map(([x, y, w, h, a, kind, label, lv, roof, dm, paint], k) => {
     const gx = x * S, gy = y * S, [i] = nearestIdx(gx, gy), p = T[i];
     const vi = VILLAGES.findIndex(v => Math.hypot(gx - v.x, gy - v.y) < v.r * 1.5);

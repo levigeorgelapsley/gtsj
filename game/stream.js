@@ -68,13 +68,20 @@ export function makeWater(F, HS, x0, y0, w, h) {
 export function wireMat(THREE) { const m = new THREE.LineBasicMaterial({ color: "#222", transparent: true, depthWrite: false }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n#ifdef USE_FOG\n gl_FragColor.a *= 1.0 - smoothstep(350.0, 2000.0, vFogDepth);\n#endif"); }; return m; }
 
 // ---------------------------------------------------------------- the bridges
+// does a road (one that's to be driven on) go across this bit of road, not just meet the end of it? There's one height to the ground anywhere, so those have to be crossroads
+function crossed(SIDE, b) { const p = b.pts[0], q = b.pts[b.pts.length - 1], side = (a, c, e) => (c.x - a.x) * (e.y - a.y) - (c.y - a.y) * (e.x - a.x) > 0; return SIDE.some(r => { if (r === b || r.code > 4) return false; for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], c = r.pts[i]; if ([a, c].some(v => Math.hypot(v.x - p.x, v.y - p.y) < 8 || Math.hypot(v.x - q.x, v.y - q.y) < 8)) continue; if (side(p, q, a) !== side(p, q, c) && side(a, c, p) !== side(a, c, q)) return true; } return false; }); }
 export function makeBridges(F, SIDE, HS) {
-  const G = new Grid(512), list = F.BRIDGES.map(([ri, h0, h1, over]) => {
+  const G = new Grid(512), list = F.BRIDGES.filter(([ri, , , over]) => over || !crossed(SIDE, SIDE[ri])).map(([ri, h0, h1, over]) => {
     const r = SIDE[ri], w = r.hw + (r.foot ? 34 : 12); let L = 0; const run = [0]; for (let i = 1; i < r.pts.length; i++) run.push(L += Math.hypot(r.pts[i].x - r.pts[i - 1].x, r.pts[i].y - r.pts[i - 1].y));
     const b = { r, w, L, run, z0: h0 * HS, z1: h1 * HS, over }; r.bridge = b;
     for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], q = r.pts[i]; G.put({ a, q, b, s: run[i - 1], l: run[i] - run[i - 1] }, Math.min(a.x, q.x) - w, Math.min(a.y, q.y) - w, Math.max(a.x, q.x) + w, Math.max(a.y, q.y) + w); } return b;
   });
-  const topH = (b, s) => lerp(b.z0, b.z1, clamp(s / b.L, 0, 1));
+  const topH = (b, s) => { const t = clamp(s / b.L, 0, 1), e = Math.min(260, b.L * 0.45); return lerp(b.z0, b.z1, t) + (b.d0 ? b.d0 * Math.max(0, 1 - t * b.L / e) : 0) + (b.d1 ? b.d1 * Math.max(0, 1 - (1 - t) * b.L / e) : 0); };
+  // each end brought to the height of the road it meets, and no ground coming up through the deck
+  function meet(meshH, TH, TNX, TNY, TG, TX0, TY0) {
+    for (const b of list) { const P = b.r.pts, n = P.length - 1, out = (p, q) => { const l = Math.hypot(p.x - q.x, p.y - q.y) || 1, x = p.x + (p.x - q.x) / l * 5, y = p.y + (p.y - q.y) / l * 5; return list.some(o => o !== b && [o.r.pts[0], o.r.pts[o.r.pts.length - 1]].some(e => Math.hypot(e.x - p.x, e.y - p.y) < 12)) ? null : meshH(x, y); }; const h0 = out(P[0], P[1]), h1 = out(P[n], P[n - 1]); b.d0 = h0 === null ? 0 : h0 - b.z0; b.d1 = h1 === null ? 0 : h1 - b.z1; }
+    for (const [, l] of G.m) for (const g of l) for (let j = Math.ceil((Math.min(g.a.y, g.q.y) - g.b.w - TY0) / TG); TY0 + j * TG < Math.max(g.a.y, g.q.y) + g.b.w; j++) for (let i = Math.ceil((Math.min(g.a.x, g.q.x) - g.b.w - TX0) / TG); TX0 + i * TG < Math.max(g.a.x, g.q.x) + g.b.w; i++) { const h = deckH(TX0 + i * TG, TY0 + j * TG), k = j * TNX + i; if (h > -1e8 && TH[k] > h - 1) TH[k] = h - 1; }
+  }
   function deckH(x, y) { let h = -1e9; for (const g of G.at(x, y)) { const dx = g.q.x - g.a.x, dy = g.q.y - g.a.y, l = g.l || 1, u = ((x - g.a.x) * dx + (y - g.a.y) * dy) / l, v = Math.abs((x - g.a.x) * dy - (y - g.a.y) * dx) / l; if (v > g.b.w || u < -3 || u > l + 3) continue; h = Math.max(h, topH(g.b, g.s + u)); } return h; }
   // what they're made of: a deck, a parapet each side (solid) and piers down to the river bed
   const piers = [], pierAt = (x, y, r) => piers.find(p => { const X = x - p.x, Y = y - p.y, u = X * p.c + Y * p.s, v = Y * p.c - X * p.s; return Math.abs(u) < 8 + r && Math.abs(v) < p.w + r; });
@@ -87,16 +94,53 @@ export function makeBridges(F, SIDE, HS) {
         for (const o of [-1, 1]) { const x = (a.x + q.x) / 2 - uy * (w + 3.5) * o, y = (a.y + q.y) / 2 + ux * (w + 3.5) * o, z = topH(b, (b.run[i] + b.run[i - 1]) / 2); buildings.push({ x, y, w: L, h: 7, a: Math.atan2(uy, ux), own: true, prop: true, span: true, levels: 0, label: null, low: true, base: z - 20, top: z + 17 }); } }
       if (b.over && b.L > 260) { const n = Math.round(b.L / 230); for (let k = 1; k < n; k++) { const s = b.L * k / n; let i = 1; while (i < P.length - 1 && b.run[i] < s) i++; const a = P[i - 1], q = P[i], l = b.run[i] - b.run[i - 1] || 1, t = (s - b.run[i - 1]) / l, x = lerp(a.x, q.x, t), y = lerp(a.y, q.y, t), an = Math.atan2(q.y - a.y, q.x - a.x), ca = Math.cos(an), sa = Math.sin(an), top = topH(b, s) - 14, bot = Math.min(meshH(x, y), -10) - 10; m.xf = v => [x + v[0] * ca - v[2] * sa, v[1], y + v[0] * sa + v[2] * ca]; m.box(0, (top + bot) / 2, 0, 16, top - bot, w * 2, st); m.box(0, top - 5, 0, 24, 10, w * 2 + 8, st); m.xf = null; piers.push({ x, y, c: ca, s: sa, w }); } } }
   }
-  return { list, deckH, topH, body, pierAt, onDeck: (x, y) => G.at(x, y).length > 0 && deckH(x, y) > -1e8 };
+  return { list, meet, deckH, topH, body, pierAt, onDeck: (x, y) => G.at(x, y).length > 0 && deckH(x, y) > -1e8 };
+}
+
+// the ground made to suit the roads: nothing steeper than a car can take, up to the height of the bridge at a bridge, out of the
+// water beside it, and not leaning over sideways. Only touches what's wrong. (TH0: the ground before the rivers were cut into it)
+export function gradeRoads({ F, SIDE, bridges, water, TH, TH0, TNX, TNY, TG, TX0, TY0, meshH, roadEdge }) {
+  const G = 0.3, STEP = 40, X = [], Y = [], H = [], R = [], FIX = [], NX = [], NY = [], runs = [], ends = new Map();
+  const was = (x, y) => { const c = clamp((x - TX0) / TG, 0, TNX - 1.001), r = clamp((y - TY0) / TG, 0, TNY - 1.001), i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * TNX + i; return (TH0[k] * (1 - u) + TH0[k + 1] * u) * (1 - v) + (TH0[k + TNX] * (1 - u) + TH0[k + TNX + 1] * u) * v; };
+  const z = new Map(); for (const b of bridges.list) { const r = F.ROADS[SIDE.indexOf(b.r)]; z.set(r[5], b.z0); z.set(r[6], b.z1); }
+  SIDE.forEach((r, ri) => {
+    if (r.bridge || r.code > 4) return; const run = [], Q = F.ROADS[ri] || NONE, n = r.pts.length;
+    for (let i = 0; i < n; i++) { const a = r.pts[i], b = r.pts[Math.min(n - 1, i + 1)], p = r.pts[Math.max(0, i - 1)], L = Math.hypot(b.x - a.x, b.y - a.y), l = Math.hypot(b.x - p.x, b.y - p.y) || 1, m = i < n - 1 ? Math.max(1, Math.ceil(L / STEP)) : 1;
+      for (let k = 0; k < m; k++) { const x = lerp(a.x, b.x, k / m), y = lerp(a.y, b.y, k / m), wet = water.dist(x, y) < r.hw + 110, id = (i ? i === n - 1 ? Q[6] : -1 : Q[5]) ?? -1, fz = id >= 0 && !k ? z.get(id) : undefined; run.push(X.length); if (id >= 0 && !k) { const e = ends.get(id); if (e) e.push(X.length); else ends.set(id, [X.length]); }
+        X.push(x); Y.push(y); R.push(r); NX.push(-(b.y - p.y) / l); NY.push((b.x - p.x) / l); const on = roadEdge(x, y) < 20; FIX.push(on || fz !== undefined ? 1 : 0); H.push(on ? meshH(x, y) : fz !== undefined ? fz : wet ? Math.max(was(x, y), water.z + 7) : meshH(x, y)); } }
+    if (run.length > 1) runs.push(run);
+  });
+  const N = X.length, lo = Float64Array.from(H), hi = Float64Array.from(H), a = Float64Array.from(H, (h, i) => FIX[i] ? h : -1e9), b = Float64Array.from(H, (h, i) => FIX[i] ? h : 1e9);
+  const spread = (V, s) => { for (let t = 0; t < 12; t++) { let ch = 0; const to = (i, j, d) => { const v = V[i] + s * d; if (s > 0 ? v < V[j] - 0.05 : v > V[j] + 0.05) { V[j] = v; ch++; } };
+      for (const r of runs) { for (let k = 1; k < r.length; k++) to(r[k - 1], r[k], G * Math.hypot(X[r[k]] - X[r[k - 1]], Y[r[k]] - Y[r[k - 1]])); for (let k = r.length - 1; k; k--) to(r[k], r[k - 1], G * Math.hypot(X[r[k]] - X[r[k - 1]], Y[r[k]] - Y[r[k - 1]])); } for (const l of ends.values()) for (const i of l) for (const j of l) if (i !== j) to(i, j, 0); if (!ch) break; } };
+  spread(lo, 1); spread(hi, -1); spread(a, -1); spread(b, 1);
+  const P = new Float64Array(N); for (let i = 0; i < N; i++) P[i] = FIX[i] ? H[i] : clamp((lo[i] + hi[i]) / 2, a[i], Math.max(a[i], b[i]));
+  const W = new Float32Array(TH.length), D = new Float32Array(TH.length), M = new Float32Array(TH.length); let most = 0;
+  for (let t = 0; t < 7; t++) { const hit = new Set(); most = 0;
+    for (let i = 0; i < N; i++) { const r = R[i]; for (const o of [0, -r.hw, r.hw]) { const x = X[i] + NX[i] * o, y = Y[i] + NY[i] * o; if (o && roadEdge(x, y) < 30) continue; let d = P[i] - meshH(x, y); const slack = o ? r.hw * 0.2 : 1.2; if (Math.abs(d) < slack) continue; if (o) d -= Math.sign(d) * slack; most = Math.max(most, Math.abs(d));
+        const c = 210, i0 = Math.max(0, Math.ceil((x - c - TX0) / TG)), i1 = Math.min(TNX - 1, Math.floor((x + c - TX0) / TG)), j0 = Math.max(0, Math.ceil((y - c - TY0) / TG)), j1 = Math.min(TNY - 1, Math.floor((y + c - TY0) / TG));
+        for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) { const e = Math.hypot(TX0 + q * TG - x, TY0 + j * TG - y); if (e > c) continue; const w = e < 100 ? 1 : (c - e) / (c - 100), k = j * TNX + q; if (!hit.has(k)) { hit.add(k); W[k] = D[k] = M[k] = 0; } const w2 = w * w / (1 + e / 40); W[k] += w2; D[k] += w2 * d; if (w > M[k]) M[k] = w; } } }
+    for (const k of hit) { const q = k % TNX, x = TX0 + q * TG, y = TY0 + (k - q) / TNX * TG; if (roadEdge(x, y) < 60 || water.dist(x, y) < -12 && M[k] < 0.9) continue; TH[k] += D[k] / W[k] * M[k]; } if (!hit.size) break; }
+  return { P, most };
 }
 
 // ---------------------------------------------------------------- the buildings, as the engine wants them, each with its front worked out
 const RF = ['#5b6470', '#4a4f57', '#6d6f73', '#58606a', '#3f4650', '#7b4334'], SHOPS = ['#1f4d3a', '#7a1d1d', '#23395d', '#5a2340', '#2f5d62', '#8a4b1c', '#3d3d3d', '#6b5a1e', '#244f7a', '#74335c'];
-export function makeHouses({ F, buildings, WALLS, hash, groundH, roadEdge, sideClear, onSide, inRiver }) {
+export function makeHouses({ F, SIDE, buildings, WALLS, hash, groundH, roadEdge, sideClear, onSide, inRiver }) {
   const C = F.COLOURS, PLAIN = [0, 0, 1, 0, 0, 0];
+  // the roads are drawn wider than they are, so a house hard by one is moved back off it (a few yards at most; if that won't do, it's cut down to suit)
+  const RG = new Grid(400); for (const r of SIDE) if (r.code <= 4) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], q = r.pts[i], m = r.hw + 4; RG.put({ a, q, r, e0: i === 1, e1: i === r.pts.length - 1 }, Math.min(a.x, q.x) - m, Math.min(a.y, q.y) - m, Math.max(a.x, q.x) + m, Math.max(a.y, q.y) + m); }
+  const near = o => roadEdge(o.x, o.y) < 200;   // (what's by the old circuit was placed by hand)
+  function fit(o) {
+    const c = Math.cos(o.a), s = Math.sin(o.a), X = o.x, Y = o.y, worst = () => { let w = 2, best = null; const nu = Math.max(2, Math.ceil(o.w / 12)), nv = Math.max(2, Math.ceil(o.h / 12)); for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = (i / nu - 0.5) * o.w, v = (j / nv - 0.5) * o.h, x = o.x + u * c - v * s, y = o.y + u * s + v * c;
+          for (const g of RG.at(x, y)) { const dx = g.q.x - g.a.x, dy = g.q.y - g.a.y, L2 = dx * dx + dy * dy || 1, t = ((x - g.a.x) * dx + (y - g.a.y) * dy) / L2, k = clamp(t, 0, 1), px = g.a.x + dx * k, py = g.a.y + dy * k, m = g.r.hw + 3; if (Math.hypot(x - px, y - py) >= m) continue; let nx, ny; if (t < 0 || t > 1) { nx = x - px; ny = y - py; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; } else { const l = Math.sqrt(L2); nx = -dy / l; ny = dx / l; if ((o.x - px) * nx + (o.y - py) * ny < 0) { nx = -nx; ny = -ny; } }
+            const d = m - ((x - px) * nx + (y - py) * ny); if (d > w) { w = d; best = [nx, ny, d]; } } } return best; };
+    for (let t = 0; t < 12; t++) { const b = worst(); if (!b) return; const nx = b[0], ny = b[1], d = Math.min(b[2], 30); if (Math.hypot(o.x + nx * d - X, o.y + ny * d - Y) < 46) { o.x += nx * d; o.y += ny * d; continue; }
+      const u = nx * c + ny * s, v = -nx * s + ny * c; if (Math.abs(u) * o.h > Math.abs(v) * o.w * 0.7 ? o.w > 60 : o.h <= 60 && o.w > 60) { const q = Math.min(d, o.w - 34) * Math.sign(u || 1); o.w -= Math.abs(q); o.x += c * q / 2; o.y += s * q / 2; } else if (o.h > 44) { const q = Math.min(d, o.h - 30) * Math.sign(v || 1); o.h -= Math.abs(q); o.x -= s * q / 2; o.y += c * q / 2; } else break; }
+  }
   F.BUILDINGS.forEach((q, k) => {
-    const [x0, y0, w0, h0, a, kind = 0, label = 0, lv = 0, rf = 0, dx = 0, dy = 0, face = 0, part = 0, wc = 0, rc = 0] = q, x = (x0 + dx) * S, y = (y0 + dy) * S, shed = kind === 'shed' || kind === 'factory', odd = ['tank', 'silo', 'glass', 'ruin'].includes(kind) ? kind : null, church = kind === 'church' && !part;
-    const w = clamp(w0 * S, shed ? 22 : 28, 690), h = clamp(h0 * S, shed ? 20 : 26, 690), big = kind && !shed && !church, levels = church || shed || odd ? 1 : lv || (big ? 2 : hash(k, 11) < 0.35 ? 2 : 1), name = part ? null : label || (kind === 'garda' ? 'GARDA SÍOCHÁNA' : kind === 'police' ? 'POLICE' : kind === 'fire' ? 'FIRE STATION' : null);
+    const [x0, y0, w0, h0, a, kind = 0, label = 0, lv = 0, rf = 0, dx = 0, dy = 0, face = 0, part = 0, wc = 0, rc = 0] = q, shed = kind === 'shed' || kind === 'factory', odd = ['tank', 'silo', 'glass', 'ruin'].includes(kind) ? kind : null, church = kind === 'church' && !part;
+    const O = { x: (x0 + dx) * S, y: (y0 + dy) * S, w: clamp(w0 * S, shed ? 22 : 28, 690), h: clamp(h0 * S, shed ? 20 : 26, 690), a }; if (!near(O)) fit(O); const { x, y, w, h } = O, big = kind && !shed && !church, levels = church || shed || odd ? 1 : lv || (big ? 2 : hash(k, 11) < 0.35 ? 2 : 1), name = part ? null : label || (kind === 'garda' ? 'GARDA SÍOCHÁNA' : kind === 'police' ? 'POLICE' : kind === 'fire' ? 'FIRE STATION' : null);
     const wall = kind === 'po' ? '#1d7a4c' : kind === 'garda' ? '#23395d' : kind === 'police' ? '#33413a' : kind === 'fire' ? '#8a1f1f' : name && !church ? SHOPS[Math.floor(hash(k, 14) * SHOPS.length)] : WALLS[Math.floor(hash(k, 13) * WALLS.length)];
     const flat = rf === 2 || rf === 3 && Math.min(w, h) > 120 || Math.min(w, h) > 150;
     const b = { x, y, w, h, a, plain: ['public', 'school', 'garda', 'police', 'fire', 'hospital'].includes(kind) || undefined, roof: rc ? C[rc - 1] : RF[Math.floor(hash(k, 12) * RF.length)], wall, paint: wc ? soften(C[wc - 1]) : undefined, slate: rc ? soften(C[rc - 1], 0.45) : undefined, label: name, special: !!name, church, shed, levels, roofShape: shed || church ? 0 : flat ? 2 : rf === 1 ? 1 : 0, big: true, kind };
@@ -233,9 +277,10 @@ export function makeStream(c) {
     if (c.foliage()) yield* c.foliage().addHedges(hedge, verge, k); yield;
     // lamps, poles, wires and the bits and pieces
     const inst = (g, m, list, at) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((q, i) => { const [x, y, a, h = 0, s = 1] = at(q); M.compose(V.set(x, groundH(x, y) + h, y), Q.setFromEuler(Eu.set(0, -a, 0)), one).scale(V.set(s, s, s)); im.setMatrixAt(i, M); }); im.castShadow = true; im.matrixAutoUpdate = false; im.computeBoundingSphere(); G.add(im); };
+    const aside = (x, y) => { for (let r = 0; r < 130; r += 9) for (let a = 0; a < 6.28; a += r ? 0.52 : 7) { const X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r; if (!onSide(X, Y, 8) && roadEdge(X, Y) > 8 && !inBuilding(X, Y, 6)) return [X, Y]; } return null; }, beside = l => l.map(q => aside(q[0], q[1])).filter(q => q);   // (stood at the side of the road, not out on it)
     inst(lampG, lampM, b.lamp, q => q); C.lamps = b.lamp.length > 0; if (C.lamps) WX.addLamps(k, b.lamp);
-    inst(poleG, poleM, b.pole, q => [q[0], q[1], hash(q[0] | 0, 3) * 6]); inst(kit.pylon, kit.vc, b.pylon, q => [q[0], q[1], 0]); inst(kit.bus, kit.vc, b.bus, q => [q[0], q[1], 0]); for (let t = 0; t < 4; t++) inst(kit.bits[t], kit.vc, b.bit.filter(q => q[2] === t && !onSide(q[0], q[1], 2) && roadEdge(q[0], q[1]) > 2), q => [q[0], q[1], facing(q[0], q[1])]); for (let t = 0; t < 3; t++) inst(kit.masts[t], kit.vc, b.mast.filter(q => q[2] === t), q => [q[0], q[1], 0]);
-    for (const t of [1, 2]) inst(kit.signs[t], kit.vc, b.stop.filter(s => s.t === t), s => { let o = 60; while (o < 140 && (onSide(s.x + Math.sin(s.a) * o, s.y - Math.cos(s.a) * o, 14) || roadEdge(s.x + Math.sin(s.a) * o, s.y - Math.cos(s.a) * o) < 14)) o += 8; return [s.x + Math.sin(s.a) * o - Math.cos(s.a) * 20, s.y - Math.cos(s.a) * o - Math.sin(s.a) * 20, s.a]; });
+    inst(poleG, poleM, b.pole, q => [q[0], q[1], hash(q[0] | 0, 3) * 6]); inst(kit.pylon, kit.vc, b.pylon, q => [q[0], q[1], 0]); inst(kit.bus, kit.vc, beside(b.bus), q => [q[0], q[1], 0]); for (let t = 0; t < 4; t++) inst(kit.bits[t], kit.vc, b.bit.filter(q => q[2] === t && !onSide(q[0], q[1], 2) && roadEdge(q[0], q[1]) > 2), q => [q[0], q[1], facing(q[0], q[1])]); for (let t = 0; t < 3; t++) inst(kit.masts[t], kit.vc, beside(b.mast.filter(q => q[2] === t)), q => [q[0], q[1], 0]);
+    for (const t of [1, 2]) inst(kit.signs[t], kit.vc, b.stop.filter(s => s.t === t).map(s => { let o = 60; while (o < 140 && (onSide(s.x + Math.sin(s.a) * o, s.y - Math.cos(s.a) * o, 14) || roadEdge(s.x + Math.sin(s.a) * o, s.y - Math.cos(s.a) * o) < 14)) o += 8; const p = aside(s.x + Math.sin(s.a) * o - Math.cos(s.a) * 20, s.y - Math.cos(s.a) * o - Math.sin(s.a) * 20); return p && [p[0], p[1], s.a]; }).filter(q => q), q => q);
     if (b.wire.length) { const p = [], line = (ax, ay, ha, bx, by, hb, sg) => { for (let i = 0; i < 6; i++) { const u = i / 6, v = (i + 1) / 6; p.push(lerp(ax, bx, u), lerp(ha, hb, u) - sg * 4 * u * (1 - u), lerp(ay, by, u), lerp(ax, bx, v), lerp(ha, hb, v) - sg * 4 * v * (1 - v), lerp(ay, by, v)); } };
       for (const w of b.wire) { const L = Math.hypot(w.bx - w.ax, w.by - w.ay) || 1, nx = -(w.by - w.ay) / L, ny = (w.bx - w.ax) / L, ga = groundH(w.ax, w.ay), gb = groundH(w.bx, w.by); for (const [o, h] of w.t ? [[-52, 176], [52, 176], [-40, 214], [40, 214]] : [[-14, 74], [0, 70], [14, 74]]) line(w.ax + nx * o, w.ay + ny * o, ga + h, w.bx + nx * o, w.by + ny * o, gb + h, w.t ? L * 0.035 : Math.min(14, L * 0.02)); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeBoundingSphere(); const l = new THREE.LineSegments(g, wireM); l.matrixAutoUpdate = false; G.add(l); }
