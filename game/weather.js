@@ -123,7 +123,9 @@ export function makeWeather(o) {
 
   // ---- lamps you look straight at: a soft glow over each street lamp, headlight and tail lamp (one draw)
   let lamps = [], glow = null, nStatic = 0; const GMAX = 1400, gp = new Float32Array(GMAX * 3), gc = new Float32Array(GMAX * 4), gd = new Float32Array(GMAX * 3);
-  function setLamps(list, head) {   // list: [x, y, angle] of the street lamps, head: [out along the arm, up]
+  // the big map's come and go with the bit of country they're in (own): game/stream.js. list null: put them out
+  let headAt = [18.5, 95.4]; function addLamps(own, list) { if (!list) { lamps = lamps.filter(l => l.own !== own); return; } for (const [x, y, a] of list) lamps.push({ x: x + Math.cos(a) * headAt[0], y: groundH(x, y) + headAt[1], z: y + Math.sin(a) * headAt[0], at: 0.24 + 0.2 * o.hash(Math.round(x), Math.round(y)), on: 0, own }); }
+  function setLamps(list, head) { headAt = head;   // list: [x, y, angle] of the street lamps, head: [out along the arm, up]
     lamps = list.map(([x, y, a]) => ({ x: x + Math.cos(a) * head[0], y: groundH(x, y) + head[1], z: y + Math.sin(a) * head[0], at: 0.24 + 0.2 * o.hash(Math.round(x), Math.round(y)), on: 0 }));   // at: how dark it has to be before this one comes on
   }
   function put(i, x, y, z, c, size, dx = 0, dz = 0) { gp[i * 3] = x; gp[i * 3 + 1] = y; gp[i * 3 + 2] = z; gc.set(c, i * 4); gc[i * 4 + 3] = size; gd[i * 3] = dx; gd[i * 3 + 1] = dz; gd[i * 3 + 2] = dx || dz ? 1 : 0; }
@@ -305,5 +307,5 @@ export function makeWeather(o) {
     // what paint and glass mirror is a picture of the sky: taken again when that's changed enough to notice
     scene.environmentIntensity = 0.4 + 0.15 * a.night; envT -= dt; if (envT <= 0) { let e = 0, t = 0; for (let i = 0; i < 9; i++) { const v = L[AT.haze + (i > 2 ? AT.mid - AT.haze + i - 3 : i)]; e += Math.abs(v - envWas[i]); t += v; } if (e > t * 0.1) { for (let i = 0; i < 9; i++) envWas[i] = L[AT.haze + (i > 2 ? AT.mid - AT.haze + i - 3 : i)]; envT = 2.5; S.bake(); } }
   }
-  return { road, built, setLamps, frame, view, at, sound, link, air, now, uFlash, get wet() { return now.wet; }, get night() { return NIGHT; }, get flash() { return flV; }, get lights() { return [beams.length, points.length, tails.length]; }, flashNow() { flT = 0; }, thunder() { snd?.thunder(); } };
+  return { road, built, lit: litWindows, addLamps, setLamps, frame, view, at, sound, link, air, now, uFlash, get wet() { return now.wet; }, get night() { return NIGHT; }, get flash() { return flV; }, get lights() { return [beams.length, points.length, tails.length]; }, flashNow() { flT = 0; }, thunder() { snd?.thunder(); } };
 }

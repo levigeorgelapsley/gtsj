@@ -60,7 +60,7 @@ export function makeGarda(R) {
 
   // who's got a sight of him: nobody sees through a gable wall
   function clear(ax, ay, bx, by) { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 48); for (let k = 1; k < n; k++) if (inBuilding(lerp(ax, bx, k / n), lerp(ay, by, k / n), -4)) return false; return true; }
-  function underTree(h) { for (const q of E.trees) if (Math.abs(q.x - h.x) < 60 && Math.abs(q.y - h.y) < 60 && Math.hypot(q.x - h.x, q.y - h.y) < q.r + 8) return true; return false; }
+  function underTree(h) { for (const q of E.treesBy(h.x, h.y)) if (Math.abs(q.x - h.x) < 60 && Math.abs(q.y - h.y) < 60 && Math.hypot(q.x - h.x, q.y - h.y) < q.r + 8) return true; return false; }
   function sees(o, h, range) { const d = dist(o, h); return d < range && (d < 70 || clear(o.x, o.y, h.x, h.y)); }
 
   // to his door side: a, b along and across the car

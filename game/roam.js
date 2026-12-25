@@ -31,8 +31,8 @@ const LINES = {
 
 export function makeRoam(E) {
   const { THREE, scene, T, N, S, groundH, inRiver, inBuilding, roadEdge, onSide, clamp, lerp, rand, pick, wrapA, G, keys, sfx, puff, addText, WHO, VILLAGES } = E;
-  const B = E.bounds, INSIDE = 50000, inB = (x, y) => x > INSIDE || x > B[0] && x < B[2] && y > B[1] && y < B[3];
-  const graph = makeGraph({ T, N, SIDE: E.SIDE, inBounds: inB }), ND = graph.nodes;
+  const B = E.bounds, INSIDE = E.INSIDE, inB = (x, y) => x > INSIDE || x > B[0] && x < B[2] && y > B[1] && y < B[3];
+  const graph = makeGraph({ T, N, SIDE: E.SIDE, inBounds: inB, big: !!E.STR }), ND = graph.nodes;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const outdoors = scene.children.slice();   // (all the scenery: not drawn while he's in a building)
 
@@ -45,7 +45,7 @@ export function makeRoam(E) {
       const m = ND[n.to[0]], a = Math.atan2(m.y - n.y, m.x - n.x);
       for (const s of [-1, 1]) {
         const x = n.x - Math.sin(a) * s * (n.hw + gap), y = n.y + Math.cos(a) * s * (n.hw + gap), d = Math.hypot(x - xm * S, y - ym * S);
-        if (d < bd && inB(x, y) && !inBuilding(x, y, 26) && !inRiver(x, y, 40) && roadEdge(x, y) > gap - 14 && !onSide(x, y, gap - 14) && !taken.some(q => Math.hypot(q.x - x, q.y - y) < 95) && !E.trees.some(t => Math.hypot(t.x - x, t.y - y) < t.r + 26) && (!ok || ok(x, y))) { bd = d; best = { x, y, a: s > 0 ? a + Math.PI : a, rx: n.x, ry: n.y }; }
+        if (d < bd && inB(x, y) && !inBuilding(x, y, 26) && !inRiver(x, y, 40) && roadEdge(x, y) > gap - 14 && !onSide(x, y, gap - 14) && !taken.some(q => Math.hypot(q.x - x, q.y - y) < 95) && !E.treesBy(x, y).some(t => Math.hypot(t.x - x, t.y - y) < t.r + 26) && (!ok || ok(x, y))) { bd = d; best = { x, y, a: s > 0 ? a + Math.PI : a, rx: n.x, ry: n.y }; }
       }
     }
     if (best) taken.push(best); return best;
@@ -188,7 +188,7 @@ export function makeRoam(E) {
     for (const b of nearBlds(E.buildings, p.x, p.y)) {
       const X = p.x - b.x, Y = p.y - b.y; if (Math.abs(X) > 330 || Math.abs(Y) > 330) continue; pushOut(p, b.x, b.y, b.w / 2, b.h / 2, b.a, r);
     }
-    for (const t of E.trees) { const X = p.x - t.x, Y = p.y - t.y; if (Math.abs(X) > 40 || Math.abs(Y) > 40) continue; const d = Math.hypot(X, Y) || 1, m = t.r * 0.22 + r; if (d < m) { p.x = t.x + X / d * m; p.y = t.y + Y / d * m; } }
+    for (const t of E.treesBy(p.x, p.y)) { const X = p.x - t.x, Y = p.y - t.y; if (Math.abs(X) > 40 || Math.abs(Y) > 40) continue; const d = Math.hypot(X, Y) || 1, m = t.r * 0.22 + r; if (d < m) { p.x = t.x + X / d * m; p.y = t.y + Y / d * m; } }
     for (const c of G.cars) if (Math.abs(c.x - p.x) < 90 && Math.abs(c.y - p.y) < 90 && !(c.sunk > 0) && !(c.alt > 20)) pushOut(p, c.x, c.y, c.len / 2, c.wid / 2, c.angle, r - 1);
     each('solid', p, r);
   }
@@ -202,7 +202,7 @@ export function makeRoam(E) {
     for (const P of E.pads) {
       const g = E.padOf(P); if (!g) continue; const dz = v => Math.abs(v) < 0.2 ? 0 : Math.sign(v) * (Math.abs(v) - 0.2) / 0.8, ax = i => { const v = g.axes[i] || 0; return Math.abs(v) <= 1.01 ? dz(v) : 0; };
       r += P.steer; f += -ax(1); if (P.up > 0.3 || P.boost && g.mapping !== 'standard') run = true; const raw = g.mapping !== 'standard', xpad = raw && g.axes.length === 8;   // (Linux's raw Xbox pads have the triggers on 2 and 5)
-      lx += ax(xpad ? 3 : 2); ly += ax(xpad ? 4 : raw && g.axes.length > 5 ? 5 : 3);
+      P.lookX = ax(xpad ? 3 : 2); P.lookY = ax(xpad ? 4 : raw && g.axes.length > 5 ? 5 : 3); lx += P.lookX; ly += P.lookY;
       if (g.mapping === 'standard') f += (g.buttons[12]?.pressed ? 1 : 0) - (g.buttons[13]?.pressed ? 1 : 0);
     }
     const l = Math.hypot(f, r); if (l > 1) { f /= l; r /= l; } return { f, r, run, lx, ly };
@@ -399,7 +399,7 @@ export function makeRoam(E) {
   const locked = () => document.pointerLockElement === gl;
   addEventListener('mousedown', e => { if (G.state !== 'race' || G.paused || E.TOUCH() || e.target.closest?.('button,a,.overlay,.tb')) return; if (map) return; if (!locked()) { try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } else if (menu && menu.open) return; else if (e.button === 2) held.aim = true; else if (e.button === 0) { held.fire = true; ctl.fireHit = true; } });
   addEventListener('mouseup', e => { if (e.button === 2) held.aim = false; else if (e.button === 0) held.fire = false; }); addEventListener('blur', () => { held.aim = held.fire = false; });
-  addEventListener('contextmenu', e => { if (G.state === 'race' && !G.paused) e.preventDefault(); }); addEventListener('wheel', e => { if (!locked() || G.state !== 'race' || G.paused) return; ctl[e.deltaY > 0 ? 'next' : 'prev'] = true; }, { passive: true });
+  addEventListener('contextmenu', e => { if (G.state === 'race' && !G.paused) e.preventDefault(); }); addEventListener('wheel', e => { if (!locked() || G.state !== 'race' || G.paused || map) return; ctl[e.deltaY > 0 ? 'next' : 'prev'] = true; }, { passive: true });
   addEventListener('mousemove', e => { if (!locked() || G.state !== 'race' || G.paused || !onFoot()) return; cam.yaw += e.movementX * 0.0026; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.05, 0.9); lookT = t; });
   document.addEventListener('pointerlockchange', () => { if (!locked() && G.state === 'race' && !G.paused && !quietUnlock) E.onPress('p'); quietUnlock = false; });   // (Esc lets the mouse go, and the browser keeps that key to itself)
   let quietUnlock = false; const unlock = () => { if (locked()) { quietUnlock = true; document.exitPointerLock(); } };
@@ -412,7 +412,7 @@ export function makeRoam(E) {
     if (k === 'escape') { if (map) map = false; else if (menu.open) menu.close(); else if (!first('back')) E.onPress('p'); return true; }
     if (k === 'p') { map = false; unlock(); quietSiren(); return false; }
     if (menu.open) return menu.key(k);
-    if (k === 'tab' || k === 'm') { map = !map; return true; }
+    if (k === 'tab' || k === 'm') { map = !map; if (map) unlock(); return true; }
     if (k === 'f' || k === 'y') { if (!(k === 'y' && E.TOUCH() && story.press())) inOut(); return true; }
     if (k === 'code:Enter') return story.skip();
     if (first('key', k)) return true;

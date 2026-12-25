@@ -40,7 +40,7 @@ export function makeCraft(R) {
   function surf(x, y, z) {
     let h = groundH(x, y); if (h < 0 && inRiver(x, y)) h = 0; h += rampAt(x, y); if (z - h < 30) return h;
     const t = R.places?.topAt ? R.places.topAt(x, y, z + 6) : null; if (t !== null && t !== undefined) return max(h, t);
-    for (const b of E.buildings) if (abs(b.x - x) < 300 && abs(b.y - y) < 300 && inside(b, x, y)) { const q = topOf(b); if (q < z + 6) h = max(h, q); } return h;
+    for (const b of E.bldsBy(x, y)) if (inside(b, x, y)) { const q = topOf(b); if (q < z + 6) h = max(h, q); } return h;
   }
   const under = (x, y) => surf(x, y, zRef), over = (c, b) => (c.zz ?? 0) > topOf(b) - 6;
   function settle(c) { c.zz = c.boat ? 0 : surf(c.x, c.y, groundH(c.x, c.y) + 20); c.alt = 0; c.vz = 0; c.climb = 0; c.raised = false; c.lx = c.x; c.ly = c.y; c.airT = 0; if (c.boat || c.air) { c.pit = c.rol = 0; } }
@@ -226,12 +226,12 @@ export function makeCraft(R) {
       else { c.alt = c.zz - s; c.airT = (c.airT || 0) + dt; }
     } else { const drop = c.zz - s; if (drop > 9) { c.alt = drop; c.vz = 0; } else { if (s - c.zz > 14 + v * dt) { bump(c, x0, y0, v); } else c.zz = s; c.vz = 0; c.alt = 0; if (inRiver(c.x, c.y, -10) && groundH(c.x, c.y) < 1) { ditch(c); return; } } }
     c.raised = false; for (const b of near(c)) if (c.zz < topOf(b) - 5 && hitBox(c, b, c.r * 0.72)) { bump(c, x0, y0, v); break; }
-    for (const t of E.trees) if (abs(t.x - c.x) < 90 && abs(t.y - c.y) < 90 && c.alt < t.r * 2.9 && hypot(t.x - c.x, t.y - c.y) < t.r * (c.alt > 20 ? 0.75 : 0.4) + c.r * 0.7) { if (v > 190) { puff(c.x, c.y, 20, '#4f7a35', 200, 6, 1, 160, 'straw', c.alt); } bump(c, x0, y0, v); break; }
+    for (const t of E.treesBy(c.x, c.y)) if (abs(t.x - c.x) < 90 && abs(t.y - c.y) < 90 && c.alt < t.r * 2.9 && hypot(t.x - c.x, t.y - c.y) < t.r * (c.alt > 20 ? 0.75 : 0.4) + c.r * 0.7) { if (v > 190) { puff(c.x, c.y, 20, '#4f7a35', 200, 6, 1, 160, 'straw', c.alt); } bump(c, x0, y0, v); break; }
     const pt = fly ? clamp(atan2(c.vz, max(v, 120)) * 0.9 + (gy ? (up ? -0.1 : 0.03) : (1 - lift) * 0.12), -0.7, 0.5) : gy ? 0 : lerp(0.17, 0.02, clamp((v - 60) / 130, 0, 1)); c.pit += (pt - c.pit) * min(1, dt * 3.2); if (!fly) { const sl = (surf(c.x + hx * 26, c.y + hy * 26, c.zz + 14) - surf(c.x - hx * 26, c.y - hy * 26, c.zz + 14)) / 52; c.pit += (pt + Math.atan(sl) - c.pit) * min(1, dt * 6); }
     if (c.hp < 45 && Math.random() < 0.3) puff(c.x + hx * 14, c.y + hy * 14, 1, c.hp < 20 ? 'rgba(25,25,25,.7)' : 'rgba(150,150,150,.5)', 20, 9, 1.2, -20, 'puff', c.alt + 24); c.pvx = c.vx; c.pvy = c.vy; c.wvx = c.vx; c.wvy = c.vy; c.topKmh = max(c.topKmh || 0, v * 0.19); c.idleT = 0; if (c.dustT > 0) dusting(c, dt); if (c.dustCd > 0) c.dustCd -= dt;
     if (gy && on) { c.chop = (c.chop || 0) - dt; if (c.chop <= 0) { c.chop = 0.105; R.synth({ noise: true, f0: 230, f1: 80, t: 0.06, g: 0.07 * c.spin }, c.x, c.y); } }
   }
-  const nearB = []; function near(c) { nearB.length = 0; for (const b of E.buildings) if (abs(b.x - c.x) < 330 && abs(b.y - c.y) < 330) nearB.push(b); return nearB; }
+  const nearB = []; function near(c) { nearB.length = 0; for (const b of E.bldsBy(c.x, c.y)) if (!(b.span && c.boat)) nearB.push(b); return nearB; }
   function hitBox(c, b, r) { const X = c.x - b.x, Y = c.y - b.y, ca = cos(b.a), sa = sin(b.a), u = abs(X * ca + Y * sa) - b.w / 2, w = abs(-X * sa + Y * ca) - b.h / 2; return u < r && w < r && (u < 0 || w < 0 || u * u + w * w < r * r); }
   function bump(c, x0, y0, v) { c.x = c.lx = x0; c.y = c.ly = y0; if (v > 235) { wreck(c, pick(['THAT WAS THERE THE WHOLE TIME', 'YE\'RE SUPPOSED TO GO OVER THEM', 'BOARDIN\' COMPLETE'])); return; } if (v > 30) { sfx(v > 150 ? 'crash' : 'bump', { x: c.x, y: c.y, g: clamp(v / 220, 0.3, 1), gap: 0.15 }); c.hp -= max(0, v - 70) * 0.18; dent(c, c.x + cos(c.angle) * 40, c.y + sin(c.angle) * 40, v, 10); if (c === R.car) c.shake = min(14, v / 14); } c.speed *= -0.35; c.vx *= -0.35; c.vy *= -0.35; if (hypot(c.vx, c.vy) < 12) { c.speed = -26; c.vx = -cos(c.angle) * 26; c.vy = -sin(c.angle) * 26; } }
   function wreck(c, why) { if (c.dead) return; const h = max(0, c.zz - surf(c.x, c.y, c.zz)); if (c === R.car) R.HUD.note(why, '#ff9a6a'); c.hp = 0; c.alt = 0; c.zz = surf(c.x, c.y, c.zz); c.vz = 0; c.speed = c.vx = c.vy = 0; if (h > 40) puff(c.x, c.y, 20, '#ff8a10', 200, 12, 0.9, 0, 'flame', h); R.bang(c); }

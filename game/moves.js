@@ -27,13 +27,13 @@ export function makeMoves(R) {
   const near = { q: null, x: 0, y: 0, d: 0 };
   function lowAt(x, y, reach) {
     near.q = null; near.d = reach; if (x > R.INSIDE) return null;
-    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = LOW.get(key(x + i * 40, y + j * 40)); if (l) for (const q of l) { const dx = q.bx - q.ax, dy = q.by - q.ay, u = clamp(((x - q.ax) * dx + (y - q.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), px = q.ax + dx * u, py = q.ay + dy * u, d = Math.hypot(px - x, py - y) - q.w / 2; if (d < near.d) { near.q = q; near.d = d; near.x = px; near.y = py; } } }
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { for (const l of [LOW.get(key(x + i * 40, y + j * 40)), E.STR && E.STR.lowsAt(x + i * 40, y + j * 40)]) if (l) for (const q of l) { const dx = q.bx - q.ax, dy = q.by - q.ay, u = clamp(((x - q.ax) * dx + (y - q.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), px = q.ax + dx * u, py = q.ay + dy * u, d = Math.hypot(px - x, py - y) - q.w / 2; if (d < near.d) { near.q = q; near.d = d; near.x = px; near.y = py; } } }
     return near.q;
   }
   // a house's roof over a point, in the world: the same sums real/houses.js built it with. NaN: not over it (or the yard behind)
   function roofAt(b, x, y) {
     const f = b.front; if (!f || b.church) return NaN; const u = (x - f.ox) * f.tx + (y - f.oz) * f.tz, o = (x - f.ox) * f.nx + (y - f.oz) * f.nz; if (u < -2 || u > f.L + 2 || o > 2 || o < -f.D - 2) return NaN;
-    if (b.shed) return f.base + 48 + Math.min(26, f.D * 0.13) * (1 - Math.min(1, Math.abs(o + f.D / 2) / (f.D / 2)));
+    if (b.odd) return NaN; if (b.roofShape === 2) return f.base + (b.levels > 1 ? 10 + Math.min(b.tall ? 6 : 3, b.levels) * 34 : 43) + 5; if (b.shed) return f.base + 48 + Math.min(26, f.D * 0.13) * (1 - Math.min(1, Math.abs(o + f.D / 2) / (f.D / 2)));
     const two = b.levels > 1, hw = two ? 10 + Math.min(3, b.levels) * 34 : 43, D = f.D > 104 ? 80 : f.D, rise = Math.min(two ? 34 : 30, D * 0.37), hip = !two && b.roofShape === 1 && f.L > D * 1.05 ? D * 0.5 : 0;
     if (o >= -D - 2) { let k = 1 - Math.min(1, Math.abs(o + D / 2) / (D / 2)); if (hip) k = Math.min(k, clamp(u / hip, 0, 1), clamp((f.L - u) / hip, 0, 1)); return f.base + hw + rise * k; }
     const h5 = E.hash((b.x | 0) + 85, (b.y | 0) - 25), w = Math.min(74, f.L * 0.62), a = h5 < 0.5 ? 0 : f.L - w; if (u < a - 2 || u > a + w + 2) return NaN;
@@ -58,7 +58,7 @@ export function makeMoves(R) {
   function floorAt(x, y, max) {
     let h = groundH(x, y); under = null; if (x > R.INSIDE) return h; const p = placeTop(x, y); if (p <= max && p > h) { h = p; under = 'place'; }
     for (const c of G.cars) if (Math.abs(c.x - x) < 60 && Math.abs(c.y - y) < 60 && climbable(c)) { const q = carTop(c, x, y, 2); if (q <= max && q > h) { h = q; under = c; } }
-    if (max > h + 30) for (const b of E.buildings) if (Math.abs(b.x - x) < 330 && Math.abs(b.y - y) < 330) { const q = roofAt(b, x, y); if (q <= max && q > h) { h = q; under = b; } }
+    if (max > h + 30) for (const b of E.bldsBy(x, y)) { const q = roofAt(b, x, y); if (q <= max && q > h) { h = q; under = b; } }
     return h;
   }
   const others = R.mods;   // (the other modules' solid things)
@@ -66,8 +66,8 @@ export function makeMoves(R) {
   function shift(p, dx, dy, r = 7) {
     const X = p.x + dx, Y = p.y + dy; p.x = X; p.y = Y; const out = p.x > R.INSIDE;
     if (!out) {
-      for (const b of E.buildings) { if (Math.abs(p.x - b.x) > 330 || Math.abs(p.y - b.y) > 330) continue; if (b.front && !b.church) { const q = roofAt(b, p.x, p.y); if (feet > (q === q ? q : b.front.base + (b.shed ? 48 : b.levels > 1 ? 78 : 38)) - 9) continue; } R.pushOut(p, b.x, b.y, b.w / 2, b.h / 2, b.a, r); }
-      for (const t of E.trees) { const ax = p.x - t.x, ay = p.y - t.y; if (Math.abs(ax) > 40 || Math.abs(ay) > 40) continue; const d = Math.hypot(ax, ay) || 1, m = t.r * 0.22 + r; if (d < m) { p.x = t.x + ax / d * m; p.y = t.y + ay / d * m; } }
+      for (const b of E.bldsBy(p.x, p.y)) { if (b.front && !b.church) { const q = roofAt(b, p.x, p.y); if (feet > (q === q ? q : b.front.base + (b.shed ? 48 : b.levels > 1 ? 78 : 38)) - 9) continue; } R.pushOut(p, b.x, b.y, b.w / 2, b.h / 2, b.a, r); }
+      for (const t of E.treesBy(p.x, p.y)) { const ax = p.x - t.x, ay = p.y - t.y; if (Math.abs(ax) > 40 || Math.abs(ay) > 40) continue; const d = Math.hypot(ax, ay) || 1, m = t.r * 0.22 + r; if (d < m) { p.x = t.x + ax / d * m; p.y = t.y + ay / d * m; } }
       for (const c of G.cars) if (c !== on && Math.abs(c.x - p.x) < 90 && Math.abs(c.y - p.y) < 90 && !(c.sunk > 0) && !(c.alt > 20)) { if (feet > groundH(c.x, c.y) + 8 && climbable(c)) { const q = carTop(c, p.x, p.y, 8); if (feet > q - 6) continue; } R.pushOut(p, c.x, c.y, c.len / 2, c.wid / 2, c.angle, r - 1); }
       const g = groundH(p.x, p.y); for (let k = 0; k < 2; k++) if (lowAt(p.x, p.y, r - 1) && feet < g + near.q.h - 4) { let ax = p.x - near.x, ay = p.y - near.y, d = Math.hypot(ax, ay); if (d < 0.01) { ax = -dx || 1; ay = -dy; d = Math.hypot(ax, ay); } const m = near.q.w / 2 + r - 1; p.x = near.x + ax / d * m; p.y = near.y + ay / d * m; }
     }
@@ -96,7 +96,7 @@ export function makeMoves(R) {
     for (let d = 8; d <= reach + 4; d += 4) {
       const x = me.x + ca * d, y = me.y + sa * d; let h = NaN, what = null; const p = placeTop(x, y); if (p > feet + 9 && p < feet + REACH) { h = p; what = 'place'; }
       if (!what) for (const c of G.cars) if (Math.abs(c.x - x) < 60 && Math.abs(c.y - y) < 60 && climbable(c) && Math.hypot(c.vx, c.vy) < 60) { const q = carTop(c, x, y); if (q > feet + 6 && q < feet + REACH) { h = q; what = c; } }
-      if (!what) for (const b of E.buildings) if (Math.abs(b.x - x) < 330 && Math.abs(b.y - y) < 330) { const q = roofAt(b, x, y); if (q > feet + 9 && q < feet + REACH) { h = q; what = b; } }
+      if (!what) for (const b of E.bldsBy(x, y)) { const q = roofAt(b, x, y); if (q > feet + 9 && q < feet + REACH) { h = q; what = b; } }
       if (!what) continue;
       const x1 = me.x + ca * (d + 9), y1 = me.y + sa * (d + 9), top = floorAt(x1, y1, feet + REACH + 14); if (top < h - 14) continue;   // (nothing to stand on when he gets there)
       return Object.assign(plan, { over: false, x0: me.x + ca * Math.max(0, d - 9), y0: me.y + sa * Math.max(0, d - 9), x1, y1, h1: top, top: h, what });

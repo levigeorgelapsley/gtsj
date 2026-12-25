@@ -51,7 +51,8 @@ export function makeCombat(R) {
 
   // ---------------------------------------------------------------- what's in the way of a line from one point to another. The answer's in HIT
   const CELL = 256; let grid = null; const cellOf = (x, y) => (Math.floor(x / CELL) + 2000) * 5000 + Math.floor(y / CELL) + 2000;
-  function lay() { grid = new Map(); const put = (o, r) => { for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let j = Math.floor((o.y - r) / CELL); j <= Math.floor((o.y + r) / CELL); j++) { const k = (i + 2000) * 5000 + j + 2000; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(o); } }; for (const b of E.buildings) put(b, hyp(b.w, b.h) / 2 + 90); for (const t of E.trees) put(t, 100); }
+  let many = 0;   // (each square worked out the first time something flies through it)
+  function lay(x, y) { if (!grid || many !== E.buildings.length || grid.size > 900) { grid = new Map(); many = E.buildings.length; } const k = cellOf(x, y); let l = grid.get(k); if (l) return l; const s = new Set(), i = Math.floor(x / CELL) * CELL, j = Math.floor(y / CELL) * CELL; for (const u of [0, CELL]) for (const v of [0, CELL]) { for (const b of E.bldsBy(i + u, j + v)) s.add(b); for (const t of E.treesBy(i + u, j + v)) s.add(t); } grid.set(k, l = [...s]); return l; }
   const HIT = { t: 1, kind: null, it: null, nx: 0, nh: 1, ny: 0 }, NONE = [], P1 = { x: 0, y: 0 };
   function slab(x, y, h, dx, dy, dh, bx, by, a, hw, hd, lo, hi, kind, it) {   // a box turned by a
     const c = Math.cos(a), s = Math.sin(a), X = x - bx, Y = y - by, px = X * c + Y * s, py = -X * s + Y * c, vx = dx * c + dy * s, vy = -dx * s + dy * c; let t0 = 0, t1 = HIT.t, ax = -1, sg = 0;
@@ -64,9 +65,9 @@ export function makeCombat(R) {
     HIT.t = t; HIT.kind = kind; HIT.it = o; const nx = x + dx * t - o.x, ny = y + dy * t - o.y, l = hyp(nx, ny) || 1; HIT.nx = nx / l; HIT.ny = ny / l; HIT.nh = 0;
   }
   function trace(x, y, h, x1, y1, h1, owner, rad = 0) {   // short lines, up to 160 or so
-    if (!grid) lay(); const dx = x1 - x, dy = y1 - y, dh = h1 - h, mx = (x + x1) / 2, my = (y + y1) / 2, L = hyp(dx, dy) / 2; HIT.t = 1; HIT.kind = null; HIT.it = null;
+    const dx = x1 - x, dy = y1 - y, dh = h1 - h, mx = (x + x1) / 2, my = (y + y1) / 2, L = hyp(dx, dy) / 2; HIT.t = 1; HIT.kind = null; HIT.it = null;
     const mine = owner === R.foot || owner === me();
-    if (x < R.INSIDE) for (const o of grid.get(cellOf(mx, my)) || NONE) { if (o.levels !== undefined) { const g = o.g0 ??= groundH(o.x, o.y); slab(x, y, h, dx, dy, dh, o.x, o.y, o.a, o.w / 2 + rad, o.h / 2 + rad, g - 60, g + (o.shed ? 48 : o.church ? 96 : 12 + o.levels * 34) + rad, 'wall', o); } else round(x, y, h, dx, dy, dh, o, o.r * 0.2 + rad, -1e4, groundH(o.x, o.y) + 70, 'tree'); }
+    if (x < R.INSIDE) for (const o of lay(mx, my)) { if (o.levels !== undefined) { const g = o.g0 ??= groundH(o.x, o.y); slab(x, y, h, dx, dy, dh, o.x, o.y, o.a, o.w / 2 + rad, o.h / 2 + rad, g - 60, g + (o.shed ? 48 : o.church ? 96 : 12 + o.levels * 34) + rad, 'wall', o); } else round(x, y, h, dx, dy, dh, o, o.r * 0.2 + rad, -1e4, groundH(o.x, o.y) + 70, 'tree'); }
     else { P1.x = x1; P1.y = y1; R.step(P1, 0, 0, 2); const ex = P1.x - x1, ey = P1.y - y1, l = hyp(ex, ey); if (l > 0.3 && h1 < groundH(x1, y1) + 60) { HIT.t = 0.9; HIT.kind = 'wall'; HIT.nx = ex / l; HIT.ny = ey / l; HIT.nh = 0; } }   // (indoors the walls are game/interiors.js's)
     for (const c of G.cars) { if (c === owner || mine && c === R.car || c.sunk > 0) continue; const r = L + 60; if (Math.abs(c.x - mx) > r || Math.abs(c.y - my) > r) continue; const g = groundH(c.x, c.y) + (c.alt || 0); slab(x, y, h, dx, dy, dh, c.x, c.y, c.angle, c.len / 2 + rad, c.wid / 2 + rad, g, g + (c.bike ? 22 : c.type === 'tractor' || c.type === 'van' ? 33 : 24) + rad, 'car', c); }
     for (const p of G.peds) { if (p.gone || p === owner || p.me && mine) continue; const r = L + 12; if (Math.abs(p.x - mx) > r || Math.abs(p.y - my) > r) continue; const g = groundH(p.x, p.y) + (p.z || 0); round(x, y, h, dx, dy, dh, p, 7.5 + rad, g - 2, g + (p.state === 'down' ? 9 : p === me() && R.moves?.crouched ? 20 : 31) + rad, 'ped'); }

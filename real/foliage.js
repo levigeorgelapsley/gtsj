@@ -287,7 +287,7 @@ function growTree(sp, hash, cape) {
 }
 
 // ------------------------------------------------------------------------------------------------ all of it together
-export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [], verge = [], bushes = [], groundH, hash, cape = false, anisotropy = 4, msaa = renderer.getContext().getContextAttributes().antialias }) {
+export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [], verge = [], bushes = [], groundH, hash, cape = false, live = null, anisotropy = 4, msaa = renderer.getContext().getContextAttributes().antialias }) {
   const t0 = performance.now(), group = new THREE.Group(); group.name = 'foliage'; scene.add(group);
   const img = paintSheet(hash);
   const mkTex = (im, levels) => { const m = buildMips(im, levels), t = new THREE.DataTexture(m[0].data, SHEET, SHEET, THREE.RGBAFormat); t.mipmaps = m; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = levels > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = anisotropy; t.needsUpdate = true; return t; };
@@ -345,30 +345,33 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
 
   // ---- which tree is what: mixed by neighbourhood, so conifers stand together
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
-  const list = trees.map((t, i) => {
+  const grow = (t, i, o) => {
     const nb = hash(Math.floor(t.x / 1300) + 501, Math.floor(t.y / 1300) + 77), h = hash(i, 77), mixes = nb < 0.2 ? [0.1, 0.2, 0.28, 0.36, 0.44, 1] : nb < 0.34 ? [0.12, 0.26, 0.36, 0.5, 0.95, 1] : nb < 0.55 ? [0.18, 0.4, 0.62, 0.96, 0.98, 1] : [0.36, 0.7, 0.88, 0.96, 0.985, 1];
     const sp = t.sp ?? mixes.findIndex(v => h < v), r = t.r * (0.92 + hash(i, 5) * 0.2), y = (sp === 2 ? 1.05 : 0.92) + hash(i, 6) * 0.22;
     const wa = (hash(i, 9) - 0.5) * 0.16, li = 0.88 + hash(i, 8) * 0.26;
-    return { x: t.x, z: t.y, g: groundH(t.x, t.y) - r * 0.04, r, y, sp, a: hash(i, 3) * TAU, c: [li * (1 + wa), li, li * (1 - Math.abs(wa) * 0.8)], d: 0 };
-  });
+    return { x: t.x, z: t.y, g: groundH(t.x, t.y) - r * 0.04, r, y, sp, a: hash(i, 3) * TAU, c: [li * (1 + wa), li, li * (1 - Math.abs(wa) * 0.8)], d: 0, o };
+  }, list = trees.map((t, i) => grow(t, i));   // (live: { near, far }, room for as many trees as that at once, for a map whose trees come and go: see addTrees)
   const dyn = im => { im.setColorAt(0, C.set('#fff')); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage); group.add(im); return im; };
   const tm = material(tex, 'tree'), near = SPECIES.map((s, k) => {
-    const n = list.reduce((c, t) => c + (t.sp === k), 0), im = dyn(new THREE.InstancedMesh(geos[k], tm, Math.max(1, n))); im.castShadow = im.receiveShadow = true; im.name = 'trees-' + s; return im;
+    const n = live ? live.near : list.reduce((c, t) => c + (t.sp === k), 0), im = dyn(new THREE.InstancedMesh(geos[k], tm, Math.max(1, n))); im.castShadow = im.receiveShadow = true; im.name = 'trees-' + s; return im;
   });
   // far: the corners are cut off (nothing there on any tree), a bit less to fill
   const fb = new Batch(), fv = (x, y) => fb.v([x, y, 0], [0, 0, 1], uvOf(R.far0, 0.5 + x / 2, 1 - y, 0.5), 1); { const e = cape ? 0.92 : 0.72, f = cape ? 0.7 : 0.42, id = [fv(-0.62, 0), fv(0.62, 0), fv(1, 0.2), fv(1, e), fv(f, 1), fv(-f, 1), fv(-1, e), fv(-1, 0.2)]; for (let k = 1; k < 7; k++) fb.i.push(id[0], id[k], id[k + 1]); }
-  const fg = fb.geo(THREE), cell = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, list.length)), 1); cell.setUsage(THREE.DynamicDrawUsage); fg.setAttribute('aCell', cell);
-  const far = dyn(new THREE.InstancedMesh(fg, material(tex, 'far'), Math.max(1, list.length))); far.name = 'trees-far';
+  const fg = fb.geo(THREE), cell = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, live ? live.far : list.length)), 1); cell.setUsage(THREE.DynamicDrawUsage); fg.setAttribute('aCell', cell);
+  const far = dyn(new THREE.InstancedMesh(fg, material(tex, 'far'), Math.max(1, live ? live.far : list.length))); far.name = 'trees-far';
 
   // ---- hedges. Everything that varies comes from the position, so neighbouring lengths always meet.
   const vn = (x, z, s, k) => { x /= s; z /= s; const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return mix(mix(hash(i + k, j), hash(i + 1 + k, j), a), mix(hash(i + k, j + 1), hash(i + 1 + k, j + 1), a), b); };
-  const TILE = 1600, tiles = new Map(), tileOf = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + ',' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, body: new Batch(), det: new Batch() }); return t; };
+  const TILE = 1600; let tiles = new Map(); const tileOf = (x, z) => { const i = Math.floor(x / TILE), j = Math.floor(z / TILE), k = i + ',' + j; let t = tiles.get(k); if (!t) tiles.set(k, t = { x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, body: new Batch(), det: new Batch() }); return t; };
   const hv = f => (R.hedge[1] + 1 + f * (R.hedge[3] - 2)) / SHEET, gv = f => (R.grass[1] + 1 + f * (R.grass[3] - 2)) / SHEET;
-  const ends = new Map(), ek = (x, z) => Math.round(x) + ',' + Math.round(z);
-  for (const h of hedges) { const l = Math.hypot(h.bx - h.ax, h.by - h.ay) || 1; for (const k of [ek(h.ax, h.ay), ek(h.bx, h.by)]) { let e = ends.get(k); if (!e) ends.set(k, e = { n: 0, x: 0, z: 0 }); e.n++; e.x += (h.bx - h.ax) / l; e.z += (h.by - h.ay) / l; } }
+  const ek = (x, z) => Math.round(x) + ',' + Math.round(z);
   let hedgeLen = 0;
-  hedges.forEach((h, hi) => {
-    const dx = h.bx - h.ax, dz = h.by - h.ay, L = Math.hypot(dx, dz); if (L < 1) return; hedgeLen += L;
+  function* plant(hedges, bushes, verge) {   // (all of them, a few at a time)
+  const ends = new Map();
+  for (const h of hedges) { const l = Math.hypot(h.bx - h.ax, h.by - h.ay) || 1; for (const k of [ek(h.ax, h.ay), ek(h.bx, h.by)]) { let e = ends.get(k); if (!e) ends.set(k, e = { n: 0, x: 0, z: 0 }); e.n++; e.x += (h.bx - h.ax) / l; e.z += (h.by - h.ay) / l; } }
+  for (let hi = 0; hi < hedges.length; hi++) {
+    const h = hedges[hi]; if (live && hi % 12 === 11) yield;
+    const dx = h.bx - h.ax, dz = h.by - h.ay, L = Math.hypot(dx, dz); if (L < 1) continue; hedgeLen += L;
     const ux = dx / L, uz = dz / L, nx0 = -uz, nz0 = ux, eA = ends.get(ek(h.ax, h.ay)), eB = ends.get(ek(h.bx, h.by)), nA = eA.n === 2 && Math.hypot(eA.x, eA.z) > 1.6 ? nrm([-eA.z, 0, eA.x]) : [nx0, 0, nz0], nB = eB.n === 2 && Math.hypot(eB.x, eB.z) > 1.6 ? nrm([-eB.z, 0, eB.x]) : [nx0, 0, nz0], road = h.kind !== 'field', T = tileOf((h.ax + h.bx) / 2, (h.ay + h.by) / 2), b = T.body, d = T.det, st = Math.max(1, Math.round(L / (road ? 24 : 40))), W = h.w || (road ? 11 : 9), u0 = h.u || 0;
     const sect = (s, kw = 1, kh = 1) => {   // a slice across the hedge
       const nx = mix(nA[0], nB[0], clamp(s / L, 0, 1)), nz = mix(nA[2], nB[2], clamp(s / L, 0, 1));
@@ -401,7 +404,7 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
       }
       prev = c;
     }
-  });
+  }
   // ---- low bushes out on the hill (gorse): { x, y, r, t }: a dark heart, and sprigs over it near the camera; t tints the sprigs
   bushes.forEach((q, i) => {
     const T = tileOf(q.x, q.y); let n = 0; const rnd = () => hash(i * 71 + 5, 900 + n++), lobes = 2 + Math.floor(rnd() * 2);
@@ -416,18 +419,25 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
     const d = tileOf(v.x, v.y).det, k = v.k !== undefined ? v.k : (h => h < 0.52 ? 0 : h < 0.78 ? 1 : h < 0.88 ? 2 : h < 0.95 ? 3 : 4)(hash(i, 91)), reg = [R.tuft, R.tall, R.parsley, R.dock, R.fern][k], s = (v.s || 1) * [9, 13, 18, 12, 13][k] * (0.72 + hash(i, 92) * 0.6), a = hash(i, 93) * Math.PI, g = groundH(v.x, v.y) - 0.6, sh = [1.1, 1.08, 1.05, 1, 1.05][k] * (0.92 + hash(i, 94) * 0.2);
     for (const e of [0, 1.45]) { const ca = Math.cos(a + e) * s * 0.55, sa = Math.sin(a + e) * s * 0.55, id = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([q, t]) => d.v([v.x + ca * q, g + t * s, v.y + sa * q], [0, 1, 0], uvOf(reg, 0.5 + q * 0.5, 1 - t, 1), v.t ? v.t.map(c => c * sh * (0.6 + 0.42 * t)) : sh * (0.6 + 0.42 * t))); d.quad(...id); }
   });
+  }
+  for (const _ of plant(hedges, bushes, verge));
   const hm = material(tex, 'hedge'), dm = material(tex, 'detail'), TL = [], stats = { bodyTris: 0, detTris: 0 };
-  for (const t of tiles.values()) {
-    const e = { x: t.x, z: t.z };
+  const bake = o => { for (const t of tiles.values()) {
+    const e = { x: t.x, z: t.z, o };
     for (const k of ['body', 'det']) if (t[k].i.length) { const g = t[k].geo(THREE); g.computeBoundingSphere(); const m = e[k] = new THREE.Mesh(g, k === 'body' ? hm : dm); m.castShadow = k === 'body'; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'hedge-' + k; group.add(m); stats[k + 'Tris'] += t[k].tris; }
     TL.push(e);
-  }
+  } tiles = new Map(); }; bake();
+  // the trees and hedges of one stretch of country (o: whose they are), put in and taken away again
+  function addTrees(l, o) { for (const t of l) list.push(grow(t, Math.abs(Math.round(t.x * 3 + t.y * 7)), o)); last.length = 0; }
+  function* addHedges(hedges, verge, o) { const was = tiles; let mine = tiles = new Map(); const g = plant(hedges, [], verge); for (;;) { tiles = mine; const r = g.next(); tiles = was; if (r.done) break; yield; } tiles = mine; bake(o); tiles = was; last.length = 0; }
+  const cut = (l, o, f) => { let n = 0; for (const t of l) if (t.o !== o) l[n++] = t; else if (f) f(t); l.length = n; last.length = 0; };
+  const dropTrees = o => cut(list, o), dropHedges = o => cut(TL, o, t => { for (const m of [t.body, t.det]) if (m) { group.remove(m); m.geometry.dispose(); } });
 
   // ---- every frame: sort out which trees are near, which tiles matter
   const o = { q: 2, two: false }, last = []; let fogEnd = 4200;
   const LOD = [[520, 60], [820, 80], [1050, 90]], DET = [[0, 1], [560, 160], [760, 220]];
   function apply() { const l = LOD[o.q], d = DET[o.q], k = o.two ? 0.72 : 1; U.uLod.value.set(l[0] * k, l[1] * k); U.uDet.value.set(d[0] * k, d[1] * k); last.length = 0; }
-  const put = (im, t, w, h) => { const n = im.count++; if (im === far) { M.makeScale(w * t.r, h * t.r * t.y, w * t.r); M.setPosition(t.x, t.g, t.z); cell.array[n] = t.sp; } else M.compose(V.set(t.x, t.g, t.z), Q.setFromAxisAngle(Y, t.a), S.set(t.r, t.r * t.y, t.r)); M.toArray(im.instanceMatrix.array, n * 16); im.instanceColor.array.set(t.c, n * 3); };
+  const put = (im, t, w, h) => { if (live && im.count >= (im === far ? live.far : live.near)) return; const n = im.count++; if (im === far) { M.makeScale(w * t.r, h * t.r * t.y, w * t.r); M.setPosition(t.x, t.g, t.z); cell.array[n] = t.sp; } else M.compose(V.set(t.x, t.g, t.z), Q.setFromAxisAngle(Y, t.a), S.set(t.r, t.r * t.y, t.r)); M.toArray(im.instanceMatrix.array, n * 16); im.instanceColor.array.set(t.c, n * 3); };
   const flush = im => { for (const a of [im.instanceMatrix, im.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, im.count * a.itemSize); a.needsUpdate = true; } im.visible = im.count > 0; };
   function update(cams, time = 0) {   // cams: the camera, or both of them in 2-player
     if (!Array.isArray(cams)) cams = [cams];
@@ -445,7 +455,7 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
   apply();
   const ms = performance.now() - t0;
   return {
-    group, texture: tex, image: img, near, far, list,
+    group, texture: tex, image: img, near, far, list, addTrees, dropTrees, addHedges, dropHedges,
     update,
     setQuality(q, two = false) { o.q = clamp(q, 0, 2); o.two = two; apply(); },
     setFogEnd(v) { fogEnd = v; last.length = 0; },

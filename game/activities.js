@@ -19,7 +19,7 @@ export function makeActivities(R) {
   let cur = null, chat = null, subs = [], pool = [], seatT = 0;
 
   // ---------------------------------------------------------------- what the acts are made with
-  const clear = (x, y, g = 6) => R.inB(x, y) && !R.inBuilding(x, y, 14) && !R.inRiver(x, y, 24) && R.roadEdge(x, y) > g && !R.onSide(x, y, g) && !E.trees.some(t => Math.abs(t.x - x) < t.r * 0.4 + 12 && Math.abs(t.y - y) < t.r * 0.4 + 12);
+  const clear = (x, y, g = 6) => R.inB(x, y) && !R.inBuilding(x, y, 14) && !R.inRiver(x, y, 24) && R.roadEdge(x, y) > g && !R.onSide(x, y, g) && !E.treesBy(x, y).some(t => Math.abs(t.x - x) < t.r * 0.4 + 12 && Math.abs(t.y - y) < t.r * 0.4 + 12);
   // clear ground beside a road, between lo and hi from somewhere: { x, y, a (along the road), rx, ry (on it) }
   function spot(lo, hi, { from = R.here(), gap = 20, apart = [], by = 160, code = 3 } = {}) {
     const L = graph.all.filter(i => { const n = ND[i], d = dist(n, from); return n.code <= code && d > lo && d < hi && n.to.length; });

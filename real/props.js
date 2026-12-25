@@ -16,6 +16,7 @@ export function tube(m, pts, c, k = 8) {
 
 // Dry-stone walls: battered faces with the stone photo on them and a rough row of coping stones.
 // add(P, L, run, seed): P(s, h, o) places a point s along, h up and o across; run carries the texture on from the last piece.
+let wallM = null;
 export function wallBuilder({ THREE, hash, tex, tile = 2400 }) {
   const by = new Map();
   const quad = (t, a, b, c, d, uv, k) => { for (const q of [0, 1, 2, 0, 2, 3]) { t.p.push(...[a, b, c, d][q]); t.t.push(...uv[q]); t.c.push(k, k * 0.985, k * 0.95); } };
@@ -36,7 +37,7 @@ export function wallBuilder({ THREE, hash, tex, tile = 2400 }) {
       }
     },
     meshes() {
-      const mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide });
+      const mat = wallM ||= new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide });
       return [...by.values()].map(t => {
         const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
         g.setAttribute('position', f(t.p, 3)); g.setAttribute('uv', f(t.t, 2)); g.setAttribute('color', f(t.c, 3)); g.computeVertexNormals(); g.computeBoundingSphere();

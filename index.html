@@ -385,13 +385,14 @@ let ROAM = null;   // the game itself: game/roam.js. What's in this file is Dezz
 // the weather (game/conditions.js; see there): how wet it is and how dark, each 0..1. Both 0 is every map as it was made.
 // COND: what the title's set to. The other three go by the hour and the weather once the game's going (see airNow)
 let COND = pickCond(), WET = 0, NIGHT = 0, GUST = 0; const RULES = wetRules(WET), WX_MOD = await import('./game/weather.js');
-const MD = await import(`./maps/${MAP_ID}.js`);
+// The big map, Killea to Lifford, unless it's asked for the old one (?map=donegal). BIG: see game/stream.js, which builds what's near the player as he goes
+const STREAM = await import('./game/stream.js'), { INSIDE } = STREAM, MD0 = await import(`./maps/${/[?&]map=donegal/.test(location.search) ? MAP_ID : 'foyle'}.js`), BIG = !!MD0.BOUNDS, MD = BIG ? STREAM.adapt(MD0) : MD0;
 const CTCARS = MAP_ID === 'capetown' ? await import('./maps/capetown-cars.js') : null;   // 1970s cars (Cortina, Kombi, Beetle, bakkie, Valiant)
 const DGCARS = MAP_ID !== 'capetown' ? await import('./real/cars.js') : null;     // Bridie's Micra
 // Sea Point's own parts of the realistic look (null with ?real=0, which still shows the old cartoon one)
 const CAPE = MAP_ID === 'capetown' && !/[?&]real=0/.test(location.search) ? Object.assign({}, ...await Promise.all(['capetown-scenery', 'capetown-buildings', 'palms', 'capetown-cars', 'cars', '../people/capetown'].map(n => import(`./real/${n}.js`)))) : null;
 // the realistic look's own parts (today's maps, not Cape Town in 1975): walls, bales, lights; houses; 3D people, cows and sheep
-const [{ wallBuilder, baleModel, potholeModel, lampInto, tube }, { buildHouses }, { makeCreatures }] = MAP_ID !== 'capetown' || CAPE ? await Promise.all([import('./real/props.js'), import('./real/houses.js'), import('./people/people.js')]) : [{}, {}, {}];
+const [{ wallBuilder, baleModel, potholeModel, lampInto, tube }, { buildHouses, housesInTurn }, { makeCreatures }] = MAP_ID !== 'capetown' || CAPE ? await Promise.all([import('./real/props.js'), import('./real/houses.js'), import('./people/people.js')]) : [{}, {}, {}];
 const ISL = MD.ISLAND ? await Promise.all([import('./maps/inishyock-play.js'), import('./real/island.js')]) : null;   // Inishyock only: its rules (sand, tide, flight, the pier) and its landmarks, sea and cliffs
 const { RAW_M, MARKS, RIVER_M, OSM_BUILDINGS, OSM_SIDE, OSM_LANDUSE, OSM_WALLS, OSM_STOPS, OSM_POLES, DEM_GRID, ROAD_HDM, ROAD_HW, ROAD_JUNC } = MD;
 const PLX = await import('./game/places.js');   // (what's been added to the real map)
@@ -554,6 +555,7 @@ function riverNear(x, y) { // nearest point on the centreline (shared result obj
   _rn.d = Math.sqrt(bd); return _rn;
 }
 function inRiver(x, y, margin = 0) {
+  if (BIG) return x < INSIDE && !BRIDGES.onDeck(x, y) && !PLX.onDeck(x, y) && WATER.dist(x, y) < margin;
   if (MD.ISLAND) return MD.ISLAND.sd(x / S, y / S) * S < margin;
   if (x < RIV_BOX[0] - 6000 || x > RIV_BOX[2] + 6000 || y < RIV_BOX[1] - 6000 || y > RIV_BOX[3] + 6000) return false;
   if (PLX.onDeck(x, y)) return false;   // (dry on the pier)
@@ -671,17 +673,24 @@ function groundA(x, y) {
 const TG = 80, TCELL = 640;
 const TX0 = Math.ceil(DEMG.x0 * S / TCELL) * TCELL, TY0 = Math.ceil(DEMG.y0 * S / TCELL) * TCELL;
 const TNX = Math.floor(((DEMG.x0 + (DEMG.nx - 1) * DEMG.step) * S - TX0) / TCELL) * 8 + 1, TNY = Math.floor(((DEMG.y0 + (DEMG.ny - 1) * DEMG.step) * S - TY0) / TCELL) * 8 + 1;
-const TH = new Float32Array(TNX * TNY), TNRM = new Float32Array(TNX * TNY * 2);
-for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) TH[j * TNX + i] = groundA(TX0 + i * TG, TY0 + j * TG);
+const TH = new Float32Array(TNX * TNY), TNRM = BIG ? null : new Float32Array(TNX * TNY * 2);
+const LB = T.reduce((b, p) => [Math.min(b[0], p.x - 700), Math.min(b[1], p.y - 700), Math.max(b[2], p.x + 700), Math.max(b[3], p.y + 700)], [Infinity, Infinity, -Infinity, -Infinity]);   // (only near the circuit does the ground go by its road)
+for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) { const x = TX0 + i * TG, y = TY0 + j * TG; TH[j * TNX + i] = !BIG || x > LB[0] && x < LB[2] && y > LB[1] && y < LB[3] ? groundA(x, y) : demH(x, y); }
+// the rivers of the big map, flat, with the ground under them kept down; and its bridges (the roads' heights at each end are in the map)
+const WATER = BIG && STREAM.makeWater(MD, HS, TX0, TY0, (TNX - 1) * TG, (TNY - 1) * TG);
+if (BIG) for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) { const x = TX0 + i * TG, y = TY0 + j * TG, d = WATER.dist(x, y); if (d < 0) TH[j * TNX + i] = Math.min(TH[j * TNX + i], WATER.z - Math.min(30, 5 - d * 0.12)); else if (d < 46 && roadEdge(x, y) > 40) TH[j * TNX + i] = Math.min(TH[j * TNX + i], WATER.z + d * 0.12 - 1); }
 PLX.shapeGround({ TH, TNX, TNY, TG, TX0, TY0, roadEdge });
 // Cape Town's realistic look redraws the shore and the hill (promenade, beach, true proportions); the slopes the cars feel
 // (slopeH) stay as they were, so it drives the same, and the same as the other end online
 const TH0 = CAPE && TH.slice(), SHORE = CAPE && CAPE.shapeGround({ TH, TNX, TNY, TG, TX0, TY0, T, N, roadNear, riverNear, RIV, roads: OSM_SIDE });
 if (MD.ISLAND) for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) TH[j * TNX + i] = MD.ISLAND.shape(TX0 + i * TG, TY0 + j * TG, TH[j * TNX + i]);   // (cliffs, beach and sea bed cut out of it)
-for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) {   // smooth normals (x and z parts; y is 1 before normalising)
+if (!BIG) for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) {   // smooth normals (x and z parts; y is 1 before normalising)
   const k = j * TNX + i, hx = (TH[j * TNX + Math.min(TNX - 1, i + 1)] - TH[j * TNX + Math.max(0, i - 1)]) / (2 * TG), hz = (TH[Math.min(TNY - 1, j + 1) * TNX + i] - TH[Math.max(0, j - 1) * TNX + i]) / (2 * TG);
   TNRM[k * 2] = -hx; TNRM[k * 2 + 1] = -hz;
 }
+// (the big map: worked out as they're wanted)
+function normAt(i, j, o) { const k = j * TNX + i, x = (TH[i > 0 ? k - 1 : k] - TH[i < TNX - 1 ? k + 1 : k]) / (2 * TG), z = (TH[j > 0 ? k - TNX : k] - TH[j < TNY - 1 ? k + TNX : k]) / (2 * TG), l = Math.hypot(x, 1, z); o[0] = x / l; o[1] = 1 / l; o[2] = z / l; return o; }
+const slope = (k, z) => { const i = k % TNX, j = (k - i) / TNX; return z ? (TH[j > 0 ? k - TNX : k] - TH[j < TNY - 1 ? k + TNX : k]) / (2 * TG) : (TH[i > 0 ? k - 1 : k] - TH[i < TNX - 1 ? k + 1 : k]) / (2 * TG); };
 // barycentric weights of (x, y) in its mesh triangle: three node indices and weights (shared)
 const _tw = [0, 0, 0, 0, 0, 0];
 function triAt(x, y) {
@@ -693,27 +702,28 @@ function triAt(x, y) {
 const slopeH = (x, y) => { if (!TH0) return groundH(x, y); const w = triAt(x, y); return TH0[w[0]] * w[3] + TH0[w[1]] * w[4] + TH0[w[2]] * w[5]; };
 let DECK = null;   // Inishyock: the pier and quays standing over the terrain (x, y) => height
 function meshH(x, y) { const w = triAt(x, y); return TH[w[0]] * w[3] + TH[w[1]] * w[4] + TH[w[2]] * w[5]; }
-function groundH(x, y) { if (x > 50000) return ROAM ? ROAM.floor(x, y) : 0;   // (out there is where the insides of buildings are kept: game/interiors.js)
+function groundH(x, y) { if (x > INSIDE) return ROAM ? ROAM.floor(x, y) : 0;   // (out there is where the insides of buildings are kept: game/interiors.js)
   if (SHORE) { const l = SHORE.level(x, y); if (l !== null) return l; } return DECK ? Math.max(meshH(x, y), DECK(x, y)) : meshH(x, y); }
 // the smooth (drawn) normal there, as [nx, ny, nz] (shared)
 const _gn = [0, 1, 0];
 function groundN(x, y) {
-  if (DECK && PLX.onDeck(x, y)) { _gn[0] = _gn[2] = 0; _gn[1] = 1; return _gn; }
-  if (x > 50000) { _gn[0] = _gn[2] = 0; _gn[1] = 1; return _gn; }
+  if (DECK && (PLX.onDeck(x, y) || BIG && BRIDGES.onDeck(x, y))) { _gn[0] = _gn[2] = 0; _gn[1] = 1; return _gn; }
+  if (x > INSIDE) { _gn[0] = _gn[2] = 0; _gn[1] = 1; return _gn; }
   if (SHORE && SHORE.level(x, y) !== null) { _gn[0] = _gn[2] = 0; _gn[1] = 1; return _gn; }
+  if (BIG) { const w = triAt(x, y), nx = slope(w[0], 0) * w[3] + slope(w[1], 0) * w[4] + slope(w[2], 0) * w[5], nz = slope(w[0], 1) * w[3] + slope(w[1], 1) * w[4] + slope(w[2], 1) * w[5], l = Math.hypot(nx, 1, nz); _gn[0] = nx / l; _gn[1] = 1 / l; _gn[2] = nz / l; return _gn; }
   const w = triAt(x, y), nx = TNRM[w[0] * 2] * w[3] + TNRM[w[1] * 2] * w[4] + TNRM[w[2] * 2] * w[5], nz = TNRM[w[0] * 2 + 1] * w[3] + TNRM[w[1] * 2 + 1] * w[4] + TNRM[w[2] * 2 + 1] * w[5];
   const l = Math.hypot(nx, 1, nz); _gn[0] = nx / l; _gn[1] = 1 / l; _gn[2] = nz / l; return _gn;
 }
 
 // ---------------------------------------------------------------- villages & scenery
-const VILLAGES = THEME.villages.map(v => ({ name: v.name, ga: v.ga, x: MD[v.at][0] * S, y: MD[v.at][1] * S, r: v.r * S, tag: v.tag }));
+const VILLAGES = THEME.villages.map(v => ({ name: v.name, ga: v.ga, x: MD[v.at][0] * S, y: MD[v.at][1] * S, r: v.r * S, tag: v.tag })).concat(BIG ? MD.villages.map(v => ({ ...v, x: v.x * S, y: v.y * S, r: v.r * S })) : []);
 // a stretch of road is in a village where there are real (OSM) houses along it, near the village centre
 {
   const near = T.map(p => {
     for (const [x, y, w, h, a, kind] of OSM_BUILDINGS) {
       if (kind === 'shed') continue;
       if (Math.abs(x * S - p.x) < 600 && Math.abs(y * S - p.y) < 600 && Math.hypot(x * S - p.x, y * S - p.y) < 600) {
-        for (let vi = 0; vi < VILLAGES.length; vi++) if (Math.hypot(p.x - VILLAGES[vi].x, p.y - VILLAGES[vi].y) < (MD.ISLAND ? VILLAGES[vi].r : 720 * S)) return vi;
+        for (let vi = 0; vi < (BIG ? 2 : VILLAGES.length); vi++) if (Math.hypot(p.x - VILLAGES[vi].x, p.y - VILLAGES[vi].y) < (MD.ISLAND ? VILLAGES[vi].r : 720 * S)) return vi;
       }
     }
     return -1;
@@ -739,9 +749,12 @@ const SIDE_HW = HWV ? [85, 72, 60, 46, 32, 26] : [62, 56, 50, 42, 30, 26];
 const SIDE = OSM_SIDE.map(([code, first, f]) => {
   const pts = []; for (let i = 0; i < f.length; i += 2) pts.push({ x: f[i] * S, y: f[i + 1] * S });
   const mid = pts[pts.length >> 1];
+  if (BIG) return { code, first, fl: first, hw: first & 16 ? 18 : SIDE_HW[code], pts, foot: code < 4 && !(first & 16) && (!!(first & 512) || VILLAGES.some((v, i) => Math.hypot(mid.x - v.x, mid.y - v.y) < v.r * (i < 2 ? 1.6 : 0.8))), vil: -1 };
   return { code, first, fl: HWV ? first : 0, hw: SIDE_HW[code], pts, vil: VILLAGES.findIndex(v => Math.hypot(mid.x - v.x, mid.y - v.y) < v.r * 1.6) };
 });
-SIDE.forEach(r => { r.vil = r.vil >= 0 && r.code !== 5 && r.code !== 4 ? r.vil : -1; });
+if (BIG) SIDE.forEach(r => { if (!r.foot) return; const m = r.pts[r.pts.length >> 1]; let bd = 3; VILLAGES.forEach((v, i) => { const d = Math.hypot(m.x - v.x, m.y - v.y) / v.r; if (d < bd) { bd = d; r.vil = i; } }); });   // (vil: with a footpath down each side)
+else SIDE.forEach(r => { r.vil = r.vil >= 0 && r.code !== 5 && r.code !== 4 ? r.vil : -1; });
+const BRIDGES = BIG && STREAM.makeBridges(MD, SIDE, HS); if (BIG) DECK = (x, y) => Math.max(PLX.deckH(x, y), BRIDGES.deckH(x, y));
 const SGRID = new Map(), SG = 500, SPAD = HWV ? 235 : 150;
 for (const r of SIDE) for (let i = 0; i < r.pts.length - 1; i++) {
   const a = r.pts[i], b = r.pts[i + 1], seg = { a, b, r };
@@ -833,7 +846,9 @@ function inPoly(x, y, pts) {
   }
   return c;
 }
-function landAt(x, y) { for (const l of LANDUSE) if (x > l.box[0] && x < l.box[2] && y > l.box[1] && y < l.box[3] && inPoly(x, y, l.pts)) return l.kind; return 0; }
+const LGRID = BIG && new STREAM.Grid(600); if (BIG) for (const l of LANDUSE) LGRID.put(l, ...l.box);   // (biggest first: the last one that has the point is the one that shows)
+function landAt(x, y) { if (BIG) { const g = LGRID.at(x, y); for (let i = g.length - 1; i >= 0; i--) { const l = g[i]; if (x > l.box[0] && x < l.box[2] && y > l.box[1] && y < l.box[3] && inPoly(x, y, l.pts)) return l.kind; } return 0; }
+  for (const l of LANDUSE) if (x > l.box[0] && x < l.box[2] && y > l.box[1] && y < l.box[3] && inPoly(x, y, l.pts)) return l.kind; return 0; }
 
 // buildings are rotated rectangles: centre x, y, size w (along a) by h, angle a
 const buildings = [], trees = [], signs = [];
@@ -860,6 +875,7 @@ function rectClash(b, minRoad, pad = 25) {
     if (sideClear(x, y) < 10) return 'side';
     if (inRiver(x, y, 80)) return 'river';
   }
+  if (BIG) { for (const [x, y] of obbPts(b)) for (const o of PLX.nearBlds(buildings, x, y)) if (obbOverlap(b, o, pad)) return 'bld'; return null; }
   for (const o of buildings) if (Math.abs(o.x - b.x) < 600 && Math.abs(o.y - b.y) < 600 && obbOverlap(b, o, pad)) return 'bld';
   return null;
 }
@@ -871,7 +887,8 @@ const rectOK = (b, minRoad) => !rectClash(b, minRoad);
   const WALLS = ['#efece4', '#e9e3d3', '#f3eedd', '#e4e1da', '#d9d4c7', '#efe2bd', '#e8d9b0', '#dfe6e8', '#f0dcd2', '#e3ead9', '#c9c1b0', '#f2efe6'];
   const generic = THEME.urban ? [['CAFÉ', '#2e5e3a'], ['BOTTLE STORE', '#7a1d1d'], ['FISH & CHIPS', '#d4a017'], ['BIOSCOPE', '#6a4a8a'], ['BARBER', '#2a4f8a'], ['HOTEL', '#c94f2a'], ['GARAGE', '#4a4a4a'], ['RECORDS', '#b0306a'], ['BUTCHERY', '#8a2a2a'], ['SURF SHOP', '#1d6a8a']]
     : [['PUB', '#2e5e3a'], ['SHOP', '#c94f2a'], ['CHIPPER', '#d4a017'], ['BOOKIES', '#7a1d1d'], ['BARBER', '#2a4f8a'], ['HALL', '#6a4a8a'], ['GARAGE', '#4a4a4a']];
-  const real = OSM_BUILDINGS.map(([x, y, w, h, a, kind, label, lv, roof, dm, paint], k) => {
+  if (BIG) STREAM.makeHouses({ F: MD, buildings, VILLAGES, ROOFS, WALLS, hash, groundH, roadEdge, sideClear, onSide });
+  const real = BIG ? [] : OSM_BUILDINGS.map(([x, y, w, h, a, kind, label, lv, roof, dm, paint], k) => {
     const gx = x * S, gy = y * S, [i] = nearestIdx(gx, gy), p = T[i];
     const vi = VILLAGES.findIndex(v => Math.hypot(gx - v.x, gy - v.y) < v.r * 1.5);
     return { k, gx, gy, i, paint, w: clamp(w * S, 40, 420), h: clamp(h * S, 36, 320), a, kind, label: label || null, lv, roof, dm, vi, area: w * h,
@@ -912,7 +929,7 @@ function inBuilding(x, y, pad, high) {   // high: only what can't be seen over
   }
   return false;
 }
-for (let t = 0; t < (THEME.mountain ? 60 : 3200) && trees.length < 700; t++) {
+if (!BIG) for (let t = 0; t < (THEME.mountain ? 60 : 3200) && trees.length < 700; t++) {
   const i = Math.floor(srnd() * N), p = T[i], side = srnd() < .5 ? -1 : 1;
   const off = p.hw + 90 + srnd() * srnd() * 1100, r = 22 + srnd() * 22;
   const x = p.x + p.nx * side * off, y = p.y + p.ny * side * off;
@@ -923,7 +940,7 @@ for (let t = 0; t < (THEME.mountain ? 60 : 3200) && trees.length < 700; t++) {
   trees.push({ x, y, r: THEME.mountain ? r * 0.62 : r, sp: THEME.mountain ? 2 : undefined, c: spick(['#2f6b2a', '#3a7a30', '#2a5d27', '#46853a', '#336f2c']) });   // (up the mountain, only the odd low hawthorn)
 }
 // the real woods (OSM landuse=forest / natural=wood) get filled with trees
-for (const l of LANDUSE) if (l.kind === 3) {
+if (!BIG) for (const l of LANDUSE) if (l.kind === 3) {
   const area = (l.box[2] - l.box[0]) * (l.box[3] - l.box[1]), n = Math.min(160, area / 9000);
   for (let t = 0; t < n * 3 && n > 0; t++) {
     const x = l.box[0] + srnd() * (l.box[2] - l.box[0]), y = l.box[1] + srnd() * (l.box[3] - l.box[1]), r = 24 + srnd() * 20;
@@ -932,7 +949,8 @@ for (const l of LANDUSE) if (l.kind === 3) {
     trees.push({ x, y, r, c: spick(['#2a5d27', '#2f6b2a', '#24502a', '#336f2c']) });
   }
 }
-PLX.build({ THREE, T, N, SIDE, VILLAGES, buildings, trees, groundH, roadEdge, onSide, inRiver, inBuilding, rectClash, obbOverlap, landAt, nearestIdx });   // (infill houses, and all that's solid out at the new places)
+const NEARBY = BIG ? SIDE.filter(r => r.vil < 2 && r.pts.some(p => p.x > LB[0] - 1500 && p.x < LB[2] + 1500 && p.y > LB[1] - 1500 && p.y < LB[3] + 1500)) : SIDE;
+PLX.build({ THREE, T, N, SIDE: NEARBY, VILLAGES: VILLAGES.slice(0, 2), buildings, trees, groundH, roadEdge, onSide, inRiver, inBuilding, rectClash, obbOverlap, landAt, nearestIdx });   // (infill houses, and all that's solid out at the new places)
 // signs
 function addSign(i, side, lines, style, step = -1) {
   let p = T[(i + N) % N]; const at = k => p[k] + p['n' + k] * side * (p.hw + 60);
@@ -2422,7 +2440,7 @@ function updateCar(c, inp, dt) {
   // buildings, barricades & trees
   for (const b of PLX.nearBlds(buildings, c.x, c.y)) collideBox(c, b, b.label ? 'Mind the ' + b.label.toLowerCase() + '!' : null);
   for (const b of barriers) collideBox(c, b, 'ROAD CLOSED!');
-  for (const t of trees) {
+  for (const t of treesBy(c.x, c.y)) {
     const dx = c.x - t.x, dy = c.y - t.y; if (Math.abs(dx) > 80 || Math.abs(dy) > 80 || c.alt > t.r * 3) continue;
     const d = Math.hypot(dx, dy), m = t.r * 0.55 + c.r;
     if (d < m && d > 0.01) { c.x = t.x + dx / d * m; c.y = t.y + dy / d * m; bounce(c, dx / d, dy / d, pick(['TREE!', 'CRUNCH!', 'Who put that there?'])); }
@@ -3146,7 +3164,7 @@ const scene = new THREE.Scene();
 const HORIZON = new THREE.Color('#c9d8e4');
 scene.fog = new THREE.Fog(HORIZON, THEME.fog ? THEME.fog[0] : THEME.mountain ? 1500 : 1100, THEME.fog ? THEME.fog[1] : THEME.mountain ? 5600 : 4200);
 if (CAPE) [scene.fog.near, scene.fog.far] = CAPE.LIGHT.fog;   // (clear sea air: you can see right up Signal Hill)
-const camera = new THREE.PerspectiveCamera(60, 1, 4, 16000);
+const VISTA = BIG ? 90000 : 16000, camera = new THREE.PerspectiveCamera(60, 1, 4, VISTA);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.62, -0.35).normalize();
 const hemi = new THREE.HemisphereLight('#dbe9ff', '#6b7a4e', 2.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff0d8', 3.0); scene.add(sun, sun.target);
@@ -3317,6 +3335,7 @@ if (REAL) {
   C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogSun;');
   C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', `vFogDepth = - mvPosition.z; vFogSun = dot(normalize(mvPosition.xyz), mat3(viewMatrix) * uAir[0].xyz);`);
   C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogSun;');
+  if (BIG) C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix(', 'fogFactor *= 1.0 - 0.3 * smoothstep(2800.0, 4100.0, fogFar) * (1.0 - smoothstep(fogFar * 1.5, fogFar * 9.0, vFogDepth));\n\tgl_FragColor.rgb = mix(');   // (on a clear day ye can make out the far hills: what's beyond the haze is game/stream.js's)
   C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', `mix(fogColor, uAir[1].rgb, pow(max(vFogSun, 0.0), 3.0) * 0.75), fogFactor`);
 }
 // the hour and the weather: game/weather.js relights the world as they change
@@ -3442,9 +3461,11 @@ function clipPoly(P, f) {
   return out;
 }
 // triangles at y = 0 ([x, y, z] x 3 each, optional colour per vertex) -> the same, draped on the terrain
-function drapeGeo(tris, lift = 0.5, colors = null) {
+function drapeGeo(tris, lift, colors) { const g = drape(tris, lift, colors); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+function* drape(tris, lift = 0.5, colors = null) {   // (stopping for breath now and then: a chunk of the big map does it a bit each frame)
   const P = [], Nn = [], C = [], UV = [];
-  for (let t = 0; t < tris.length; t += 9) {
+  for (let t = 0, w = 0; t < tris.length; t += 9) {
+    if (P.length - w > 2400) { w = P.length; yield; }
     const ax = tris[t], az = tris[t + 2], bx = tris[t + 3], bz = tris[t + 5], cx = tris[t + 6], cz = tris[t + 8];
     const cr = colors ? [colors[t], colors[t + 1], colors[t + 2]] : null, flip = (bz - az) * (cx - ax) < (bx - ax) * (cz - az);   // (always wound to face up, or the sun wouldn't light it)
     const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - TX0) / TG)), i1 = Math.min(TNX - 2, Math.floor((Math.max(ax, bx, cx) - TX0) / TG));
@@ -3544,7 +3565,7 @@ function skyMaterial(clouds) {
   const CT_FAR = a => Math.max(2700 * flat(a, 52, 84, 3) + 40 * Math.sin(a * 90), 2500 * bump(a, 44, 7) ** 0.9,   // Table Mountain, Devil's Peak
     (2200 + 380 * Math.sin(a * 70) + 200 * Math.sin(a * 31)) * flat(a, 94, 128, 4), 700 * bump(a, 20, 18), 0);   // the Twelve Apostles
   const RIDGES = MD.ISLAND ? MD.ISLAND.ridges : THEME.sea ? [[9200, CT_FAR, '#4f6a86', '#7d93ab'], [8000, CT_NEAR, '#2f4a2c', '#5f7048']]
-    : [[9200, 1500, '#7f9a94', '#a9bcc0', 0], [8000, 800, '#5f7f5e', '#8ea592', 2.1]].map(([r, hgt, base, top, ph]) => [r, a => { a += ph; return hgt * (0.35 + 0.35 * Math.sin(a * 3 + ph) * Math.sin(a * 2.3) + 0.2 * Math.sin(a * 7.7 + 1) + 0.1 * Math.sin(a * 17.3)) + 120; }, base, top]);
+    : [[9200, 1500, '#7f9a94', '#a9bcc0', 0], [8000, 800, '#5f7f5e', '#8ea592', 2.1]].map(([r, hgt, base, top, ph]) => [BIG ? r * 8 : r, a => { a += ph; return (BIG ? 3.6 : 1) * hgt * (0.35 + 0.35 * Math.sin(a * 3 + ph) * Math.sin(a * 2.3) + 0.2 * Math.sin(a * 7.7 + 1) + 0.1 * Math.sin(a * 17.3)) + 120; }, base, top]);
   for (const [r, hf, base, top] of RIDGES) {
     const K = THEME.sea || MD.ISLAND ? 720 : 160, cb = col(base), ct = col(top);
     const ht = k => { const u = Math.max(0, k / K - 0.85) / 0.15; return MD.ISLAND || THEME.sea ? hf(k / K * Math.PI * 2) : lerp(hf(k / K * Math.PI * 2), hf(0), u * u * (3 - 2 * u)); };   // (the end of the ring meets its start: there was a step ye could see from the air)
@@ -3592,7 +3613,8 @@ function skyMaterial(clouds) {
   };
   const drawnCol = CAPE ? CAPE.groundTint({ THREE, hN, groundH, roadEdge }) : THEME.mountain && REAL ? hillCol : null;
   const isleCol = ISL ? ISL[1].groundColour({ THREE, ISLAND: MD.ISLAND, S, groundH, roadEdge }) : null;
-  for (let cy = 0; cy < FY; cy += 4) for (let cx = 0; cx < FX; cx += 4) {
+  var LANDS = { tmats, depthM, fieldCol, furrow: (gx, gy) => { const h = hash(gx, gy); return h > 0.89 && h <= 0.93; } };
+  if (!BIG) for (let cy = 0; cy < FY; cy += 4) for (let cx = 0; cx < FX; cx += 4) {
     const pos = [], nrm = [], cl = [], uv = [], idx = [[], []];
     for (let fy = cy; fy < Math.min(FY, cy + 4); fy++) for (let fx = cx; fx < Math.min(FX, cx + 4); fx++) {
       const c = fieldCol(gx0 + fx, gy0 + fy), base = pos.length / 3;
@@ -3617,13 +3639,13 @@ function skyMaterial(clouds) {
   var terrainCol = (x, z) => ISL ? isleCol(x, z) : drawnCol ? drawnCol(x, z) : fieldCol(Math.floor(x / CELL), Math.floor(z / CELL));   // (for ultra's grass)
   // base under everything out to the hills (below the river bed; only seen past the edge of the terrain)
   const bt = grassTex.clone(); bt.repeat.set(188, 188); bt.needsUpdate = true;
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000).rotateX(-Math.PI / 2), THEME.sea || MD.ISLAND ? new THREE.MeshLambertMaterial({ color: '#1d4f6c' }) : new THREE.MeshLambertMaterial({ color: '#5a8f3c', map: bt }));
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(BIG ? 400000 : 60000, BIG ? 400000 : 60000).rotateX(-Math.PI / 2), THEME.sea || MD.ISLAND ? new THREE.MeshLambertMaterial({ color: '#1d4f6c' }) : new THREE.MeshLambertMaterial({ color: '#5a8f3c', map: bt }));
   base.position.set(MB.cx, -60, MB.cy); base.renderOrder = gOrd(-26); if (!CAPE) scene.add(base);
   // hedges: low 3D hedgerows along the field edges (stopping short of the road and river)
   const m = new Mesher(), hc = [col('#2d5a22'), col('#356829'), col('#2a5220')];
   const ok = (x, y) => roadEdge(x, y) > 70 && !PLX.zone(x, y, 20) && !inRiver(x, y, 400) && !inBuilding(x, y, 20) && sideClear(x, y) > 25 && ![1, 4, 5, 6, 7].includes(landAt(x, y));
   m.xf = v => [v[0], v[1] + groundH(v[0], v[2]) - 2, v[2]];   // every corner sits on the ground (a little into it)
-  if (!THEME.urban && !THEME.mountain) for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) {   // (no fields in Sea Point)
+  if (!BIG && !THEME.urban && !THEME.mountain) for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) {   // (no fields in Sea Point)
     for (const [ax, ay, bx, by] of [[gx * CELL, gy * CELL, (gx + 1) * CELL, gy * CELL], [gx * CELL, gy * CELL, gx * CELL, (gy + 1) * CELL]]) {
       const segs = 8;
       for (let s = 0; s < segs; s++) {
@@ -3700,24 +3722,29 @@ if (!MD.ISLAND) {
     }
     return flatGeo(t);
   };
+  if (BIG) { const lay = f => { const l = []; for (const q of WATER.polys) if (f(q)) { const sh = new THREE.Shape(), ring = P => { const o = []; for (let i = 0; i < P.length; i += 2) o.push(new THREE.Vector2(P[i], -P[i + 1])); return o; }; sh.setFromPoints(ring(q.P)); for (const h of q.holes) sh.holes.push(new THREE.Path(ring(h))); l.push(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).translate(0, q.z, 0)); } return mergeGeometries(l); };
+    const wm = stdM({ color: '#2f5f80', depthWrite: false, roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55, side: THREE.DoubleSide }); water = addGround(lay(q => !q.z), wm, -14); const up = lay(q => q.z); if (up) addGround(up, wm, -14).position.y = 0.4; }
+  else {
   for (const bank of RIV_BANKS) addGround(edge(bank), groundMat(THEME.sea ? '#d8cca2' : '#c2b48a', -15), -15);
   const outline = RIV_BANKS[0].concat(RIV_BANKS[1].slice().reverse()).map(p => new THREE.Vector2(p.x, -p.y));
   water = addGround(new THREE.ShapeGeometry(new THREE.Shape(outline)).rotateX(-Math.PI / 2), stdM({ color: THEME.sea ? '#1f5f86' : '#2f5f80', depthWrite: false, roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55, side: THREE.DoubleSide }), -14);
   if (CAPE) { FAR_CULL.includes(water) && FAR_CULL.splice(FAR_CULL.indexOf(water), 1); scene.remove(water); water = CAPE.makeSea({ THREE, scene, land: SHORE.land, sunDir: SUN_DIR.toArray(), sky: EVE, fog: EVE.fog, order: gOrd(-14), once, dim: DIM }); }
+  }
   water.position.y = 0.4;   // the Foyle is flat at its level (y = 0); the terrain under it is its bed, the land beside it just above
   // glints drifting downstream (the Foyle flows north)
   var glintGeo = new THREE.BufferGeometry(), glints = [];
   // (the sea: glints and whitecaps in the near half, towards the shore)
   const shoreS = THEME.sea ? Math.sign(RIV.reduce((a, p) => a + (MB.cx - p.x) * p.nx + (MB.cy - p.y) * p.ny, 0)) : 0;
-  for (let k = 0; k < 260; k++) glints.push({ s: rand(0, RIV.length - 1), o: THEME.sea ? shoreS * rand(0.45, 0.97) : rand(-0.6, 0.6), l: rand(25, 60) });
+  for (let k = 0; k < 260; k++) glints.push({ s: rand(0, BIG ? 60 : RIV.length - 1), o: THEME.sea ? shoreS * rand(0.45, 0.97) : rand(-0.6, 0.6), l: rand(25, 60) });
   glintGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(glints.length * 18), 3));
   glintGeo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(glints.length * 18).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
   var glintMat = new THREE.MeshBasicMaterial({ color: REAL ? '#ffe0b0' : '#cfe6f5', depthWrite: false, transparent: true, opacity: 0.55, side: THREE.DoubleSide }); addGround(glintGeo, glintMat, -13).position.y = 1;
+  const glintAt = { x: 1e9, y: 0, i: 0 };
   updateGlints = () => {
-    const a = glintGeo.attributes.position.array, L = RIV.length - 1;
+    const a = glintGeo.attributes.position.array, L = BIG ? 60 : RIV.length - 1; let at = 0; if (BIG) { const c = camera.position; if (!(Math.hypot(c.x - glintAt.x, c.z - glintAt.y) < 900)) { glintAt.x = c.x; glintAt.y = c.z; glintAt.i = clamp(Math.round(riverNear(c.x, c.z).i) - 30, 0, RIV.length - 62); } at = glintAt.i; }   // (the big map: the stretch of it nearest ye)
     glints.forEach((g, i) => {
       let sp = (g.s - now * (THEME.sea ? 0.00015 : 0.0006)) % L; if (sp < 0) sp += L;
-      const k = Math.floor(sp), f = sp - k, p = RIV[k], q = RIV[Math.min(L, k + 1)];
+      const k = Math.floor(sp), f = sp - k, p = RIV[at + k], q = RIV[at + Math.min(L, k + 1)];
       const o = g.o * lerp(p.h, q.h, f), cx = lerp(p.x, q.x, f) + p.nx * o, cz = lerp(p.y, q.y, f) + p.ny * o, tx = -p.ny, tz = p.nx, j = i * 18, l = g.l;
       a.set([cx, 0, cz, cx + tx * l, 0, cz + tz * l, cx + tx * l + p.nx * 4, 0, cz + tz * l + p.ny * 4, cx, 0, cz, cx + tx * l + p.nx * 4, 0, cz + tz * l + p.ny * 4, cx + p.nx * 4, 0, cz + p.ny * 4], j);
     });
@@ -3729,7 +3756,7 @@ if (!MD.ISLAND) {
 {
   const LU_COL = { 1: THEME.urban ? '#8a9a6a' : '#7aa857', 2: '#80b85a', 3: '#41702f', 4: '#8f8b74', 5: '#6f9757', 6: '#5daf45', 7: '#6f6f72', 8: '#e2d4a4', 9: '#6f7d4a' };
   const byKind = {}; if (CAPE) SHORE.only = 'beach';   // (parks run down under the promenade to the beach, not up its wall)
-  for (const l of LANDUSE) {
+  if (!BIG) for (const l of LANDUSE) {
     const g = new THREE.ShapeGeometry(new THREE.Shape(l.pts.map(([x, y]) => new THREE.Vector2(x, -y)))).rotateX(-Math.PI / 2).toNonIndexed();
     const t = (byKind[l.kind] = byKind[l.kind] || []); for (const v of g.attributes.position.array) t.push(v);
   }
@@ -3741,7 +3768,7 @@ if (!MD.ISLAND) {
   if (CAPE) SHORE.only = null;
   // headstones in the graveyards
   const hs = new Mesher(), stone = [col('#9a9a96'), col('#b4b2aa'), col('#7f8080')];
-  for (const l of LANDUSE) if (l.kind === 5) {
+  if (!BIG) for (const l of LANDUSE) if (l.kind === 5) {
     for (let x = l.box[0]; x < l.box[2]; x += 26) for (let y = l.box[1]; y < l.box[3]; y += 34) {
       const jx = x + (hash(x | 0, y | 0) - 0.5) * 8, jy = y + (hash(y | 0, x | 0) - 0.5) * 8;
       if (!inPoly(jx, jy, l.pts) || hash(jx | 0, 7) < 0.25 || roadEdge(jx, jy) < 40 || sideClear(jx, jy) < 10 || inBuilding(jx, jy, 8)) continue;
@@ -3790,7 +3817,7 @@ if (!MD.ISLAND) {
     const p = r.pts[e ? r.pts.length - 1 : 0], on = r.fl & (e ? 2 : 1);
     return on ? !foot || T[nearestIdx(p.x, p.y)[0]].vil >= 0 : roadEdge(p.x, p.y) > r.hw + (foot ? 38 : 10);
   };
-  for (const r of SIDE) {
+  if (!BIG) for (const r of SIDE) {
     if (r.vil >= 0) { polyRibbon(r.pts, -r.hw - 28, r.hw + 28, path); for (const e of [0, 1]) if (cap(r, e, true)) disc(path, r.pts[e ? r.pts.length - 1 : 0], r.hw + 28); }
     polyRibbon(r.pts, -r.hw, r.hw, asph); for (const e of [0, 1]) if (cap(r, e)) disc(asph, r.pts[e ? r.pts.length - 1 : 0], r.hw);
     if (HWV ? r.code <= 1 && !(r.fl & 12) : r.code <= 2) polyRibbon(r.pts, -2, 2, mark, true);   // (Donegal: no centre line on the local roads; a main road's own lines are drawn with the circuit's)
@@ -3891,7 +3918,7 @@ if (!MD.ISLAND) {
     const side = (Math.floor(i / 11) % 6 < 3) ? 1 : -1, o = p.hw + 32, x = p.x + p.nx * side * o, y = p.y + p.ny * side * o;
     if (free(x, y) && roadEdge(x, y) > 20 && !(ISLE && ISLE.mouth(x, y))) lamps.push([x, y, Math.atan2(-p.ny * side, -p.nx * side)]);
   }
-  for (const r of SIDE) if (r.vil >= 0 && r.code <= 3) {
+  if (!BIG) for (const r of SIDE) if (r.vil >= 0 && r.code <= 3) {
     let run = 130;
     for (let i = 0; i < r.pts.length - 1; i++) {
       const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
@@ -3907,6 +3934,7 @@ if (!MD.ISLAND) {
   const lampsIM = new THREE.InstancedMesh(lm.geo(), vcMat({ side: THREE.FrontSide }), Math.max(1, lamps.length));
   lamps.forEach(([x, y, a], i) => { M.compose(V.set(x, groundH(x, y), y), Q.setFromEuler(E.set(0, -a, 0)), one); lampsIM.setMatrixAt(i, M); });
   lampsIM.count = lamps.length; lampsIM.castShadow = true; lampsIM.frustumCulled = false; scene.add(lampsIM);   // (after dark they're what you see by: kept on every tier)
+  var STREET = { lampG: lampsIM.geometry, lampM: lampsIM.material };
   WX?.setLamps(lamps, REAL ? [18.5, 95.4] : [19, 78]);
   // ESB poles: on the side away from the Foyle, about every 50 m, with three sagging wires between them
   const wires = [];
@@ -3933,6 +3961,7 @@ if (!MD.ISLAND) {
   const pm = new Mesher(), wood = col('#5e4a36'), arm = col('#4a3c2e');
   if (REAL) tube(pm, [[0, -3, 0, 2.7], [0, 74, 0, 1.8], [0, 75, 0, 0.2]], wood, 7); else pm.box(0, 37, 0, 4.5, 74, 4.5, wood); pm.box(0, 73, 0, 3, 3, 34, arm); for (const k of [-14, 0, 14]) pm.box(0, 75, k, 1.5, 3, 1.5, col('#dcdcdc'));
   const polesIM = new THREE.InstancedMesh(pm.geo(), vcMat({ side: THREE.FrontSide, flatShading: true }), Math.max(1, poles.length));
+  STREET.poleG = polesIM.geometry; STREET.poleM = polesIM.material;
   poles.forEach(([x, y, a, lean], i) => { M.compose(V.set(x, groundH(x, y), y), Q.setFromEuler(E.set(lean * 0.05, -a, 0)), one); polesIM.setMatrixAt(i, M); });
   polesIM.count = poles.length; polesIM.castShadow = true; polesIM.frustumCulled = false; scene.add(polesIM); PROPS.push(polesIM);
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
@@ -3953,7 +3982,7 @@ if (!MD.ISLAND) {
   for (const o of PROPS) o.visible = QL > 0;
 }
 
-if (!MD.ISLAND) DECK = PLX.deckH; PLX.bake({ photo, stdM, scene, FAR_CULL, groundMat, addGround, realGround, flatGeo, grassTex, asphaltTex });
+if (!MD.ISLAND && !BIG) DECK = PLX.deckH; PLX.bake({ photo, stdM, scene, FAR_CULL, groundMat, addGround, realGround, flatGeo, grassTex, asphaltTex });
 if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex: photo, addGround, flatGeo, groundMat, realGround, FAR_CULL, PROPS, sideClear, signs, inBuilding });
 // ---- the road
 {
@@ -4088,7 +4117,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
   const m = new Mesher(), win = col('#2b3a4a'), frame = col('#f8f8f8'), doorC = ['#7a1d1d', '#1d3f7a', '#1d6a3a', '#333', '#6a4a2a'];
   const LEVEL = 34, labels = [], realH = [], yards = [];
   for (const b of buildings) {
-    if (b.own) continue;   // (drawn by real/island.js)
+    if (b.own || b.big && !b.church) continue;   // (drawn by real/island.js, or as he comes to them by game/stream.js)
     if (REAL && (!b.church || CAPE)) {   // the realistic houses: these are built by real/houses.js
       const ca = Math.cos(b.a), sa = Math.sin(b.a), [ri] = nearestIdx(b.x, b.y); let rp = T[ri], rd = Math.hypot(rp.x - b.x, rp.y - b.y);
       for (const sr of SIDE) for (const q of sr.pts) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < rd) { rd = d; rp = q; } }
@@ -4148,7 +4177,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
     if (!church && rise > 0) m.box(along ? x0 + b.w * 0.22 : 0, hw + rise * 0.85, along ? 0 : z0 + b.h * 0.22, 12, 30, 12, col(hash(b.x | 0, 3) < 0.5 ? '#7a4a3a' : '#9a958a'));
     // which wall faces the nearest road (the circuit or a side street)?
     const [ri] = nearestIdx(b.x, b.y); let rp = T[ri], rd = Math.hypot(rp.x - b.x, rp.y - b.y);
-    for (const sr of SIDE) for (const q of sr.pts) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < rd) { rd = d; rp = q; } }
+    if (b.front) rp = { x: b.x + b.front.nx * 500, y: b.y + b.front.nz * 500 }; else for (const sr of SIDE) for (const q of sr.pts) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < rd) { rd = d; rp = q; } }
     const dx = (rp.x - b.x) * ca + (rp.y - b.y) * sa, dz = -(rp.x - b.x) * sa + (rp.y - b.y) * ca;
     let face; // origin, tangent, normal, length
     if (Math.abs(dx) / b.w > Math.abs(dz) / b.h) face = dx > 0 ? { ox: x1, oz: z0, tx: 0, tz: 1, nx: 1, nz: 0, L: b.h } : { ox: x0, oz: z1, tx: 0, tz: -1, nx: -1, nz: 0, L: b.h };
@@ -4208,7 +4237,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
   const bm = new THREE.Mesh(m.geo(), vcMat({ flatShading: true, roughness: 0.9 })); bm.castShadow = bm.receiveShadow = true; scene.add(bm); bm.name = 'old-houses';
   // name boards over the doors: the OSM name where there is one (only the post office has one so far), or what it is
   for (const { b, face, toW, ca, sa, hw, L, mid } of labels) {
-    const fc = document.createElement('canvas'); fc.width = 1024; fc.height = 128; const f2 = fc.getContext('2d');
+    const fc = document.createElement('canvas'); fc.width = BIG ? 512 : 1024; fc.height = fc.width / 8; const f2 = fc.getContext('2d'); f2.scale(fc.width / 1024, fc.width / 1024);
     const bg = b.church ? '#f4f1e8' : b.label === 'SCHOOL' ? '#1d3f7a' : b.wall && b.special && b.label.includes('POST') ? '#1d7a4c' : '#111';
     f2.fillStyle = bg; f2.fillRect(0, 0, 1024, 128); f2.strokeStyle = b.label.includes('POST') ? '#ffd400' : '#d4af37'; f2.lineWidth = 8; f2.strokeRect(6, 6, 1012, 116);
     let fs = 84; f2.font = `bold ${fs}px Impact, sans-serif`; while (f2.measureText(b.label).width > 960 && fs > 30) f2.font = `bold ${fs -= 4}px Impact, sans-serif`;
@@ -4223,6 +4252,10 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
 
 // ---- trees (instanced): lumpy broadleaf canopies and layered conifers
 let treeLeaves = null, canopyHi = null, canopyLo = null;
+// the rest of the big map, as he comes to it (the picture of the whole of it, and all the far country, are made here)
+const STR = BIG ? STREAM.makeStream({ THREE, F: MD, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, demH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water: WATER, bridges: BRIDGES, STATIC: { trees, loop: { code: 1, fl: 0, hw: 85, pts: T.concat(T[0]) } }, ...LANDS, HS, VILLAGES, signs, street: STREET, foliage: () => foliage }) : null;
+if (BIG) { const m = new Mesher(); BRIDGES.body(m, col, meshH, buildings); const b = new THREE.Mesh(m.geo(), vcMat({ flatShading: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); b.castShadow = b.receiveShadow = true; b.renderOrder = -48; b.name = 'bridges'; scene.add(b); }
+const treesBy = BIG ? STR.treesBy : () => trees;   // the trees that could be touching anything round about x, y
 if (REAL) {   // the realistic ones: six species, leafy hedges, long grass and weeds on the verges
   const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
   const hard = LANDUSE.filter(l => l.kind == 4 || l.kind == 7), onHard = q => paved.some(f => f(q)) || hard.some(l => inPoly(q.x, q.y, l.pts));
@@ -4253,7 +4286,7 @@ if (REAL) {   // the realistic ones: six species, leafy hedges, long grass and w
   }
   const { createFoliage } = await import('./real/foliage.js');
   const grown = CAPE ? trees.map((t, i) => ({ ...t, sp: CAPE.capeTree(t, i, hash, groundH(t.x, t.y), SHORE.land(t.x, t.y)) })) : trees;   // (Cape Town: which of them are palms, stone pines, milkwoods)
-  foliage = createFoliage({ THREE, renderer, scene, trees: grown.filter(t => typeof t.sp !== 'string'), hedges: hedgeSegs, verge, bushes, groundH, hash, cape: !!CAPE, anisotropy: Math.min(4, ANISO) });
+  foliage = createFoliage({ THREE, renderer, scene, trees: grown.filter(t => typeof t.sp !== 'string'), hedges: hedgeSegs, verge, bushes, groundH, hash, cape: !!CAPE, live: BIG ? { near: 460, far: 7000 } : null, anisotropy: Math.min(4, ANISO) });
   if (CAPE) { const a = foliage, p = CAPE.createPalms({ THREE, renderer, scene, trees: grown.filter(t => typeof t.sp === 'string'), groundH, hash, anisotropy: Math.min(4, ANISO) }); foliage = { ...a, palms: p, update(c, t) { a.update(c, t); p.update(c, t); }, setQuality(q, two) { a.setQuality(q, two); p.setQuality(q, two); }, setFogEnd(v) { a.setFogEnd(v); p.setFogEnd(v); } }; }
   foliage.setFogEnd(FOG_END); foliage.setQuality(Math.min(QL, 2), TWO);
   if (THEME.mountain) {   // boulders: grey quartzite, sunk into the hill, a few of them together
@@ -4813,13 +4846,14 @@ function sync3D() {
     a.set([s.x1 + nx, s.h1, s.y1 + ny, s.x2 + nx, s.h2, s.y2 + ny, s.x2 - nx, s.h2, s.y2 - ny, s.x1 + nx, s.h1, s.y1 + ny, s.x2 - nx, s.h2, s.y2 - ny, s.x1 - nx, s.h1, s.y1 - ny], n * 18); n++;
   }
   skidGeo.setDrawRange(0, n * 6); skidGeo.attributes.position.needsUpdate = true;
+  if (STR && camera.position.x < INSIDE) { const c = camera.position, h = ROAM && state !== 'title' ? ROAM.here() : null, x = h ? h.x : c.x, y = h ? h.y : c.z; STR.update(x, y, c.y - meshH(c.x, c.z), state === 'title' ? 9 : 3.2); STR.lod(c); }
   if (CAPE) water.userData.tick(now / 1000); else updateGlints(); flashBarricades(); if (isleTick) isleTick(now / 1000, ISLE.tide, QL);
 }
 
 // ---- chase camera: always behind its driver, so left on the keys is left on the screen. One view per human
 // (2-player: P1 top half, P2 bottom half), each with its own camera and its own spring.
 const mkView = cam => ({ cam, car: null, yaw: null, yawV: 0, fov: 60, x: 0, y: 0, w: 1, h: 1 });
-const VIEWS = [mkView(camera), mkView(new THREE.PerspectiveCamera(60, 1, 4, 16000))];
+const VIEWS = [mkView(camera), mkView(new THREE.PerspectiveCamera(60, 1, 4, VISTA))];
 let camHook = null;
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;   // (gentler camera for people who've asked their device for less movement)
 function updateCamera(dt, v = VIEWS[0]) {
@@ -5087,7 +5121,7 @@ PICK = makePicker({ THREE, renderer, MAP_ID, usual: [THEME.p1, THEME.p2], people
     if (v.arm) { v.arm.visible = v.t0 % 7 > 5; v.arm.rotation.x = Math.sin(v.t0 * 25) * 0.45 - 0.2; }
   } });
 for (const k of [0, 1]) { const p = PICK.chosen(k); if (p) await loadVeh(p.veh.model); }
-ROAM = (await import('./game/roam.js')).makeRoam({ THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, hedges: hedgeSegs, lows, creatures: CREAT, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
+ROAM = (await import('./game/roam.js')).makeRoam({ THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, treesBy, bldsBy: (x, y) => PLX.nearBlds(buildings, x, y), STR, WATER, BRIDGES, INSIDE, meshH, MAP: MD, hedges: hedgeSegs, lows, creatures: CREAT, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
   makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, makeNav, get cond() { return COND; }, CONDS, airNow, WX, SND, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
   bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], foliageFar: v => foliage && foliage.setFogEnd(v), sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
   G: { get P() { return particles; }, get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
@@ -5102,7 +5136,7 @@ showModeInfo(); WX.link({ sky: skyU, hills: hillU, glint: glintMat.color, bake: 
   if (jm) { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])join=[A-Za-z]{4}&?/, '$1').replace(/[?&]$/, '')); openOnline(jm[1].toUpperCase()); } }
 // test hook: ?debug=1 exposes the game state to the console
 if (/[?&]debug=1/.test(location.search)) window.DZ = { MAP_ID, ROAM, get ultra() { return ultra; }, ISLE, get MODE() { return MODE; }, get EXP() { return EXP; }, get MAYHEM() { return MAYHEM; }, setMayhem, startMode, quitRace, openCup, get TRIAL() { return TRIAL; }, CUP, MENU, WX, get COND() { return COND; }, RULES, LANES, get now() { return now; }, set now(v) { now = v; }, scene, camera, get flats() { return CAPE && flats; }, GATES, progress: updateProgress, get texts() { return texts; }, get SND() { return SND; }, soundFrame, get traffic() { return traffic; }, get raceTime() { return raceTime; }, get potholes() { return potholes; }, get sheep() { return sheep; }, CTB, get R() { return R; }, get CREAT() { return CREAT; }, get foliage() { return foliage; }, JUNC, SIDE, MOUTH, get landuse() { return LANDUSE; }, signs, trees, roadEdge, onThrough, TH, get cows() { return cows; }, get bales() { return bales; }, NET, netHost, netJoin, netStart, get player() { return player; }, get cars() { return cars; }, get peds() { return peds; }, get particles() { return particles; }, get state() { return state; }, T, N, keys, VILLAGES, inRiver, buildings, barriers, SIDE, MOUTH, startRace, aiInput, renderer, update, render, setTouchSteer: v => { touchSteer = v; }, pad, pads, get humans() { return humans; }, get TWO() { return TWO; }, VIEWS, openLobby, goTitle, showFinish, get shadowPasses() { return shadowPasses; }, pollPad, get padSetup() { return padSetup; }, swapPads, padOwners, savePadOwners, get lateT() { return lateT; }, get paused() { return paused; }, get fps() { return fpsAvg; }, get QL() { return QL; }, get gfx() { return gfx; }, setGfx, get resScale() { return resScale; }, weakGPU, get screenMs() { return screenMs; }, setScale, autoRes, set camHook(f) { camHook = f; }, setQuality, camera, scene, groundH, demH, VEX, HS, voiceBufs, say, sfx, soundFrame, initAudio, get SND() { return SND; }, get AC() { return AC; }, useAudio: (ac, g, snd) => { AC = ac; master = g; SND = snd; loadVoices(); } };
-if (window.DZ) Object.assign(DZ, { OSK, acctNav, netNav, PICK, vehById, loadVeh, BIKE, horn });
+if (window.DZ) Object.assign(DZ, { bootMs: performance.now(), OSK, acctNav, netNav, PICK, vehById, loadVeh, BIKE, horn });
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { voice = null; };
 requestAnimationFrame(frame);
 bootDone();

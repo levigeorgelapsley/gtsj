@@ -160,7 +160,7 @@ export function makeWorld(R) {
   const ABOUT = [[0, 0.3], [1.5, 0.16], [3, 0.05], [5.5, 0.07], [7, 0.35], [8.5, 0.85], [10, 0.8], [12.5, 1], [15, 1], [17.5, 1], [19.5, 0.9], [21.5, 0.75], [23, 0.55], [24, 0.3]];
   const about = () => cars.curve(ABOUT, R.clock.h) * (umb > 0.5 ? 0.7 : 1);
   const suits = p => { const h = R.clock.h; return h > 5.5 && h < 21.5 || h >= 21.5 && h < 23 && p.kind !== 'priest' || ['lad', 'man', 'woman'].includes(p.kind); };
-  function survey() { nearNodes.length = 0; let v = 0; for (const i of graph.all) { const n = ND[i], dx = Math.abs(n.x - hero.x), dy = Math.abs(n.y - hero.y); if (dx > 1750 || dy > 1750) continue; nearNodes.push(i); v += vil[i]; } townish = nearNodes.length ? v / nearNodes.length : 0; }
+  function survey() { nearNodes.length = 0; let v = 0; for (const i of graph.about(hero.x, hero.y)) { const n = ND[i], dx = Math.abs(n.x - hero.x), dy = Math.abs(n.y - hero.y); if (dx > 1750 || dy > 1750) continue; nearNodes.push(i); v += vil[i]; } townish = nearNodes.length ? v / nearNodes.length : 0; }
   // somewhere on a footpath: in the villages mostly, and out of sight unless it's a good way off. -1: nowhere just now
   function spotFor(lo, hi, any) { for (let k = 0; k < 14; k++) { const i = nearNodes[Math.floor(Math.random() * nearNodes.length)]; if (i === undefined) return -1; if (!vil[i] && Math.random() < 0.82) continue; const q = pave(i, Math.random() < 0.5 ? 0 : 1), d = Math.hypot(PX[q] - hero.x, PY[q] - hero.y); if (d < lo || d > hi || !any && d < 1500 && R.seenByCam(PX[q], PY[q])) continue; return q; } return -1; }
   const idle = p => !p.w.sc && !(p.w.hurt > 0) && p.state === 'walk' && !p.w.foe;

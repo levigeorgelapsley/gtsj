@@ -129,7 +129,7 @@ export function makeCars(R, W) {
 
   // ---------------------------------------------------------------- parked cars: a few, moved about to wherever he is
   const spots = (() => { const L = []; for (const i of graph.all) { const n = ND[i]; if (n.hw < 55 || n.to.length !== 2 || !inVil(n.x, n.y) || E.hash(i, 401) < 0.45) continue; const m = ND[n.to[0]], a = Math.atan2(m.y - n.y, m.x - n.x); if (Math.cos(a - Math.atan2(n.y - ND[n.to[1]].y, n.x - ND[n.to[1]].x)) < 0.97) continue; if (n.to.concat(...n.to.map(j => ND[j].to)).some(j => ND[j].to.length > 2)) continue;
-    const s = E.hash(i, 402) < 0.5 ? -1 : 1, off = n.hw - 1, x = n.x - Math.sin(a) * s * off, y = n.y + Math.cos(a) * s * off; if (R.inBuilding(x, y, 24) || R.inRiver(x, y, 30) || Object.values(P).some(p => Math.hypot(p.x - x, p.y - y) < 130) || E.trees.some(t => Math.hypot(t.x - x, t.y - y) < t.r + 30)) continue; if (L.some(q => Math.hypot(q.x - x, q.y - y) < 85)) continue; L.push({ x, y, a: s > 0 ? a + Math.PI : a, c: null }); } return L; })();
+    const s = E.hash(i, 402) < 0.5 ? -1 : 1, off = n.hw - 1, x = n.x - Math.sin(a) * s * off, y = n.y + Math.cos(a) * s * off; if (R.inBuilding(x, y, 24) || R.inRiver(x, y, 30) || Object.values(P).some(p => Math.hypot(p.x - x, p.y - y) < 130) || E.treesBy(x, y).some(t => Math.hypot(t.x - x, t.y - y) < t.r + 30)) continue; if (L.some(q => Math.hypot(q.x - x, q.y - y) < 85)) continue; L.push({ x, y, a: s > 0 ? a + Math.PI : a, c: null }); } return L; })();
   let parked = [];
   const PARK = ['hatch', 'hatch', 'micra', 'hatch', 'van', 'hatch', 'hatch', 'micra', 'hatch', 'hiace'];
   function park(few) {   // (called at the start, while the scene's being built)
