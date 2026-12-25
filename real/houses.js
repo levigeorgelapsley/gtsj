@@ -231,7 +231,8 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
 
   const lam = o => new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true }, o));
   const mats = MATS = MATS || { render: lam({ map: tex.render, color: new THREE.Color(1.35, 1.35, 1.35) }), stone: lam({ map: tex.stone }), slate: lam({ map: tex.slate }), trim: lam(), metal: lam({ map: profiledSheet(THREE) }),
-    open: new THREE.MeshStandardMaterial({ vertexColors: true, map: dress ? panesSheet(THREE) : openingsSheet(THREE), roughness: 0.14, metalness: 0, envMapIntensity: 1.5 }) };
+    open: new THREE.MeshStandardMaterial({ vertexColors: true, map: openingsSheet(THREE), roughness: 0.14, metalness: 0, envMapIntensity: 1.5 }) };
+  if (dress && !mats.fine) { mats.fine = true; mats.open.map.dispose(); mats.open.map = panesSheet(THREE); }   // (the village at the start is built before anybody's dressed: it gets the better windows too)
   if (weather && !mats.worn) { mats.worn = true; for (const k of ['render', 'stone', 'slate', 'metal']) weather(mats[k], k); }
   const out = [];   // (this neighbourhood's meshes)
   for (const k in B) if (B[k].p.length) {

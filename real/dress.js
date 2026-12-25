@@ -98,7 +98,7 @@ export function makeDress({ THREE, hash, groundH, free, low, hedge }) {
   function block(C) {
     const { B, box, h, hk, D, lo, hw, o0, u0, u1, w, doorAt, wc, lv1, shopU } = C, band = mul(wc, 0.7); void D;
     box(B.trim, u0 - 2.6, u1 + 2.6, hw + 4.4, hw + 6.4, o0 - 2.6, 2.6, col('#4b4d50')); box(B.trim, u0 - 0.7, u1 + 0.7, 43, 46, o0 - 0.7, 0.9, lv1 > 1 ? band : wc);
-    for (let u = u0 + 4, i = 0; u < u1; u += 86, i++) { box(B.trim, u - 1, u + 1, lo, hw, 0.1, 1.9, DARK); box(B.trim, u - 2.4, u + 2.4, hw - 4, hw, 0.1, 3, DARK); if (i % 2) box(B.trim, u - 1, u + 1, lo, hw, o0 - 1.9, o0 - 0.1, DARK); }
+    for (let u = u0 + 4, i = 0; u < u1; u += 86, i++) { if (shopU && i) break; box(B.trim, u - 1, u + 1, lo, hw, 0.1, 1.9, DARK); box(B.trim, u - 2.4, u + 2.4, hw - 4, hw, 0.1, 3, DARK); if (i % 2) box(B.trim, u - 1, u + 1, lo, hw, o0 - 1.9, o0 - 0.1, DARK); }
     if (!shopU && w > 60) { box(B.trim, doorAt - 20, doorAt + 20, 35.5, 38.5, 0, 17, col('#d8d8d4')); box(B.trim, doorAt - 20.4, doorAt + 20.4, 35, 36.4, 16.4, 17.4, [0.05, 0.1, 0.16]); for (const u of [doorAt - 18, doorAt + 18]) box(B.trim, u - 0.9, u + 0.9, lo, 35.5, 14.4, 16.2, GREY); }
     if (w > 70 && o0 < -60) { const y = hw + 5, m = (u0 + u1) / 2 + (hk(51) - 0.5) * w * 0.4, o = o0 * 0.6; box(B.render, m - 16, m + 16, y, y + 17, o - 13, o + 13, mul(wc, 0.85), 28); box(B.trim, m - 18, m + 18, y + 17, y + 19, o - 15, o + 15, DARK); for (let i = 0; i < 1 + h(52) * 3; i++) { const u = u0 + 22 + i * 30; if (Math.abs(u - m) < 30 || u > u1 - 14) continue; box(B.trim, u - 8, u + 8, y + 2, y + 12, o0 * 0.3 - 6, o0 * 0.3 + 6, GREY); box(B.trim, u - 6, u + 6, y + 12, y + 12.7, o0 * 0.3 - 4.6, o0 * 0.3 + 4.6, DARK); } box(B.trim, u1 - 9, u1 - 8.2, y, y + 30, o0 + 9, o0 + 9.8, GREY); }
   }
