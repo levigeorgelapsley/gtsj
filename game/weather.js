@@ -96,7 +96,7 @@ export function makeWeather(o) {
       vec4 m = texture2D(tMap, (wxP.xz + rr.xz * max(t - 26.0, 8.0) - uGx[0].xy) * uGx[0].zw); sk = mix(sk, sk * 0.3 + vec3(1.0, 0.6, 0.28) * gxCap(m.g * uGx[3].z * 0.6 + m.b * uGx[3].w * 0.5 + m.r * m.r * uGx[1].y * 0.6), hit * (1.0 - smoothstep(900.0, 1500.0, dist))); }` : ''}
     outgoingLight = mix(outgoingLight * mix(1.0, 0.62, pud * uWet.x), sk, min(fr, 0.85));
     // lamps in it: long streaks towards you, as they are on a wet road
-    if (uWet.z > 0.0) { vec3 ws = wxStreaks(wxP, Rf, V) * (0.12 + 2.4 * fr) * uWet.x; outgoingLight += ws / (1.0 + 1.3 * ws.r); }   // (never a white-out right under one)
+    if (uWet.z > 0.0) { vec3 ws = wxStreaks(wxP, Rf, V) * (0.26 + 1.3 * fr) * uWet.x${ATM ? ' * (0.35 + 1.3 * texture2D(tNoise, wxP.xz / 150.0).a)' : ''}; outgoingLight += ws / (1.0 + 1.3 * ws.r); }   // (never a white-out right under one)
   }
   #endif
   ` + C.opaque_fragment;
