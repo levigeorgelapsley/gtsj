@@ -80,6 +80,7 @@ export function makeGarda(R) {
     if (u.mode === 'block' && L.stars) return; if (L.stars) after(c); else patrolling(c, u.kind === 'car' && fleet().filter(q => q.law.mode === 'patrol').length < 2 ? 'patrol' : 'leave'); if (c.driver !== 'garda') { c.driver = 'garda'; R.fit(c); }
   }
   function home(o) { const c = o.car; if (c && c.law) c.law.out = c.law.out.filter(q => q !== o); o.car = null; o.mode = null; o.pose = o.item = undefined; o.face = undefined; R.sendHome(o); }
+  const off = o => { const c = o.car; if (c && c.law && !c.dead && !c.scrapped && c !== R.car) getIn(o); else home(o); };   // (nobody's looking: he made it back, so his car isn't left sitting there with nobody in it)
 
   // ---------------------------------------------------------------- driving after him
   // follow the road to a point
@@ -156,11 +157,11 @@ export function makeGarda(R) {
     if (o.gone || o.busy) return; if (o.swing > 0) o.swing -= dt; if (o.cd > 0) o.cd -= dt; if (o.state !== 'walk' || o.angry > 0) { o.pose = undefined; return; }
     const h = R.here(), hu = R.human(), n = L.stars, d = dist(o, h), hv = spd(hu); if (o.car && (o.car.dead || o.car.scrapped || o.car === R.car || !o.car.law)) o.car = null;
     if (R.down) { stand(o, d < 700 ? h : null); if (!o.say && d < 200 && Math.random() < dt * 0.3) clip(o, ['Ye\'re nicked, Dezzie.', 'Mind his hip, lads.', 'In ye get. There\'s tea.']); return; }
-    if (d > 2300 && !R.seenByCam(o.x, o.y)) { home(o); return; }
+    if (d > 2300 && !R.seenByCam(o.x, o.y)) { off(o); return; }
     if (o.mode === 'beat') return beat(o, h, d, dt); if (o.mode === 'nab') return nab(o, dt); if (o.mode === 'stop') return booking(o, dt); if (o.mode === 'block') return manning(o, h, d, dt); if (o.mode === 'talk') return talking(o, h, d, dt);
     if (!n || o.mode === 'back') {   // home we go
       if (n && o.mode === 'back' && R.onFoot() && !R.inside && d < 420 && !hunting()) { o.mode = 'chase'; return; }
-      if (o.car && dist(o.car, o) < 1100) toCar(o, dt, n ? 124 : 60); else if (d > 700 && !R.seenByCam(o.x, o.y)) home(o); else if (!n && !o.unit) { o.mode = 'beat'; o.way = null; } else { const q = o.off ||= somewhere(600); if (walkTo(o, q.x, q.y, 60, dt) < 30) o.off = null; } return;
+      if (o.car && dist(o.car, o) < 1100) toCar(o, dt, n ? 124 : 60); else if (d > 700 && !R.seenByCam(o.x, o.y)) off(o); else if (!n && !o.unit) { o.mode = 'beat'; o.way = null; } else { const q = o.off ||= somewhere(600); if (walkTo(o, q.x, q.y, 60, dt) < 30) o.off = null; } return;
     }
     // chasing
     const eager = hunting(); if (eager) {
@@ -233,7 +234,7 @@ export function makeGarda(R) {
   function tendBlock(b, dt) {
     const h = R.here(), d = dist(b, h); b.t += dt; b.near = Math.min(b.near, d); const past = b.near < 420 && d > 620, stale = b.t > 30 && d > 700 || b.t > 75 || d > 3400; if (!past && !stale && L.stars) return;
     blocks.splice(blocks.indexOf(b), 1); b.done = true; b.fade = 25; KIT.lift(b);
-    for (const c of b.cars) if (c.law && !c.dead && c !== R.car) { c.keep = false; c.law.mode = 'chase'; if (d > 900 && hid(c)) { for (const o of [...c.law.out]) home(o); if (stale || fleet().length > 5) R.scrap(c); else after(c); } else if (!c.law.out.length) after(c); }
+    for (const c of b.cars) if (c.dead) c.keep = false; else if (c.law && c !== R.car) { c.keep = false; c.law.mode = 'chase'; if (d > 900 && hid(c)) { for (const o of [...c.law.out]) home(o); if (stale || fleet().length > 5) R.scrap(c); else after(c); } else if (!c.law.out.length) after(c); }
     for (const o of b.men) if (!o.gone && o.mode === 'block') { o.mode = R.onFoot() && d < 500 ? 'chase' : 'back'; o.hose = false; o.gun = false; }
   }
 
@@ -262,7 +263,7 @@ export function makeGarda(R) {
   }
   const pave = (i, j, s, extra = 0) => { const a = ND[i], b = ND[j], an = Math.atan2(b.y - a.y, b.x - a.x), w = b.hw + 15 + extra; return { x: b.x - Math.sin(an) * w * s, y: b.y + Math.cos(an) * w * s }; };
   function beat(o, h, d, dt) {
-    if (L.stars && !R.inside && d < 900 && !hunting()) { o.mode = 'chase'; if (sees(o, h, 600)) L.unseen = 0; return; } if (d > 2000 && !R.seenByCam(o.x, o.y)) { home(o); return; }
+    if (L.stars && !R.inside && d < 900 && !hunting()) { o.mode = 'chase'; if (sees(o, h, 600)) L.unseen = 0; return; } if (d > 2000 && !R.seenByCam(o.x, o.y)) { off(o); return; }
     if (d < 85 && R.onFoot() && !R.inside) { stand(o, h); if (helloT <= 0) { helloT = 14; o.say = { text: pick(R.combat?.current && R.combat.current() !== 'fists' ? SAY.armed : SAY.hello), t: 2.6 }; } return; }
     if (!o.way) { const i = graph.nearest(o.x, o.y); o.way = [i, ND[i].to[0]]; o.kerb ||= 1; o.side ||= 0; } const q = pave(o.way[0], o.way[1], o.kerb, o.side * 16); o.beatT = (o.beatT || 0) + dt;
     if (walkTo(o, q.x, q.y, 40, dt) < 20 || o.beatT > 7) { o.beatT = 0; const j = graph.onward(o.way[0], o.way[1]), n = ND[j]; o.way = n.loop >= 0 && T[n.loop].vil < 0 ? [o.way[1], o.way[0]] : [o.way[1], j]; }   // (to the last house, and back)
@@ -342,7 +343,7 @@ export function makeGarda(R) {
     for (const c of fleet()) { if (c.law.mode === 'patrol') { n++; continue; } patrolling(c, c.law.kind === 'car' && n++ < 2 ? 'patrol' : 'leave'); } for (const o of R.officers) if (!o.gone && o.mode !== 'beat') { o.mode = o.car ? 'back' : o.unit ? 'back' : 'beat'; o.way = null; o.off = null; o.pose = undefined; }
   }
   R.on('stars', n => { if (!n) { standDown(); return; } if (n > 1) warned = true; if (n > topStars) { topStars = n; tipT = 5; R.HUD.note(SAY.radio[n], '#cfe6ff'); } if (n === 3) blockT = Math.min(blockT, 9); if (n > 1) L.copT = Math.min(L.copT, 0.6); });
-  R.on('lifted', () => { R.combat?.strip?.(); warn = null; }); R.on('backUp', () => { for (const o of R.officers) home(o); });
+  R.on('lifted', () => { R.combat?.strip?.(); warn = null; }); R.on('backUp', () => { for (const o of R.officers) off(o); });
   R.on('enterCar', (c, had) => { if (!c.law && !(c.garda && had)) return; const crew = c.law ? c.law.out : [], patrol = c.law && c.law.mode !== 'chase'; for (const o of crew) { o.car = null; if (!o.say) o.say = { text: pick(SAY.car), t: 2.5 }; } const was = c.law; c.law = null; c.lit = c.keep = false; if (S1 && S1.cop === c) endStop(); if (was && (crew.length || patrol)) L.crime(crew.length ? 3 : 2.8, 'Ye stole a GARDA CAR'); });
   R.on('brawl', (x, y) => trouble(x, y, null)); R.on('pedHurt', (p, n, o) => { const w = o && o.by; if (w && w.kind && w.state && !w.me && w.kind !== 'garda' && p.kind !== 'garda' && w !== R.foot) trouble(p.x, p.y, w); });
   // a firework, or anything like one, let off at the helicopter: if it's pointed about right, it goes for the noise

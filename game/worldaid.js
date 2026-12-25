@@ -8,7 +8,7 @@ export function makeAid(R, W, props) {
   // getting there in a hurry: the quickest road, round whatever's in the way; resolves to true when it's as near as it'll get
   function rush(c, to, near) {
     c.way = null; c.pathT = 0; c.there = false; c.wsiren = true; c.ai = (c, dt) => {
-      const d = dist(c, to), stop = { up: false, down: true, steer: 0, hand: Math.abs(c.speed) > 60, boost: false }; if (c.back > 0) { c.back -= dt; return { up: false, down: true, steer: -(c.st0 || 0), hand: false, boost: false }; }
+      const d = dist(c, to), stop = { up: false, down: c.speed > 14, steer: 0, hand: true, boost: false }; if (c.back > 0) { c.back -= dt; return { up: false, down: true, steer: -(c.st0 || 0), hand: false, boost: false }; }
       if (c.there) return stop; c.pathT -= dt; if (c.pathT <= 0 || !c.way || c.way.length < 2) { c.pathT = 2.2; const a = graph.nearest(c.x, c.y), p = graph.path(a, graph.nearest(to.x, to.y)); c.way = p.length > 1 ? p : [a, ND[a].to[0]]; c.last = p.length < 2; }
       const f = R.follow(c, false); let v = 440 * (1 - 0.62 * Math.min(1, f.bend * 1.2)); if (d < near || (c.last || f.left < 70) && d < near + 260) { c.there = true; return stop; } if (d < near + 260) v = Math.min(v, 70 + (d - near) * 1.1);
       c.seeT = (c.seeT || 0) - dt; if (c.seeT <= 0) { c.seeT = 0.1; [c.gap, c.what] = R.ahead(c, 70 + c.speed * 0.6); } const w = c.what; if (w) v = Math.min(v, w.kind || w === R.foot ? Math.max(0, (c.gap - 14) * 2) : Math.max(70, c.gap * 2.2)); c.dodge = R.lerp(c.dodge || 0, w ? 60 : 0, Math.min(1, dt * 2.6));

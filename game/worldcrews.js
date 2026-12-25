@@ -25,7 +25,7 @@ export function makeCrews(R, W, props) {
   const hide = g => { for (const p of C[g].peds) if (!p.gone && !(p.w.hurt > 0)) W.away(p); }, seen = g => C[g].peds.some(p => !p.gone && (near(p) < 500 || R.seenByCam(p.x, p.y) && near(p) < 1700));
   const sides = d => { const s = Math.sin(edge.to), c = Math.cos(edge.to), rx = edge.x - edge.rx, ry = edge.y - edge.ry, l = Math.hypot(rx, ry) || 1; return [-1, 1].map(k => ({ x: edge.x + c * k * d, y: edge.y + s * k * d, face: Math.atan2(s * -k, c * -k), rx: edge.rx, ry: edge.ry })); };
   function settle() {   // which of the three places is he near?
-    const opts = [['stj', homes.stj], ['carr', homes.carr], ['edge', edge]].filter(o => o[1]).map(([k, q]) => [k, Math.hypot(q.x - W.hero.x, q.y - W.hero.y), q]).sort((a, b) => a[1] - b[1]), [k, d, q] = opts[0]; const want = d < 1900 ? k : null; if (want === site) return;
+    const opts = [['stj', homes.stj], ['carr', homes.carr], ['edge', edge]].filter(o => o[1]).map(([k, q]) => [k, Math.hypot(q.x - W.hero.x, q.y - W.hero.y), q]).sort((a, b) => a[1] - b[1]), [k, d, q] = opts[0]; const want = d < 1900 ? k : null; if (want === site || pals.length) return;   // (not while two of them are away with him: they'd be lost out of the back of the car)
     if (!W.fresh && (seen('stj') || seen('carr'))) return; if (want && !W.fresh && d < 1500 && R.seenByCam(q.x, q.y)) return;
     act = null; for (const g of ['stj', 'carr']) hide(g); pals = []; site = want; if (!want) return; actT = want === 'edge' ? rand(7, 12) : rand(50, 100); told = {};
     if (want === 'edge') { const [A, B] = sides(95); lounge('stj', A, true); lounge('carr', B, true); } else lounge(want, homes[want], true);

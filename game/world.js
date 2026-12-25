@@ -209,7 +209,7 @@ export function makeWorld(R) {
     props.wearEnd(); W.scenes.draw(dt); W.events.draw(dt); W.crews.draw?.(dt); aid.draw();
   }
 
-  Object.defineProperties(W, Object.getOwnPropertyDescriptors({ sv, pave, PX, PY, UX, UY, by, vil, place, away, free, clean, vis, talk, near, go, run, pose, cast, spotFor, roadFree, plan, stroll, hourIn, liked, inFront, hash, get hero() { return hero; }, get amb() { return amb; }, get all() { return all; }, get few() { return few; }, get t() { return t; }, get fresh() { return fresh; }, get wet() { return umb; }, driver: () => drivers.find(p => p.gone) || null }));
+  Object.defineProperties(W, Object.getOwnPropertyDescriptors({ sv, pave, PX, PY, UX, UY, by, vil, place, away, free, clean, vis, talk, near, go, run, pose, cast, spotFor, roadFree, plan, stroll, hourIn, liked, inFront, hash, get hero() { return hero; }, get amb() { return amb; }, get all() { return all; }, get few() { return few; }, get t() { return t; }, get fresh() { return fresh; }, get wet() { return umb; }, driver: () => drivers.find(p => p.gone || p !== cars.out?.p && idle(p) && !p.fighting && near(p) > 900 && !vis(p.x, p.y)) || null }));
   W.scenes = makeScenes(R, W, props); W.crews = makeCrews(R, W, props); W.events = makeEvents(R, W, props); W.busIn = W.scenes.busIn;
   const hooks = {
     mind, use, hint, update, draw, marks: () => W.events.marks(), hud: (...a) => W.crews.hud(...a), key: () => false,
