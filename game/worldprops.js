@@ -30,8 +30,10 @@ export function makeProps(R) {
   }, CAP = 28, hats = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V = new THREE.Vector3(), Sv = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), col = new THREE.Color();
   const twoSided = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
   for (const k in shapes) { const m = new THREE.InstancedMesh(join(shapes[k]), k === 'brolly' ? twoSided : mat, CAP); m.setColorAt(0, col.set('#fff')); m.count = 0; m.visible = false; m.castShadow = true; m.frustumCulled = false; scene.add(m); hats[k] = m; }
+  // sat on the head itself, when real/people.js can say where that is (metres from where the head turns): [up, long, tall, wide]
+  const FIT = {}; for (const [k, [u, a, b, c]] of Object.entries({ bucket: [0.19, 0.041, 0.028, 0.036], cowboy: [0.178, 0.035, 0.044, 0.035], cone: [0.25, 0.046, 0.05, 0.046], hard: [0.198, 0.035, 0.036, 0.031] })) FIT[k] = new THREE.Matrix4().compose(new THREE.Vector3(0.008, u, 0), new THREE.Quaternion(), new THREE.Vector3(a, b, c));
   function wearBegin() { for (const k in hats) hats[k].userData.n = 0; }
-  function wear(k, x, h, y, yaw, colour, lean = 0) { const m = hats[k], n = m.userData.n; if (n >= CAP) return; Q.setFromAxisAngle(Y, -yaw).multiply(Q2.setFromAxisAngle(Z, lean)); m.setMatrixAt(n, M.compose(V.set(x, h, y), Q, Sv.set(1, 1, 1))); m.setColorAt(n, col.set(colour || '#fff')); m.userData.n = n + 1; }
+  function wear(k, x, h, y, yaw, colour, lean = 0, head = null) { const m = hats[k], n = m.userData.n; if (n >= CAP) return; Q.setFromAxisAngle(Y, -yaw).multiply(Q2.setFromAxisAngle(Z, lean)); m.setMatrixAt(n, head && FIT[k] ? M.multiplyMatrices(head, FIT[k]) : M.compose(V.set(x, h, y), Q, Sv.set(1, 1, 1))); m.setColorAt(n, col.set(colour || '#fff')); m.userData.n = n + 1; }
   function wearEnd() { for (const k in hats) { const m = hats[k], n = m.userData.n; m.visible = n > 0; m.count = n; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } }
 
   // ---------------------------------------------------------------- dogs: a body, a tail that goes, and two pairs of legs

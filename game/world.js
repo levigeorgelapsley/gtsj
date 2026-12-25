@@ -13,6 +13,7 @@ import { makeAid } from './worldaid.js';
 import { makeScenes } from './worldscenes.js';
 import { makeCrews } from './worldcrews.js';
 import { makeEvents } from './worldevents.js';
+import { makeLean } from './lean.js';
 import { NAMES, PHONE, HELLO, GOSSIP, SEE, COWER, AMEN } from './worldtalk.js';
 
 export function makeWorld(R) {
@@ -39,7 +40,7 @@ export function makeWorld(R) {
   const TALL = { granny: [1.55, 0.08], lad: [1.72, 0.14], farmer: [1.7, 0.13], garda: [1.8, 0.08], medic: [1.8, 0.08], priest: [1.72, 0.1], woman: [1.62, 0.13] };
   const tall = (p, i) => { const [a, b] = TALL[p.kind] || [1.72, 0.16]; return (a + hash(i * 31 + 2, Math.round((p.speed || 30) * 977)) * b) * 17.2; };
   const pose = (p, q) => { const w = p.w; if (w.pose !== q) { w.pose = q; p.pose = q || undefined; p.poseT = 0; } };
-  function clean(p) { const w = p.w; if (p.fighting) R.combat?.calm?.(p); Object.assign(w, { sc: null, goal: null, way: null, foe: null, upT: 0, cow: 0, film: 0, rest: 0, hat: null, held: null, sway: 0, after: 0, hurt: 0, sp: 0, stuck: 0, fled: false, lift: 0 }); pose(p, null); p.up = 0; p.flee = 0; p.angry = 0; p.face = undefined; p.lie = undefined; }
+  function clean(p) { const w = p.w; w.lean = null; if (p.fighting) R.combat?.calm?.(p); Object.assign(w, { sc: null, goal: null, way: null, foe: null, upT: 0, cow: 0, film: 0, rest: 0, hat: null, held: null, sway: 0, after: 0, hurt: 0, sp: 0, stuck: 0, fled: false, lift: 0 }); pose(p, null); p.up = 0; p.flee = 0; p.angry = 0; p.face = undefined; p.lie = undefined; }
   function place(p, x, y, face) { p.gone = false; p.state = 'walk'; p.x = x; p.y = y; p.z = 0; p.vx = p.vy = p.vz = 0; p.rot = 0; p.wait = 1; p.say = null; p.jump = 0; p.hits = 0; p.w.hits = 0; p.robbed = false; p.w.st = 'walk'; if (face !== undefined) { p.face = face; p.w.yaw = p.w.dir = face; } }
   function away(p) { clean(p); p.gone = true; p.x = p.y = GONE; p.state = 'walk'; p.z = 0; p.wait = 1; p.say = null; }
   const free = (p, gone) => { if (gone) away(p); else { const h = p.w.hat; clean(p); p.w.hat = h && p.gang ? h : null; } };
@@ -51,6 +52,7 @@ export function makeWorld(R) {
   function go(p, x, y, sp, dt) {
     const w = p.w, dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy); if (d < 1.5 + sp * dt) { return true; } p.wait = 0; let a = Math.atan2(dy, dx); if (w.sway) a += Math.sin(t * 1.5 + w.i) * w.sway * Math.min(1, d / 40); p.face = undefined; w.dir = a; p.x += Math.cos(a) * sp * dt; p.y += Math.sin(a) * sp * dt; return false;
   }
+  const lean = W.lean = makeLean(R, { go, pose });   // (holding up walls)
   // running, and minding walls: for people who aren't on the footpath
   const V = { x: 0, y: 0 };
   function run(p, a, sp, dt) { const x = p.x, y = p.y; p.wait = 0; p.face = undefined; p.w.dir = a; R.step(p, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, 7); if (R.inRiver(p.x, p.y, 6) || !R.inB(p.x, p.y)) { p.x = x; p.y = y; return false; } return Math.hypot(p.x - x, p.y - y) > sp * dt * 0.3; }
@@ -65,7 +67,7 @@ export function makeWorld(R) {
   }
   const roadFree = (x, y) => !G.cars.some(c => Math.abs(c.x - x) < 300 && Math.abs(c.y - y) < 300 && Math.hypot(c.vx, c.vy) > 40);
   function stroll(p, dt) {
-    const w = p.w; if (w.rest > 0) { w.rest -= dt; p.wait = 1; if (w.rest <= 0) { pose(p, null); if (w.held === 'phone') w.held = null; plan(p); } return; }
+    const w = p.w; if (lean.at(p, dt)) return; if (w.rest > 0) { w.rest -= dt; p.wait = 1; if (w.rest <= 0) { pose(p, null); if (w.held === 'phone') w.held = null; plan(p); } return; }
     if (!w.way || w.k >= w.way.length) { if (w.way && Math.random() < 0.6 && !w.sway) { w.rest = rand(3, 11); w.way = null; if (Math.random() < 0.5) { pose(p, 'phone'); w.held = 'phone'; w.ring = rand(1, 3); } return; } plan(p); return; }
     const i = w.way[w.k]; let q = pave(i, nearSide(i, p.x, p.y)); if (w.cross && w.cross === i) q = pave(i, 1 - nearSide(i, w.cx, w.cy));
     else if (w.k > 1 && !w.cross && Math.random() < 0.02 * dt * 60 / 12 && ND[i].hw < 90 && roadFree(p.x, p.y)) { w.cross = i; w.cx = p.x; w.cy = p.y; }
@@ -99,7 +101,7 @@ export function makeWorld(R) {
       if (go(p, g.x, g.y, g.sp || Math.max(40, p.speed), dt)) { p.wait = 1; p.face = g.face; pose(p, g.pose || null); if (g.once) { g.once(p); } } else if (w.pose && w.pose !== g.move) pose(p, g.move || null);
       return true;
     }
-    if (w.pose && !(w.rest > 0)) pose(p, null); if (p.wait > 1.05) { p.wait -= dt; return true; } stroll(p, dt); return true;
+    if (w.pose && !(w.rest > 0) && w.pose !== 'lean') pose(p, null); if (p.wait > 1.05) { p.wait -= dt; return true; } stroll(p, dt); return true;
   }
   // a scrap: up to them, and swing. Down twice and they've had enough
   function fight(p, w, dt) {
@@ -196,13 +198,13 @@ export function makeWorld(R) {
     t += dt; const h = R.here(); hero = h; for (const p of all) notice(p, p.w); if (!(R.down)) eyes(dt); for (const p of all) { const w = p.w; if (w.grudge > 0) w.grudge -= dt * 0.012; if (w.held === 'phone' && w.rest > 0 && !p.say && near(p) < 300 && (w.ring -= dt) <= 0) { w.ring = rand(6, 11); talk(p, pick(PHONE)); } }
     director(dt); W.scenes.update(dt); W.crews.update(dt); W.events.update(dt); cars.update(dt); aid.update(dt);
   }
-  const hv = new R.THREE.Vector3();
+  const hv = new R.THREE.Vector3(), HM = new R.THREE.Matrix4();
   function draw(dt) {   // hats, umbrellas and whatever's in their hands
     props.wearBegin(); const wet = umb > 0.45;
     for (const p of all) {
       const w = p.w; if (p.gone || !(w.hat || w.held || wet && w.brolly)) continue; const d = Math.hypot(p.x - hero.x, p.y - hero.y); if (d > 1500) continue; const up = p.state === 'walk', low = w.pose === 'cower' ? 0.58 : w.pose === 'sit' ? 0.72 : 1; if (!up) continue;
       const gy = groundH(p.x, p.y) + (p.z || 0), y = w.yaw, c = Math.cos(y), s = Math.sin(y), run = p.flee > 0 || w.foe ? 1 : 0, lean = p.kind === 'granny' ? 4.5 : 0.8 + run * 2.5; w.top ||= tall(p, w.i);
-      if (w.hat) props.wear(w.hat, p.x + c * lean, gy + w.top * low - (p.kind === 'granny' ? 1.6 : 0.2) - run * 0.6 + (p.jump > 0 ? Math.sin(p.jump / 0.6 * Math.PI) * 11 : 0), p.y + s * lean, y, w.hatC, -0.04 - run * 0.15);
+      if (w.hat) props.wear(w.hat, p.x + c * lean, gy + w.top * low - (p.kind === 'granny' ? 1.6 : 0.2) - run * 0.6 + (p.jump > 0 ? Math.sin(p.jump / 0.6 * Math.PI) * 11 : 0), p.y + s * lean, y, w.hatC, -0.04 - run * 0.15, E.creatures?.boneOf?.(p, 'HEAD', HM));
       if (wet && w.brolly && !run && !w.held && low === 1 && !w.sc?.keep) props.wear('brolly', p.x + c * 3 - s * 4, gy + w.top - 4, p.y + s * 3 + c * 4, y, w.brolly, -0.08);
       if (w.held && d < 700) { const q = R.moves?.hand?.(p, hv); let X, H, Z; if (q && Number.isFinite(q.x)) { X = q.x; H = q.y; Z = q.z; } else { const f = w.held === 'phone' ? 6 : 4; X = p.x + c * f - s * 4; H = gy + w.top * (w.held === 'phone' ? 0.8 : w.held === 'pint' || w.held === 'chips' ? 0.62 : 0.4) * low; Z = p.y + s * f + c * 4; } if (w.held === 'shovel') { X = p.x + c * 10; Z = p.y + s * 10; H = gy + (w.dig ? Math.max(0, Math.sin(t * 2.6 + w.i)) * 7 : 0); } props.wear(w.held, X, H, Z, y, w.heldC || '#7a3a2a', w.held === 'shovel' ? (w.dig ? 0.5 : 0.12) : 0); }
     }
@@ -219,7 +221,7 @@ export function makeWorld(R) {
     // (combat has taken somebody on: whatever they were at here is over)
     loose(p) { const w = p.w; if (!w) return; w.upT = w.cow = w.film = w.rest = 0; w.held = null; pose(p, null); p.up = 0; },
     ambulanceTo: aid.ambulanceTo, brigade: aid, talk, standing: g => sv()[g] || 0, W,
-    get crowd() { return W.crews.peds; }, get people_() { return all; },
+    lean, get crowd() { return W.crews.peds; }, get people_() { return all; },
     people(make) {   // (thirty at the most on a computer)
       few = E.TOUCH(); const m = (...k) => k.map(k => make(k, false)); aid.people(make); drivers = few ? m('man') : m('man', 'woman'); const c = W.crews.people(make, few);
       W.mine = few ? m('lad', 'woman', 'man', 'granny', 'farmer') : m('lad', 'lad', 'lad', 'man', 'man', 'woman', 'woman', 'woman', 'woman', 'woman', 'granny', 'farmer', 'lad', 'man', 'priest', 'granny'); return [...aid.medics, ...drivers, ...c, ...W.mine];

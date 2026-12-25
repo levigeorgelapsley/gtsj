@@ -11,14 +11,17 @@
 //   boneOf(p, name, M)   a bone's place in the world this frame, into a Matrix4: put a thing made around the joint, in metres, on that. Null if
 //                        he's not drawn. Names: PEL ABD CHEST NECK HEAD JAW, ARL FOL HAL (upper arm, forearm, hand; R for the right), THL SHL FTL (thigh, shin, foot)
 //   jointOf(p, name)     where that bone turns, in the body at rest (metres, feet at 0, facing +x, right hand +z)
+//   ride(p, v, car)     he's on that bike (v: its model) till he's told otherwise: drawn there though p.gone
 //   p.lost = { FOR: 1 }  that bone and all after it are gone (it shuts to a point at the joint). p.lost = null: back again
 //   p.sick 0-1 pale, p.shutEyes, p.mouth 0-1, p.lookAt {x, y}
 import { wardrobe, OUTFITS } from '../people/people.js';
+import { SEATS } from './seats.js';
 import { drawSheet, SHEET_H } from '../people/sheet.js';
 import { lin } from '../people/bodies.js';
 import { Cast, castPerson, pivots, B, NB, PARENT, ORDER, sm } from './people-shapes.js';
 import { clothStack, facePaint, TILE_M, BUMP } from './people-cloth.js';
 
+// (and a smoker's breath goes to the puff(x, y, height) it was made with)
 const TW = NB * 3 + 6, SCALE = 17.2, LEG = .8345, FACE0 = 28;   // (FACE0: the first of the face's own bones)
 
 // ---------------------------------------------------------------- who they are
@@ -52,13 +55,14 @@ export function dress(p, i, hash) {
   if ((k === 'man' && Y > 55 || k === 'farmer') && !K.hat && h(44) < .5) { K.hat = 'cap'; K.hatTint = lin(pk(['#7d6a4f', '#5f5d55', '#55606a'], 45)); }
   if (k === 'woman' && h(46) < .3 && top.tile === 't_knit') K.legs = { tile: 's_tights', tint: lin(pk(['#2b2830', '#8a6a55', '#3a3a48'], 47)), w: .92 }, K.top = { tile: 't_dress', sleeve: 's_dress', tint: pk([[1, 1, 1], [1.2, .7, .7], [.65, 1, .8], [1.3, 1.1, .55]], 48), hem: .5, loose: .012, flare: 1.2 };
   if (k === 'woman' && h(49) < .12 && !K.tote) { K.top = { tile: 't_check', sleeve: 's_check', tint: lin('#a8c0d8'), hem: .85, loose: .012, short: 1 }; K.apron = lin(pk(['#7a2f3c', '#2f4a3a', '#c8c0b0'], 50)); }
+  if (k === 'lad' && h(56) < .5) { const c = lin(pk(['#4a4e58', '#7a3038', '#2f4f6e', '#3f5a40', '#b8b2a4', '#6a5a86', '#24262c'], 57)); K.top = h(58) < .55 ? { tile: 't_knit', sleeve: 's_knit', tint: c, hem: .84, loose: .026, hood: 1 } : { tile: 't_puffer', sleeve: 's_puffer', tint: c, hem: .84, loose: .02 }; }   // (they can't all be number 84)
   if (k === 'barman' && h(51) < .6) K.apron = lin('#1c1c20'); if (['man', 'farmer', 'lad'].includes(k) && !K.prop && h(52) < .3) K.prop = 'cig'; if (K.bow) { K.tieBow = K.bow; K.tie = null; K.shirtC = [.9, .9, .88]; } if (k === 'musician' || top.tile === 't_waist') K.shirtC = [.8, .8, .78];
   if (K.unit = p.unit) { K.vest = p.unit === 'asu' ? [.012, .014, .02] : [.06, .075, .035]; }
   if (k === 'dezzie') dezzie(K, F, p); if (h(53) < .45 && k !== 'garda') K.idle = 1 + Math.floor(h(54) * 5); K.head = f ? 1.05 : 1.07; return K;
 }
 // Himself. A long oul' face, a nose that's seen weather, ears like the doors of a taxi, and eyebrows with ideas of their own
 function dezzie(K, F, p) {
-  Object.assign(F, { male: 1, age: .8, fat: .22, lean: .15, wide: .1, jaw: .7, chin: .55, nose: .95, noseW: .7, brow: .9, cheek: .7, lip: -.5, ear: 1.3, open: .86, deep: .4 }); K.seed = .37; K.iris = 0; K.hair.kind = K.hair.kind === 'set' ? 'set' : 'recede'; if (K.hair.kind !== 'set') K.hair.col = [.62, .61, .58]; K.browC = [.5, .49, .46]; K.browK = 2.2; K.stubble = .5; K.neck = .98; K.arm = 1.0; K.glasses = null; K.watch = true; K.freckle = .45; K.blush = .8;
+  Object.assign(F, { male: 1, age: .8, fat: .22, lean: .15, wide: .1, jaw: .7, chin: .55, nose: .95, noseW: .7, brow: .9, cheek: .7, lip: -.5, ear: 1.3, open: .86, deep: .4 }); K.seed = .37; K.iris = 0; K.hair.kind = K.hair.kind === 'set' ? 'set' : 'recede'; if (K.hair.kind !== 'set') K.hair.col = [.62, .61, .58]; K.bushy = 1.7; K.browC = [.5, .49, .46]; K.browK = 2.2; K.stubble = .5; K.neck = .98; K.arm = 1.0; K.glasses = null; K.watch = true; K.freckle = .45; K.blush = .8;
   K.shirtC = lin('#9fb0c4'); K.tie = lin('#7a3a2a'); if (p.outfit === 'suit' || p.outfit === 'tuxedo') K.shirtC = [.86, .86, .84]; if (p.outfit === 'suit') K.tie = lin('#24305a'); if (p.outfit === 'tuxedo') K.tie = null, K.tieBow = [.012, .012, .014]; if (p.outfit === 'sister') { K.stubble = .75; K.earring = 1; K.browC = [.12, .07, .03]; K.lipK = 1; K.blush = 1; } if (p.outfit === 'cardigan' || !p.outfit) { K.top = { ...K.top, tint: lin('#6c6078') }; K.legs = { ...K.legs, tile: 's_suit', tint: lin('#51493c'), w: 1.06, flare: 1.14 }; } if (K.beard) K.stubble = 0;
 }
 
@@ -130,7 +134,7 @@ const FLIT = `
   reflectedLight.indirectDiffuse *= ao * uFill; reflectedLight.directDiffuse *= 0.45 + 0.55 * ao; reflectedLight.indirectSpecular *= ao * (0.35 + 0.65 * step(2.5, float(kind)));
   #if NUM_DIR_LIGHTS > 0
   vec3 sl = directionalLights[0].color * RECIPROCAL_PI; float nl = dot(normal, directionalLights[0].direction);
-  if (skinK > 0.5) { float w = smoothstep(-0.4, 0.15, nl) * (1.0 - smoothstep(0.05, 0.5, nl)); reflectedLight.directDiffuse += diffuseColor.rgb * sl * w * vec3(0.42, 0.13, 0.07) * ao; reflectedLight.indirectDiffuse *= vec3(1.06, 0.98, 0.95); }
+  if (skinK > 0.5) { float w = smoothstep(-0.35, 0.1, nl) * (1.0 - smoothstep(0.05, 0.45, nl)); reflectedLight.directDiffuse += diffuseColor.rgb * sl * w * vec3(0.22, 0.075, 0.045) * ao; reflectedLight.indirectDiffuse *= vec3(1.06, 0.98, 0.95); }
   else if (kind == 2) { vec3 hv = normalize(normalize(vViewPosition) + directionalLights[0].direction), hd = normalize(cross(normal, vec3(0.0, 0.0, 1.0)) + vec3(1e-4)); float s = dot(normalize(normal + (clothT.b - 0.5) * 0.5), hv); reflectedLight.directDiffuse += (diffuseColor.rgb * 1.6 + 0.02) * sl * pow(saturate(s), 26.0) * 0.8 * ao * step(0.0, nl); }
   #endif
   reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * clothK * 0.35 * ao * reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.02)) ; }
@@ -141,7 +145,7 @@ const TIERS = [   // low, medium, high, ultra: how many places there are at each
   { n: [2, 10, 60], d: [90, 420], fine: false }, { n: [6, 24, 80], d: [190, 760], fine: true }, { n: [12, 40, 100], d: [270, 1000], fine: true }, { n: [22, 60, 110], d: [480, 1700], fine: true }];
 const ROOM = [[13500, 69999], [4300, 21000], [1150, 5199]];   // (points and corners a person, at each distance)
 
-export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDist = 3000, old, tier = () => 2, inside = 50000 }) {
+export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDist = 3000, old, tier = () => 2, inside = 50000, puff = null }) {
   // the painted clothes come from the same sheet as before, drawn at twice the size
   const sheet = document.createElement("canvas"); drawSheet(hash, { createElement() { const W = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width"), H = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "height"); let X = null; Object.defineProperty(sheet, "width", { configurable: true, set(v) { W.set.call(sheet, v * 2); }, get() { return W.get.call(sheet); } }); Object.defineProperty(sheet, "height", { configurable: true, set(v) { H.set.call(sheet, v * 2); }, get() { return H.get.call(sheet); } });
     sheet.getContext = k => { if (!X) { X = HTMLCanvasElement.prototype.getContext.call(sheet, k); X.scale(2, 2); } return X; }; return sheet; } }); delete sheet.width; delete sheet.height; delete sheet.getContext;
@@ -149,7 +153,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   const cloth = clothStack(THREE, anisotropy), face = facePaint(THREE), group = new THREE.Group(); group.name = 'creatures'; group.add(old.group);
   const uBones = { value: null }, U = { uBones, uSunDir: { value: sunDir }, uCloth: { value: cloth }, uFace: { value: face }, uFill: { value: 1.12 } }, sPos = 'vec3(dot(bR0, vec4(position, 1.0)), dot(bR1, vec4(position, 1.0)), dot(bR2, vec4(position, 1.0)))', sNor = 'normalize(vec3(dot(bR0.xyz, normal), dot(bR1.xyz, normal), dot(bR2.xyz, normal)))';
   const skinned = (s, col) => { Object.assign(s.uniforms, U); s.vertexShader = VP + (col ? VPC : '') + s.vertexShader.replace('#include <uv_vertex>', VM + '#include <uv_vertex>\n' + (col ? VMC : '')).replace('#include <beginnormal_vertex>', `vec3 objectNormal = ${sNor};`).replace('#include <begin_vertex>', `vec3 transformed = ${sPos};`).replace('#include <shadowmap_vertex>', SHADOW); };
-  const mat = new THREE.MeshStandardMaterial({ map: art, roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1 }); mat.defines = { ...mat.defines, FINE: '' };
+  SEATS.on = true; const mat = new THREE.MeshStandardMaterial({ map: art, roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1 }); mat.defines = { ...mat.defines, FINE: '' };
   mat.onBeforeCompile = s => { skinned(s, true); s.fragmentShader = (FP + 'uniform float uFill;\n' + s.fragmentShader).replace('#include <map_fragment>', FMAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMt.z * gloss + (kind == 0 ? 0.0 : (0.5 - clothT.b) * 0.2), 0.06, 1.0);').replace('#include <normal_fragment_maps>', FNRM).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FLIT); }; mat.customProgramCacheKey = () => 'people3' + ('FINE' in mat.defines);
   const dmat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dmat.onBeforeCompile = s => { skinned(s, false); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `transformed += ${sNor} * 0.3;\n#include <project_vertex>\ngl_Position.z -= 4.2 * abs(projectionMatrix[2][2]) * gl_Position.w;`); }; dmat.customProgramCacheKey = () => 'people3d';
 
@@ -177,7 +181,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
 
   // ---- everybody
   let rig = [], who = [], lastNow = 0, frame = 0, checkAt = 0, fresh = 0; const rigOf = new Map();
-  function wear(o, p) { o.kind = p.kind; o.outfit = p.outfit; o.gang = p.gang; o.unit = p.unit; o.K = dress(p, o.i, hash); o.s = o.K.H / 1.754 * SCALE; o.pv = pivots(o.K); o.old = sm(.55, .95, o.K.f.age); o.ver++; }
+  function wear(o, p) { /* o.lid: a hat of worldprops.js's, so the hair's flat under it */ o.kind = p.kind; o.outfit = p.outfit; o.gang = p.gang; o.unit = p.unit; o.lid = p.w?.hat || null; o.K = dress(p, o.i, hash); if (o.lid) o.K.hat = 'over'; o.s = o.K.H / 1.754 * SCALE; o.pv = pivots(o.K); o.old = sm(.55, .95, o.K.f.age); o.ver++; }
   function reset(peds, cows = []) {
     who = peds; rigOf.clear(); for (const P of pools) { P.who.fill(null); P.used.fill(-1); } if (data) data.fill(0);
     rig = peds.map((p, i) => { const o = { i, p, ver: i * 100000, at: [-1, -1, -1], seed: hash(i, 77), row: -1, q: -1, d: 0, x: p.x, y: p.y, v: 0, ph: hash(i, 77), r: 0, rel: 0, hop: 0, roll: 0, lean: 0, dt: 0, last: 0, yaw: hash(i, 77) * 6.28, yv: 0, tl: 0, hh: .95, hl: .95, lat: 0, latf: 0, latw: 0, step: 0, key: '', k: 1, T: .2, cur: new Float32Array(NB * 3), from: new Float32Array(NB * 3), qt: new THREE.Quaternion(), qf: new THREE.Quaternion(), h: .95, hf: .95, idle: i % 3, look: 0, lookP: 0, gx: 0, gy: 0, mouth: 0, S: new Float32Array(NB * 12), S9: -1,
@@ -196,7 +200,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   const tiltTo = (x, y, d) => Q3.setFromUnitVectors(Y, nrm.set(groundH(x - d, y) - groundH(x + d, y), 2 * d, groundH(x, y - d) - groundH(x, y + d)).normalize());
 
   // ---- what somebody's doing with themselves (p.pose, see docs/ROAM-API.md). WHOLE: takes the legs too. The rest go over the top of standing, walking or running
-  const WHOLE = { sit: 1, swim: 1, climb: 1, lie: 1, cower: 1, dance: 1, roll: 1, winded: 1 }, HANDS = { aim: 1, hold: 1, carry: 1, drink: 1, phone: 1, cuffed: 1, cap: 1, watch: 1, back: 1, scratch: 1, stretch: 1, play: 1, wave: 1, point: 1, haul: 1, door: 1 }, BARE = { swim: 1, climb: 1, roll: 1, cuffed: 1, carry: 1, aim: 1, hold: 1, drink: 1, phone: 1, play: 1, haul: 1 };
+  const WHOLE = { sit: 1, lean: 1, swim: 1, climb: 1, lie: 1, cower: 1, dance: 1, roll: 1, winded: 1 }, HANDS = { aim: 1, hold: 1, carry: 1, drink: 1, phone: 1, cuffed: 1, cap: 1, watch: 1, back: 1, scratch: 1, stretch: 1, play: 1, wave: 1, point: 1, haul: 1, door: 1 }, BARE = { swim: 1, climb: 1, roll: 1, cuffed: 1, carry: 1, aim: 1, hold: 1, drink: 1, phone: 1, play: 1, haul: 1 };
   const bump01 = (t, a, b) => t <= a || t >= b ? 0 : Math.sin((t - a) / (b - a) * Math.PI);
 
   // hands and arms, over whatever the legs are at. sw: the swing of the walk (0 standing). t in seconds; T: how far through it is (0-1), when it's something with an end
@@ -226,6 +230,9 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   function wholePose(pose, p, o, K, t, sd) {
     const T = p.body ? p.bodyT : p.poseT, st = K.stoop || 0;
     if (pose === 'sit') { const k = T === undefined ? 1 : ease(clamp(T, 0, 1)); leg(1, 1.5 * k, 1.5 * k, .1 * k, .02); leg(-1, 1.5 * k, 1.44 * k, .1 * k, .02); arm(1, .42 * k, .1, .25 + .72 * k, .2 * k); arm(-1, .42 * k, .1, .25 + .72 * k, .2 * k); set(B.CHEST, 0, .05 * Math.sin(t * .4 + sd), -.05 - st * .6); set(B.HEAD, 0, .35 * Math.sin(t * .37 + sd) * Math.max(0, Math.sin(t * .21 + sd)), st * .5); return .95 - .41 * k; }
+    if (pose === 'lean') {   // his back to a wall and one heel up on it. What the hands are at depends who it is
+      const c = clamp(o.seed * 3 - 1, -1, 1), s = o.seed < .5 ? 1 : -1, up = o.seed > .3, q = Math.sin(t * .31 + sd), prop = K.prop; leg(-s, .27, .02, .05, -.25); if (up) leg(s, .72, 1.42, .06, .2); else leg(s, .3, .1, .1, -.18); set(B.PEL, 0, 0, .05); set(B.CHEST, 0, .05 * c, .02 - st * .8); set(B.HEAD, 0, .4 * q * Math.max(0, Math.sin(t * .17 + sd)), st * .8 - .02 + (q > .9 ? .1 : 0));
+      if (prop === 'cig') idles('smoke', o, K, t, sd); else if (prop === 'phone') { arm(1, .5, .06, 1.82, .4); arm(-1, .3, .06, 1.2, .8); set(B.HEAD, 0, 0, st * .5 - .36); } else if (prop === 'cup') { const u = Math.max(0, Math.sin(t * .4 + sd) - .8); arm(1, .25 + u * 2.4, .1, 1.45 + u * 3, .3); arm(-1, -.1, .2, .5, .5); } else if (prop) { arm(1, .1, .16, .12); arm(-1, .3, .05, 1.2, .9); } else if (o.seed < .55) idles('fold', o, K, t, sd); else idles('pocket', o, K, t, sd); return .925; }
     if (pose === 'swim') {   // a doggy paddle: only the head out. Flailing about when he's done for (p.flail)
       const go = clamp(o.v / 22, 0, 1), lean = .22 + .86 * go; o.ph += (1.9 + 3.4 * go) * o.dt * (p.flail ? 2.2 : 1); const f = o.ph, a = Math.sin(f), b = Math.cos(f); o.lean = lean;
       if (p.flail) { arm(1, 2.5 + .45 * a, .5 + .3 * b, .4); arm(-1, 2.5 - .45 * a, .5 - .3 * b, .4); set(B.HEAD, .2 * a, .3 * b, .45); }
@@ -297,7 +304,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     else if (kind === 'behind') { arm(1, -.52, .1, .55, -.85); arm(-1, -.52, .1, .6, -.85); A[B.CHEST * 3 + 2] += .04; }
     else if (kind === 'chin') { arm(1, .74, .02, 2.15, .52); fist(1, 1.0, .3); arm(-1, .42 + bel, .02, 1.5, 1.15); A[B.HEAD * 3 + 2] -= .06; A[B.HEAD * 3] += .08 * q; }
     else if (kind === 'neck') { const u = Math.sin(t * 6) * .05; arm(1, 2.2, .85, 2.25 + u, .3); fist(1, .8); A[B.HEAD * 3 + 2] -= .16; A[B.HEAD * 3] += .12; }
-    else if (kind === 'smoke') { const u = clamp((Math.sin(t * .62 + sd) - .45) * 4, 0, 1), e = ease(u); arm(1, .22 + .52 * e, .14 + .1 * e, 1.0 + 1.22 * e, .2 + .42 * e); fist(1, .55, .8); wrist(1, .1, 0, .2 * e); arm(-1, .2, .02, 1.3, 1.0); A[B.HEAD * 3 + 2] += .04 * e + (Math.sin(t * .62 + sd - .9) > .8 ? .14 : 0); if (!u && Math.sin(t * .62 + sd - .9) > .75) o.puffOut = 1; }
+    else if (kind === 'smoke') { const u = clamp((Math.sin(t * .62 + sd) - .45) * 4, 0, 1), e = ease(u); arm(1, .22 + .52 * e, .14 + .1 * e, 1.0 + 1.22 * e, .2 + .42 * e); fist(1, .55, .8); wrist(1, .1, 0, .2 * e); arm(-1, .2, .02, 1.3, 1.0); A[B.HEAD * 3 + 2] += .04 * e + (Math.sin(t * .62 + sd - .9) > .8 ? .14 : 0); o.puffOut = !u && Math.sin(t * .62 + sd - .9) > .8 ? 1 : 0; }
   }
   // talking with his hands: a few beats of this and a few of that, bigger if he's shouting
   function talk(p, o, K, t, sd, hot, one) {
@@ -323,7 +330,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     // ---- the pose
     A.fill(0); const br = Math.sin(t * 1.7 + sd), st = K.stoop || 0; let shout = 0, lie = 0, hop0 = 0, tall = 0, lat = 0, shut = 0, sw = 0, brow = 0;
     const bagR = K.prop && K.prop !== 'phone' && K.prop !== 'cig', bagOut = K.prop === 'board' ? .34 : .16, busy = p.item || hands;
-    if (whole) { tall = wholePose(whole, p, o, K, t, sd); if (whole === 'lie') { lie = 1; shut = 1; } if (whole === 'swim' && p.flail) shout = 1; for (const s of [-1, 1]) fist(s, whole === 'climb' || whole === 'roll' ? 1.1 : whole === 'cower' ? .3 : whole === 'dance' ? .7 : .35); if (whole === 'cower') { shut = .8; brow = 1; } if (whole === 'sit') { const k = p.body ? p.bodyT ?? 1 : p.poseT ?? 1; for (const s of [-1, 1]) { arm(s, .5 * k, .06, .2 + .62 * k, .26 * k); wrist(s, .1, .5); } } if (whole === 'winded') shout = .5 + .4 * Math.sin(t * 6.4); if (whole === 'climb' && !tall) tall = .95; }
+    if (whole) { tall = wholePose(whole, p, o, K, t, sd); if (whole === 'lie') { lie = 1; shut = 1; } if (whole === 'swim' && p.flail) shout = 1; for (const s of [-1, 1]) if (whole !== 'lean') fist(s, whole === 'climb' || whole === 'roll' ? 1.1 : whole === 'cower' ? .3 : whole === 'dance' ? .7 : .35); if (whole === 'cower') { shut = .8; brow = 1; } if (whole === 'sit') { const k = p.body ? p.bodyT ?? 1 : p.poseT ?? 1; for (const s of [-1, 1]) { arm(s, .5 * k, .06, .2 + .62 * k, .26 * k); wrist(s, .1, .5); } } if (whole === 'lean') { fist(1, K.prop ? K.prop === 'cig' ? .55 : 1 : .5); if (say) shout = -1; } if (say && whole === 'sit') shout = -1; if (whole === 'winded') shout = .5 + .4 * Math.sin(t * 6.4); if (whole === 'climb' && !tall) tall = .95; }
     else if (key === 'go') {
       sw = go(p, o, K, t, dt, moved, dir, jump, full); tall = o.stepH; lat = o.lat; const run = o.r > .5;
       if (run && o.idle === 0 && !p.roam && !hands) { arm(1, 2.6 + .3 * Math.sin(t * 17), .35 + .3 * Math.sin(t * 13 + 1), .5); arm(-1, 2.6 + .3 * Math.sin(t * 15 + 2), .35 + .3 * Math.sin(t * 14), .5); fist(1, .1); fist(-1, .1); }   // run, arms in the air
@@ -358,7 +365,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     // ---- the face
     if (q < 2) {
       const at = p.lookAt || (!p.me && player && player !== p ? player : null); let ly = 0, lp = 0, on = 0; if (at && !lie && !fly) { const ax = at.x - p.x, ay = at.y - p.y, d = Math.hypot(ax, ay), a = wrap(Math.atan2(ay, ax) - o.yaw); if (d < (p.lookAt || say || angry ? 400 : 150 + 60 * Math.sin(t * .3 + sd)) && Math.abs(a) < 1.6) { on = 1; ly = -clamp(a, -1.05, 1.05); lp = clamp((groundH(at.x, at.y) - groundH(p.x, p.y)) / Math.max(30, d), -.4, .4); } }
-      if (!on && base === 'stand' && !(K.prop === 'phone')) { const n = Math.floor(t * .28 + sd), h = hash(n * 5 + o.i, 17); ly = h < .45 ? 0 : (h - .72) * 2.6; } if (hands === 'aim' || whole && whole !== 'sit' || key === 'go' && o.r > .5) ly = 0; const g = Math.min(1, dt * 5); o.look += (ly - o.look) * g; o.lookP += (lp - o.lookP) * g;
+      if (!on && base === 'stand' && !(K.prop === 'phone')) { const n = Math.floor(t * .28 + sd), h = hash(n * 5 + o.i, 17); ly = h < .45 ? 0 : (h - .72) * 2.6; } if (hands === 'aim' || whole && whole !== 'sit' && whole !== 'lean' || key === 'go' && o.r > .5) ly = 0; const g = Math.min(1, dt * 5); o.look += (ly - o.look) * g; o.lookP += (lp - o.lookP) * g;
       A[B.HEAD * 3 + 1] += o.look * .72; A[B.CHEST * 3 + 1] += o.look * .12; A[B.HEAD * 3 + 2] += o.lookP; const bt = t * (.19 + .1 * o.seed) + o.seed * 9, bl = bt - Math.floor(bt), sac = hash(Math.floor(t * 1.7 + sd * 4), o.i); o.gx = clamp((ly - o.look) * -.6 + (sac - .5) * (on ? .08 : .3), -.4, .4); o.gy = (hash(Math.floor(t * 1.3 + sd), o.i + 9) - .55) * .14 + (K.prop === 'phone' && !walking ? -.25 : 0);
       if (shout < 0) { const a = Math.sin(t * 13 + sd), b = Math.sin(t * 7.3 + sd * 2), c = Math.sin(t * 2.1 + sd); shout = clamp(.32 + .34 * a + .22 * b + .16 * c, 0, 1) * (/!/.test(p.say?.text || '') || angry ? 1 : .62); } if (p.mouth !== undefined && p.mouth !== null) shout = p.mouth; o.mouth += (Math.max(0, shout) - o.mouth) * Math.min(1, dt * 22);
       const lid = Math.max(shut, p.shutEyes ? 1 : 0, bl < .035 ? Math.sin(bl / .035 * Math.PI) : 0, o.gy < -.2 ? .4 : 0); set(B.JAW, 0, 0, -.3 * o.mouth); set(B.LDL, 0, 0, -.68 * lid - (brow < 0 ? .1 : brow > 0 ? -.08 : 0) + o.gy * .35); A.copyWithin(B.LDR * 3, B.LDL * 3, B.LDL * 3 + 3); set(B.BROW, 0, brow > 0 ? .0045 * brow : .0035 * brow, 0);
@@ -372,8 +379,30 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     const hgt = fly ? .95 : tall ? tall : lie ? .13 + (K.belly || 0) * (lie < 0) : Math.max(rc(B.THL, B.SHL), rc(B.THR, B.SHR)) + .117 + hop0 + (o.hop || 0);
     if (e < 1) { o.qt.copy(o.qf).slerp(Q, e); o.h = o.hf + (hgt - o.hf) * e; o.latc = o.latf + (lat - o.latf) * e; } else { o.qt.copy(Q); o.h = hgt; o.latc = lat; }
     bones(p, o, K, row, q, t, { key, walking, lie, fly, pose, whole });
+    if (o.puffOut && puff && o.d < 420 && t > (o.puffT || 0)) { o.puffT = t + .16; const S = o.S, w = B.HEAD * 12, X = .11, Y = 1.565; puff(S[w] * X + S[w + 1] * Y + S[w + 3], S[w + 8] * X + S[w + 9] * Y + S[w + 11], S[w + 4] * X + S[w + 5] * Y + S[w + 7] - groundH(p.x, p.y)); } if (idle !== 'smoke' && whole !== 'lean') o.puffOut = 0;
   }
   const PV = { key: '', walking: false };
+  // ---- on a bike (or a quad): Dezzie himself, in whatever he has on, where the racing game's rider would be. v: the bike's model, from buildCar
+  // (its rider says where the seat, the pegs and the grips are: real/bikes.js). Null, or anything with a roof: he's not out there to be seen
+  const RD = { x: 0, y: 0, z: 0, me: true, body: null }, hipW = new THREE.Vector3(), sclW = new THREE.Vector3(), hd = new THREE.Vector3();
+  function ride(p, v, c) {
+    const o = rigOf.get(p); if (!o) return; const r = v && c && (v.rider && v.rider.seat ? v.rider : c.parts && c.parts.sat), m = r && r.seat && c && c.driver === 'dezzie' ? r.mesh : null; if (!m) { if (o.bike) { o.bike = null; o.key = ''; } return; } if (o.bike !== v) { o.bike = v; o.sat = r; o.car = c; o.key = ''; } m.visible = false;
+  }
+  // an arm whose fist goes to a spot (metres from the shoulder, in the chest's own frame)
+  function grab(s, x, y, z) { const a = .28, b = .335, D = clamp(Math.hypot(x, y, z), .2, a + b - .004), f = Math.asin(clamp(x / D, -1, 1)), be = Math.acos(clamp((a * a + D * D - b * b) / (2 * a * D), -1, 1)), el = Math.PI - Math.acos(clamp((a * a + b * b - D * D) / (2 * a * b), -1, 1)); set(s < 0 ? B.ARL : B.ARR, Math.atan2(-z, -y), 0, f - be); set(s < 0 ? B.FOL : B.FOR, 0, 0, el); fist(s, 1.4); }
+  function riding(p, o, row, t, dt, q) {
+    const m = o.sat.mesh, c = o.car, S = o.sat.seat, K = o.K, s = o.s; m.updateWorldMatrix(true, false); m.matrixWorld.decompose(hipW, o.qt, sclW); const u = sclW.x / s, go = Math.min(1, Math.abs(c.speed || 0) / 500), tk = o.tuck = (o.tuck || 0) + ((c.boosting ? 1 : 0) - (o.tuck || 0)) * Math.min(1, dt * 4), ln = (S.a0 + S.a1) * .62 + .1 * go + .4 * tk; hipW.set(S.hip[0], S.hip[1], S.hip[2]).applyMatrix4(m.matrixWorld);
+    A.fill(0); const st = K.stoop || 0, bump = .012 * go * Math.sin(t * 21); set(B.CHEST, 0, 0, -ln + bump); set(B.HEAD, 0, clamp(-(c.steer || 0) * .3, -.4, .4), ln * .75 + .06 - bump);
+    // where the shoulders have got to, leaning like that: up the back in two bends, the same ones as in bones()
+    const P = o.pv, a1 = -ln * .5, c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(-ln), s2 = Math.sin(-ln), ax = P[B.ABD][0], ay = P[B.ABD][1] - .95, bx = P[B.CHEST][0] - P[B.ABD][0], by = P[B.CHEST][1] - P[B.ABD][1], dx = P[B.ARR][0] - P[B.CHEST][0], dy = P[B.ARR][1] - P[B.CHEST][1], sx = ax + bx * c1 - by * s1 + dx * c2 - dy * s2, sy = ay + bx * s1 + by * c1 + dx * s2 + dy * c2, tn = -(c.steer || 0) * (c.bike ? .4 - .3 * Math.min(1, Math.abs(c.speed || 0) / 300) : .45) * S.turn, ct = Math.cos(tn), sn = Math.sin(tn);
+    for (const k of [-1, 1]) {
+      const H = k < 0 && S.handL || S.hand, hz = k < 0 && S.handL ? H[2] : H[2] * k, gx = S.piv[0] + (H[0] - S.piv[0]) * ct + hz * sn, gz = -(H[0] - S.piv[0]) * sn + hz * ct, X = (gx - S.hip[0]) * u - sx, Yy = (H[1] - S.hip[1]) * u + .015 - sy, Zz = (gz - S.hip[2]) * u - k * P[B.ARR][2]; grab(k, X * c2 + Yy * s2, -X * s2 + Yy * c2, Zz);
+      const F = k < 0 && S.footL || S.foot, fz = ((k < 0 && S.footL ? F[2] : F[2] * k) - S.hip[2]) * u; reach(k, (F[0] - S.hip[0]) * u - .05, (S.hip[1] - F[1]) * u - .06, Math.atan((Math.abs(fz) - .088) / .5) + (S.knee || 0) * .25, -.1, 0, -k * .15);
+    }
+    { const l = A[B.THR * 3 + 2]; set(B.SKF, 0, 0, l * .9); set(B.SKB, 0, 0, l * .3); } const bt = t * .23, bl = bt - Math.floor(bt); set(B.LDL, 0, 0, -.68 * (bl < .035 ? Math.sin(bl / .035 * Math.PI) : .2)); A.copyWithin(B.LDR * 3, B.LDL * 3, B.LDL * 3 + 3);
+    if (p.up > 0 || c.arm > 0) { arm(-1, 2.5, .5, .4 + .3 * Math.sin(t * 14)); fist(-1, .1); }
+    o.cur.set(A); o.latc = 0; o.gx = clamp((c.steer || 0) * .25, -.3, .3); o.gy = 0; RD.x = hipW.x; RD.y = hipW.z; RD.z = 0; RD.item = p.item; RD.lost = p.lost; o.h = (hipW.y - groundH(RD.x, RD.y)) / s; bones(RD, o, K, row, q, t, PV);
+  }
   // ---- bones to matrices. Each one's S takes a point of the body at rest straight to where it is in the world
   function bones(p, o, K, row, q, t, W) {
     const S = o.S, E1 = o.cur, pv = o.pv, s = o.s, gy = groundH(p.x, p.y) + p.z, z = o.qt, xx = z.x * 2, yy = z.y * 2, zz = z.z * 2, lost = p.lost, far = q === 2;
@@ -410,13 +439,13 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   function sync(now, peds, sheep, cows, { cams = [], player = null } = {}) {
     if (peds.length !== rig.length || peds !== who && rigOf.get(peds[0]) !== rig[0]) reset(peds, cows); setTier(clamp(tier() | 0, 0, 3)); old.sync(now, NOBODY, sheep, cows, { cams, player });
     const t = now / 1000, dt = lastNow ? clamp((now - lastNow) / 1000, 0, .1) : 0; lastNow = now; frame++; if (frame > 1e15) frame = 1;
-    for (let c = 0; c < Math.min(40, rig.length); c++) { const k = checkAt++ % rig.length, p = peds[k], o = rig[k]; if (p.kind !== o.kind || p.outfit !== o.outfit || p.gang !== o.gang || p.unit !== o.unit) wear(o, p); }   // (somebody's changed: a few looked at each frame)
-    L.length = 0; for (let i = 0; i < rig.length; i++) { const p = peds[i], o = rig[i]; let best = 1e9; if (!p.gone) { if (!cams.length) best = 100; for (const c of cams) { const e = c.matrixWorld.elements, ax = p.x - e[12], az = p.y - e[14], d = Math.hypot(ax, az), h = Math.hypot(e[8], e[10]) || 1; if (d < 130 || d < maxDist && (ax * -e[8] + az * -e[10]) / h > .42 * d) { const f = d * (c.fov || 60) / 62; if (f < best) best = f; } } } if (best < 1e8) { o.d = p.me ? 0 : best; L.push(o); } else { o.x = p.x; o.y = p.y; o.key = ''; o.last = t; } }
+    for (let c = 0; c < Math.min(40, rig.length); c++) { const k = checkAt++ % rig.length, p = peds[k], o = rig[k]; if (p.kind !== o.kind || p.outfit !== o.outfit || p.gang !== o.gang || p.unit !== o.unit || p.w && (p.w.hat || null) !== o.lid) wear(o, p); }   // (somebody's changed: a few looked at each frame)
+    L.length = 0; for (let i = 0; i < rig.length; i++) { const p = peds[i], o = rig[i]; let best = 1e9; if (o.bike) best = 1; else if (!p.gone) { if (!cams.length) best = 100; for (const c of cams) { const e = c.matrixWorld.elements, ax = p.x - e[12], az = p.y - e[14], d = Math.hypot(ax, az), h = Math.hypot(e[8], e[10]) || 1; if (d < 130 || d < maxDist && (ax * -e[8] + az * -e[10]) / h > .42 * d) { const f = d * (c.fov || 60) / 62; if (f < best) best = f; } } } if (best < 1e8) { o.d = p.me ? 0 : best; L.push(o); } else { o.x = p.x; o.y = p.y; o.key = ''; o.last = t; } }
     L.sort((a, b) => a.d - b.d); let nN = T.n[0], nM = T.n[1], bN = 1, bM = 2, bF = 7; if (fresh > 0) { fresh--; bN = 3; bM = 12; bF = 200; } for (const P of pools) P.top = 0; stats.near = stats.mid = stats.far = 0;
     // who's drawn how. (somebody who has a place at one distance keeps it a bit longer than somebody who'd have to be built)
     for (let i = 0; i < L.length; i++) { const o = L[i]; o.q = -1; let q = 2; if (nN > 0 && (o.d < T.d[0] || has(o, 0) && o.d < T.d[0] * 1.12)) { q = 0; nN--; } else if (nM > 0 && (o.d < T.d[1] || has(o, 1) && o.d < T.d[1] * 1.1)) { q = 1; nM--; } o.want = q; if (has(o, q)) { o.q = q; pools[q].used[o.at[q]] = frame; } }
     for (let i = 0; i < L.length; i++) { const o = L[i]; if (o.q >= 0) continue; const q = o.want, any = has(o, 2) ? 2 : has(o, 1) ? 1 : has(o, 0) ? 0 : -1; let ok = false; if (q === 0 && (bN > 0 || o.i === 0 && any < 0)) { bN--; ok = build(o, 0); } else if (q === 1 && bM > 0) { bM--; ok = build(o, 1); } else if (q === 2 && (bF > 0 || any < 0)) { bF--; ok = build(o, 2); } if (ok) o.q = q; else if (any >= 0) { o.q = any; pools[any].used[o.at[any]] = frame; } else if (build(o, 2)) o.q = 2; }
-    let n = 0; const seen = shown, gone = spare; gone.fill(0); for (let i = 0; i < L.length; i++) { const o = L[i]; if (o.q < 0) continue; const P = pools[o.q], k = o.at[o.q], row = P.base + k; if (k + 1 > P.top) P.top = k + 1; gone[row] = 1; n++; stats[o.q ? o.q === 1 ? 'mid' : 'far' : 'near']++; if (seen[row] !== o) { paint(o, row); seen[row] = o; o.fresh = 1; } if (o.q === 2 && !o.fresh && o.d > 1300 && (frame + o.i) & 1 && dt < .05) continue; const step = o.last && t - o.last < .5 ? Math.min(.1, t - o.last) : dt; o.last = t; o.fresh = 0; person(o.p = peds[o.i], o, row, t, step, player, o.q); }
+    let n = 0; const seen = shown, gone = spare; gone.fill(0); for (let i = 0; i < L.length; i++) { const o = L[i]; if (o.q < 0) continue; const P = pools[o.q], k = o.at[o.q], row = P.base + k; if (k + 1 > P.top) P.top = k + 1; gone[row] = 1; n++; stats[o.q ? o.q === 1 ? 'mid' : 'far' : 'near']++; if (seen[row] !== o) { paint(o, row); seen[row] = o; o.fresh = 1; } if (o.q === 2 && !o.fresh && o.d > 1300 && (frame + o.i) & 1 && dt < .05) continue; const step = o.last && t - o.last < .5 ? Math.min(.1, t - o.last) : dt; o.last = t; o.fresh = 0; if (o.bike) { riding(o.p = peds[o.i], o, row, t, step, o.q); continue; } person(o.p = peds[o.i], o, row, t, step, player, o.q); }
     for (let r = 0; r < rows; r++) if (!gone[r] && seen[r]) { data.fill(0, r * TW * 4, (r * TW + NB * 3) * 4); seen[r] = null; }
     for (const P of pools) { P.mesh.visible = P.top > 0; P.g.setDrawRange(0, P.top * P.I); } uBones.value.needsUpdate = true; stats.drawnPeople = n;
   }
@@ -424,5 +453,5 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   const M9 = b => { const i = B[b]; return i === undefined ? -1 : i; };
   function boneOf(p, name, M) { const o = rigOf.get(p), b = M9(name); if (!o || b < 0 || o.grip.seen < lastNow / 1000 - .2) return null; const S = o.S, w = b * 12, P = o.pv[b], e = M.elements; for (let r = 0; r < 3; r++) { e[r] = S[w + r * 4]; e[4 + r] = S[w + r * 4 + 1]; e[8 + r] = S[w + r * 4 + 2]; e[12 + r] = S[w + r * 4] * P[0] + S[w + r * 4 + 1] * P[1] + S[w + r * 4 + 2] * P[2] + S[w + r * 4 + 3]; } e[3] = e[7] = e[11] = 0; e[15] = 1; return M; }
   function dispose() { for (const P of pools) P.g.dispose(); if (uBones.value) uBones.value.dispose(); mat.dispose(); dmat.dispose(); art.dispose(); cloth.dispose(); face.dispose(); old.dispose(); }
-  return { group, reset, sync, gripOf: p => rigOf.get(p)?.grip, wardrobeOf: p => rigOf.get(p)?.K, boneOf, jointOf: (p, name) => rigOf.get(p)?.pv[M9(name)], dispose, stats, texture: art, rigOf, material: mat };
+  return { group, reset, sync, ride, gripOf: p => rigOf.get(p)?.grip, wardrobeOf: p => rigOf.get(p)?.K, boneOf, jointOf: (p, name) => rigOf.get(p)?.pv[M9(name)], dispose, stats, texture: art, rigOf, material: mat };
 }

@@ -4718,7 +4718,7 @@ const BLOOD = /[?&]blood=0/.test(location.search) ? null : makeBlood({ THREE, ha
 
 // Donegal: 3D people, cows and sheep (?people=0 puts the old drawings back). Cape Town keeps its sprites, gulls and penguins.
 const CREAT0 = (!THEME.sea || CAPE) && !/[?&]people=0/.test(location.search) ? makeCreatures({ THREE, hash, groundH, sunDir: SUN_DIR, anisotropy: Math.min(4, ANISO), crew: CAPE && CAPE.CAPE_CREW }) : null;
-const CREAT = LOOKS && CREAT0 ? LOOKS.makePeople({ THREE, hash, groundH, sunDir: SUN_DIR, anisotropy: Math.min(4, ANISO), old: CREAT0, tier: () => QL }) : CREAT0;
+const CREAT = LOOKS && CREAT0 ? LOOKS.makePeople({ THREE, hash, groundH, sunDir: SUN_DIR, anisotropy: Math.min(4, ANISO), old: CREAT0, tier: () => QL, puff: (x, y, h) => puff(x, y, 1, 'rgba(222,226,230,.4)', 8, 2.4, 1.5, 0, 'puff', h) }) : CREAT0;
 if (CREAT) { scene.add(CREAT.group); sheepBody.visible = sheepDark.visible = false; }
 
 // per-race objects, rebuilt by newRace()
@@ -4801,6 +4801,7 @@ function sync3D() {
     else v.sh.visible = !sun.castShadow;
   }
   if (R.ghost) syncGhost();
+  if (ROAM && CREAT && CREAT.ride) CREAT.ride(ROAM.me, ROAM.car && R.cars.get(ROAM.car), ROAM.car);
   if (CREAT) CREAT.sync(now, peds, sheep, cows, { cams: TWO ? VIEWS.map(v => v.cam) : [camera], player });
   else {
   peds.forEach((p, i) => {

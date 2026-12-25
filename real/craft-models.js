@@ -4,6 +4,7 @@
 // makeCraft(THREE, tools, tex) returns { kind: (L, addWheel, c) => { arm, tail } }, to go in the engine's table of models.
 // Frames are the cars': +x forward, +y up, +z right. Wheels stand on y = 0; for a boat y = 0 is the waterline.
 // Things that turn are left on the car as c.parts = { prop, disc, rotor, rdisc, blue: [...] }: game/craft.js turns them.
+import { SEATS } from './seats.js';
 export function makeCraft(THREE, T) {
   const { Kit, place, box, ball, tube, rbox, bar, person, people, wheel, carMat } = T, PI = Math.PI, V2 = (x, y) => new THREE.Vector2(x, y);
 
@@ -45,7 +46,8 @@ export function makeCraft(THREE, T) {
   const rail = (K, L, B, G, y, r, c, o, n = 12) => { for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = -1 + 2 * i / n, b = -1 + 2 * (i + 1) / n; K.put(bar([a * L / 2, G(a) + y, s * B(a)], [b * L / 2, G(b) + y, s * B(b)], r, r, 6), c, o); } };
   // somebody sitting where ye can see all of them
   function sitter(K, who, x, y, z, k = 1.3, wh = [6, 3], knee = 5) {
-    if (!who) return; const Q = new Kit(); person(Q, 0, 0, 0, Object.assign({ wheel: wh, nowheel: true }, who));
+    if (!who) return; if (who.empty) { const P = (a, b, c) => [x + a * k, y + b * k, z + c * k]; K.sat = { hip: P(-0.6, 0.5, 0), a0: 0, a1: 0.12, hand: P(wh[0] - 0.4, wh[1] + 0.2, 1.9), handL: P(wh[0] - 0.4, wh[1] + 0.2, -1.9), foot: P(knee + 0.9, -5.4, 2), footL: P(knee + 0.9, -5.4, -2), knee: 0.15, piv: [0, 0], turn: 0 }; return; }
+    const Q = new Kit(); person(Q, 0, 0, 0, Object.assign({ wheel: wh, nowheel: true }, who));
     for (const s of [-1, 1]) { Q.put(bar([-0.6, 0.4, s * 1.7], [knee, 0.9, s * 2], 1.35, 1.1, 7), '#3b4046', { g: 0.05 }); Q.put(bar([knee, 0.9, s * 2], [knee + 0.7, -5, s * 2], 1.05, 0.8, 7), '#3b4046', { g: 0.05 }); Q.put(place(rbox(3, 1.3, 1.6, 0.5), knee + 1.5, -5.4, s * 2), '#1b1a19', { g: 0.3 }); }
     for (let i = 0; i < Q.p.length; i += 3) { K.p.push(Q.p[i] * k + x, Q.p[i + 1] * k + y, Q.p[i + 2] * k + z); K.n.push(Q.n[i], Q.n[i + 1], Q.n[i + 2]); } K.t.push(...Q.t); K.c.push(...Q.c); K.m.push(...Q.m);
   }
@@ -173,14 +175,14 @@ export function makeCraft(THREE, T) {
   // ================================================================ build
   const cache = {}, mats = {}, wheels = {}, bulb = new THREE.SphereGeometry(2, 10, 8), tail = new THREE.CircleGeometry(1, 40).rotateX(-PI / 2);
   const wheelGeo = (R, w) => wheels[R + '/' + w] ||= wheel(R, w, T.rim, { lip: '#8a9096', dish: 0.8, dish2: 1, n: 20 }).geo();
-  const out = {};
+  const out = {}, SIT = { currach: 1, trawler: 1, speedboat: 1, gyro: 1, duster: 1, scooter: 1, trolley: 1 };   // (the ones where ye can see all of him)
   for (const n of Object.keys(MAKE)) out[n] = (L, add, c = {}) => {
-    const d = c.driver === 'nobody' ? '' : people[c.driver] ? c.driver : n === 'asu' ? 'garda' : 'local0', key = n + '~' + d + '~' + (c.paint || ''), mat = mats[n] ||= carMat();
-    if (!cache[key]) { const K = new Kit(), B = board(); K.solid = 1; const q = MAKE[n](K, B, d ? people[d] : null, c.paint); cache[key] = Object.assign(q, { body: K.geo(), signs: B.geo() }); }
+    const own = SEATS.on && c.player && c.driver === 'dezzie' && SIT[n], d = own ? 'empty' : c.driver === 'nobody' ? '' : people[c.driver] ? c.driver : n === 'asu' ? 'garda' : 'local0', key = n + '~' + d + '~' + (c.paint || ''), mat = mats[n] ||= carMat();
+    if (!cache[key]) { const K = new Kit(), B = board(); K.solid = 1; const q = MAKE[n](K, B, own ? { empty: true } : d ? people[d] : null, c.paint); cache[key] = Object.assign(q, { sat: K.sat, body: K.geo(), signs: B.geo() }); }
     const G = cache[key], m = new THREE.Mesh(G.body, mat); m.receiveShadow = true; L.add(m); if (G.signs) { const s = new THREE.Mesh(G.signs, signMat); s.receiveShadow = true; L.add(s); }
     if (G.glass) { const g = new THREE.Mesh(G.glass, glassMat); g.renderOrder = 2; L.add(g); }
     for (const [x, R, z, w, front] of G.wheels || []) for (const k of z ? [-1, 1] : [1]) { const W = new THREE.Mesh(wheelGeo(R, w), mat); W.receiveShadow = true; W.position.set(x, R, z * k); if (k < 0) W.scale.z = -1; add(W, !!front); }
-    const P = c.parts = {};
+    const P = c.parts = {}; if (own && G.sat) { P.sat = { mesh: new THREE.Object3D(), seat: G.sat }; L.add(P.sat.mesh); }
     if (G.prop) { const [g, x, y, z, r] = G.prop, p = P.prop = new THREE.Mesh(g, mat); p.position.set(x, y, z); L.add(p); const b = P.disc = new THREE.Mesh(tail, blurMat); b.rotation.z = PI / 2; b.scale.setScalar(r); b.position.set(x, y, z); b.renderOrder = 3; L.add(b); b.visible = false; }
     if (G.rotor) { const [g, x, y, z, r] = G.rotor, p = P.rotor = new THREE.Mesh(g, mat); p.position.set(x, y, z); p.rotation.z = -0.07; L.add(p); const b = P.rdisc = new THREE.Mesh(tail, blurMat); b.scale.setScalar(r); b.position.set(x, y, z); b.rotation.z = 0.07; b.renderOrder = 3; L.add(b); b.visible = false; }
     if (G.blue) P.blue = G.blue.map(([x, y, z], i) => { const b = new THREE.Mesh(bulb, lamp('#2450a0')); b.position.set(x, y, z); b.scale.set(1.3, 1, 1.6); b.userData.k = i; L.add(b); return b; });
