@@ -40,7 +40,7 @@ export function makeMoves(R) {
     return f.base + (two ? hw - 16 : hw - 5) + Math.min(rise - 5, w * 0.34) * (1 - Math.min(1, Math.abs(u - a - w / 2) / (w / 2)));
   }
   // the shape of a car from the side: how high it is at eleven places from tail to nose, found once for each kind by dropping a line on it
-  const SHAPES = new Map(), ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), rv = new THREE.Vector3();
+  const SHAPES = new Map(), ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), rv = new THREE.Vector3(); ray.camera = new THREE.PerspectiveCamera();   // (lamps are sprites: they ask)
   function shapeOf(c) {
     const k = c.type + (c.garda ? 'g' : ''); let q = SHAPES.get(k); if (q) return q; const v = G.R.cars.get(c); if (!v || c.dead) return null; const rider = v.rider && v.rider.mesh, was = v.G.visible; q = []; v.G.updateMatrixWorld(true);
     for (let i = 0; i < 11; i++) { let h = 0; for (const z of [-0.45, 0, 0.45]) { ray.set(rv.set((i / 10 - 0.5) * c.len * 0.94, 90, z * c.wid * 0.8).applyMatrix4(v.G.matrixWorld), DOWN); ray.far = 120; for (const t of ray.intersectObject(v.L, true)) { let o = t.object, skip = false; while (o) { if (o === rider) skip = true; o = o.parent; } if (!skip) { h = Math.max(h, t.point.y - v.G.position.y); break; } } } q.push(h); }

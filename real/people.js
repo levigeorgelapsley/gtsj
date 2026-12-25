@@ -405,7 +405,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   // an arm whose fist goes to a spot (metres from the shoulder, in the chest's own frame)
   function grab(s, x, y, z) { const a = .28, b = .335, D = clamp(Math.hypot(x, y, z), .2, a + b - .004), f = Math.asin(clamp(x / D, -1, 1)), be = Math.acos(clamp((a * a + D * D - b * b) / (2 * a * D), -1, 1)), el = Math.PI - Math.acos(clamp((a * a + b * b - D * D) / (2 * a * b), -1, 1)); set(s < 0 ? B.ARL : B.ARR, Math.atan2(-z, -y), 0, f - be); set(s < 0 ? B.FOL : B.FOR, 0, 0, el); fist(s, 1.4); }
   function riding(p, o, row, t, dt, q) {
-    const m = o.sat.mesh, c = o.car, S = o.sat.seat, K = o.K, s = o.s; m.updateWorldMatrix(true, false); m.matrixWorld.decompose(hipW, o.qt, sclW); const u = sclW.x / s, go = Math.min(1, Math.abs(c.speed || 0) / 500), tk = o.tuck = (o.tuck || 0) + ((c.boosting ? 1 : 0) - (o.tuck || 0)) * Math.min(1, dt * 4), ln = (S.a0 + S.a1) * .62 + .1 * go + .4 * tk; hipW.set(S.hip[0], S.hip[1], S.hip[2]).applyMatrix4(m.matrixWorld);
+    const m = o.sat.mesh, c = o.car, S = o.sat.seat, K = o.K, s = o.s; m.updateWorldMatrix(true, false); m.matrixWorld.decompose(hipW, o.qt, sclW); const u = sclW.x / s, go = Math.min(1, Math.abs(c.speed || 0) / 500), tk = o.tuck = (o.tuck || 0) + ((c.boosting ? 1 : 0) - (o.tuck || 0)) * Math.min(1, dt * 4), ln = (S.a0 + S.a1) * .62 + .1 * go + .4 * tk + (p.slump ? .42 : 0); hipW.set(S.hip[0], S.hip[1], S.hip[2]).applyMatrix4(m.matrixWorld);
     A.fill(0); const st = K.stoop || 0, bump = .012 * go * Math.sin(t * 21); set(B.CHEST, 0, 0, -ln + bump); set(B.HEAD, 0, clamp(-(c.steer || 0) * .3, -.4, .4), ln * .75 + .06 - bump);
     // where the shoulders have got to, leaning like that: up the back in two bends, the same ones as in bones()
     const P = o.pv, a1 = -ln * .5, c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(-ln), s2 = Math.sin(-ln), ax = P[B.ABD][0], ay = P[B.ABD][1] - .95, bx = P[B.CHEST][0] - P[B.ABD][0], by = P[B.CHEST][1] - P[B.ABD][1], dx = P[B.ARR][0] - P[B.CHEST][0], dy = P[B.ARR][1] - P[B.CHEST][1], sx = ax + bx * c1 - by * s1 + dx * c2 - dy * s2, sy = ay + bx * s1 + by * c1 + dx * s2 + dy * c2, tn = -(c.steer || 0) * (c.bike ? .4 - .3 * Math.min(1, Math.abs(c.speed || 0) / 300) : .45) * S.turn, ct = Math.cos(tn), sn = Math.sin(tn);
@@ -414,7 +414,8 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
       const F = k < 0 && S.footL || S.foot, fz = ((k < 0 && S.footL ? F[2] : F[2] * k) - S.hip[2]) * u; reach(k, (F[0] - S.hip[0]) * u - .05, (S.hip[1] - F[1]) * u - .06, Math.atan((Math.abs(fz) - .088) / .5) + (S.knee || 0) * .25, -.1, 0, -k * .15);
     }
     { const l = A[B.THR * 3 + 2]; set(B.SKF, 0, 0, l * .9); set(B.SKB, 0, 0, l * .3); } const bt = t * .23, bl = bt - Math.floor(bt); set(B.LDL, 0, 0, -.68 * (bl < .035 ? Math.sin(bl / .035 * Math.PI) : .2)); A.copyWithin(B.LDR * 3, B.LDL * 3, B.LDL * 3 + 3);
-    if (p.up > 0 || c.arm > 0) { arm(-1, 2.5, .5, .4 + .3 * Math.sin(t * 14)); fist(-1, .1); }
+    if (p.slump) { for (const k of [-1, 1]) { arm(k, .5 + ln, .12, .25); fist(k, .5); } set(B.HEAD, .2, .3, -.5); set(B.LDL, 0, 0, -.68); set(B.LDR, 0, 0, -.68); }
+    else if (p.up > 0 || c.arm > 0) { arm(-1, 2.5, .5, .4 + .3 * Math.sin(t * 14)); fist(-1, .1); }
     o.cur.set(A); o.latc = 0; o.gx = clamp((c.steer || 0) * .25, -.3, .3); o.gy = 0; RD.x = hipW.x; RD.y = hipW.z; RD.z = 0; RD.item = p.item; RD.lost = p.lost; RD.gore = p.gore; o.h = (hipW.y - groundH(RD.x, RD.y)) / s; bones(RD, o, K, row, q, t, PV);
   }
   // ---- bones to matrices. Each one's S takes a point of the body at rest straight to where it is in the world
