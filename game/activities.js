@@ -149,6 +149,10 @@ export function makeActivities(R) {
     },
     pad(hit, down1) { if (R.car && down1(12)) { toggle(); return true; } if (cur?.fire && R.car && hit('horn')) { cur.fire(); return true; } return false; },
     use() { if (cur) return !!(cur.use && !R.car && cur.use()); const s = starter(); if (!s) return false; if (R.stars && !s.wanted) { R.HUD.note('Lose the guards first', '#ff9a8a'); return true; } s.run(); return true; },
+    percent() {   // how much of it all he has done, 0 to 1 (the book's "Odd jobs and larks")
+      const s = sv(), of = [[s.jumps.length, RAMPS().length], [s.caps.length, A.mad?.length], [s.wells.length, A.wells?.length], [s.gnomes.length, A.gnomes?.length], [Object.values(s.races).filter(r => r.won).length, A.races?.length]].filter(p => p[1]);
+      return of.length ? of.reduce((a, p) => a + Math.min(1, p[0] / p[1]), 0) / of.length : null;
+    },
     attack() { return !!(cur && cur.noDig); },
     solid(p, r) { for (const s of subs) s.solid?.(p, r); },
     hint() {

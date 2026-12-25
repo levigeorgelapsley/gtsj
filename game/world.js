@@ -40,7 +40,7 @@ export function makeWorld(R) {
   const tall = (p, i) => { const [a, b] = TALL[p.kind] || [1.72, 0.16]; return (a + hash(i * 31 + 2, Math.round((p.speed || 30) * 977)) * b) * 17.2; };
   const pose = (p, q) => { const w = p.w; if (w.pose !== q) { w.pose = q; p.pose = q || undefined; p.poseT = 0; } };
   function clean(p) { const w = p.w; if (p.fighting) R.combat?.calm?.(p); Object.assign(w, { sc: null, goal: null, way: null, foe: null, upT: 0, cow: 0, film: 0, rest: 0, hat: null, held: null, sway: 0, after: 0, hurt: 0, sp: 0, stuck: 0, fled: false, lift: 0 }); pose(p, null); p.up = 0; p.flee = 0; p.angry = 0; p.face = undefined; p.lie = undefined; }
-  function place(p, x, y, face) { p.gone = false; p.state = 'walk'; p.x = x; p.y = y; p.z = 0; p.vx = p.vy = p.vz = 0; p.rot = 0; p.wait = 1; p.say = null; p.jump = 0; p.hits = 0; p.w.hits = 0; p.w.st = 'walk'; if (face !== undefined) { p.face = face; p.w.yaw = p.w.dir = face; } }
+  function place(p, x, y, face) { p.gone = false; p.state = 'walk'; p.x = x; p.y = y; p.z = 0; p.vx = p.vy = p.vz = 0; p.rot = 0; p.wait = 1; p.say = null; p.jump = 0; p.hits = 0; p.w.hits = 0; p.robbed = false; p.w.st = 'walk'; if (face !== undefined) { p.face = face; p.w.yaw = p.w.dir = face; } }
   function away(p) { clean(p); p.gone = true; p.x = p.y = GONE; p.state = 'walk'; p.z = 0; p.wait = 1; p.say = null; }
   const free = (p, gone) => { if (gone) away(p); else { const h = p.w.hat; clean(p); p.w.hat = h && p.gang ? h : null; } };
   const vis = (x, y) => { const d = Math.hypot(x - hero.x, y - hero.y); return d < 420 || d < 1900 && R.seenByCam(x, y); };

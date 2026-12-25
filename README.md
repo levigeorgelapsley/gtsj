@@ -16,7 +16,10 @@ To play it, open `index.html` through any web server.
 | Buy chips, horn | E, H | A, X |
 | Map, pause, mute | M, P, N | Back, Start, right stick click |
 
-Seven jobs, twenty lost bingo dabbers, five stars' worth of guards. Lose the guards by keeping out of sight, or with a
+The full list of controls (weapons, crouching, work, touch) is under the title screen's help and on the pause screen.
+
+Seven jobs, over thirty places to go, eight buildings ye can walk into, fifteen or so kinds of odd job, races and larks, property to buy,
+daft weapons, crews with a grudge, day, night and weather, boats and light aircraft, twenty lost bingo dabbers, five stars' worth of guards. Lose the guards by keeping out of sight, or with a
 respray at Wee Hughie's. Progress is kept in the browser (`gtsj.save`).
 
 ## How it's put together
@@ -28,6 +31,9 @@ games differ, that file asks `ROAM` first. The rest is in `game/`:
 - `story.js`: the jobs, as plain lists of steps, plus the chipper and the garage
 - `roamhud.js`: radar, big map and everything else on the screen
 - `graph.js`: the road network and route finding
+- `places.js` (the map beyond the villages), `clock.js` + `weather.js`, `moves.js` (on foot), `combat.js`, `craft.js` (damage, tyres, boats, aircraft),
+  `interiors.js` + `rooms.js`, `economy.js` + `eco*.js`, `garda.js` + `gardakit.js`, `world.js` + `world*.js` (people, traffic, crews, events),
+  `activities.js` + `act-*.js` (odd jobs, races, larks). How they plug into `roam.js` is in `docs/ROAM-API.md`.
 
 `tools/roam-test.js` has test scripts that play the game faster than real time (needs `?debug=1`).
 

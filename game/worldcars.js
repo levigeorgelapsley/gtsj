@@ -50,7 +50,7 @@ export function makeCars(R, W) {
     const jolt = c.wx === undefined ? 0 : Math.hypot(c.vx - c.wx, c.vy - c.wy); c.wx = c.vx; c.wy = c.vy;
     if (jolt > 55 && R.car && !(c.crossT > 0) && Math.hypot(c.x - R.car.x, c.y - R.car.y) < (c.len + R.car.len) / 2 + 26) crash(c, jolt); if (c.crossT > 0) c.crossT -= dt;
     if (c.back > 0) { c.back -= dt; return { up: false, down: true, steer: -f.steer, hand: false, boost: false }; }
-    c.seeT -= dt; if (c.seeT <= 0) { c.seeT = 0.1 + Math.random() * 0.03; look(c, f); } else c.gap -= Math.max(0, c.speed) * dt * 0.5;
+    c.seeT -= dt; if (!(c.seeT > 0)) { c.seeT = 0.1 + Math.random() * 0.03; look(c, f); } else c.gap -= Math.max(0, c.speed) * dt * 0.5;
     if (c.haltT > 0) { c.haltT -= dt; return STOP; }
     const lane = R.laneOf(ND[c.way[0]].hw), hw = ND[c.way[0]].hw, what = c.what, gap = c.gap, near = Math.hypot(c.x - here.x, c.y - here.y); let v = (c.v0 || 230) * (1 - 0.62 * Math.min(1, f.bend * 1.25)), side = 0;
     if (inVil(c.x, c.y) && v > 190 && c.mood !== 'mad') v = 190;

@@ -329,6 +329,8 @@
 
 <div id="boot">Loading…</div>
 <script>
+// A browser told to block saved data throws on localStorage: play on without saving instead of not starting.
+try { localStorage.getItem("x"); } catch (_) { const m = {}; Object.defineProperty(window, "localStorage", { configurable: true, value: { getItem: k => k in m ? m[k] : null, setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } } }); }
 // Until the game is ready, taps and keys are held back; if a file didn't arrive, say so instead of leaving dead buttons.
 (() => {
   const box = document.getElementById('boot'), EV = ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown']; let failed = false;
