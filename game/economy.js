@@ -214,10 +214,10 @@ export function makeEconomy(R) {
   }
 
   // ---------------------------------------------------------------- the panel the book, the bingo and the darts are shown in
-  const el = document.createElement('div'); el.id = 'eco'; el.className = 'hidden'; document.body.append(el); const nav = E.makeNav(el); let ov = null;
+  const el = document.createElement('div'); el.id = 'eco'; el.className = 'hidden'; document.body.append(el); const nav = E.makeNav(el); let ov = null, had = false;
   el.addEventListener('mouseover', e => { const b = e.target.closest('button'); if (b && !b.disabled) nav.select(b); }); el.addEventListener('click', e => { e.stopPropagation(); document.activeElement?.blur?.(); });
-  function panel(o) { el.innerHTML = `<div class="pan ${o.cls || ''}">${o.html}</div>`; el.classList.remove('hidden'); ov = o; if (document.pointerLockElement) R.unlock(); return el; }
-  function shut() { ov = null; el.classList.add('hidden'); el.innerHTML = ''; }
+  function panel(o) { el.innerHTML = `<div class="pan ${o.cls || ''}">${o.html}</div>`; el.classList.remove('hidden'); if (!ov) had = !!document.pointerLockElement; ov = o; if (document.pointerLockElement) R.unlock(); return el; }
+  function shut() { const was = ov; ov = null; el.classList.add('hidden'); el.innerHTML = ''; if (was && had && G.state === 'race' && !G.paused) R.grab(); }
   const stepBack = () => { if (!ov) return false; if (!(ov.back && ov.back())) shut(); return true; };
   const eco = { panel, shut, nav, stat, stand, drunk: () => drunk, PROPS, WANTED, FETCH, owned, rate, cap, progress, eatPocket, fetch, get data() { return d; }, isOut: e => out.has(e), carName: e => name(e.garda ? 'garda' : e.kind), siteName: id => siteOf(id)?.name || '', shade: e => e.garda ? '#f1f4f6' : V[e.kind]?.[2] || STOCK[e.kind] || '#888', route(id) { if (id !== undefined) routeTo = id; return routeTo; } };
   const games = makeGames(R, eco), book = makeBook(R, eco);

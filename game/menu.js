@@ -90,7 +90,8 @@ export function buildMenu(o) {
   if (innerWidth >= 700) panel.insertBefore(about, menu);
   addEventListener('resize', () => { if (innerWidth >= 700 ? menu.nextSibling === about : about.nextSibling === menu) innerWidth >= 700 ? panel.insertBefore(about, menu) : panel.insertBefore(menu, about); });
   // the pause screen: back to the start of this one, or out of it. (In the .gfxpick part of it, where a click doesn't mean "go on")
-  const pb = el('div', 'gfxpick pausebtns'), on = el('button', 'small', 'CARRY ON (P)'), re = el('button', 'small', 'START AGAIN (T)'), qu = el('button', 'small quit', 'QUIT (Q)'); on.onclick = o.resume; re.onclick = o.restart; qu.onclick = o.quit; pb.append(on, re, qu); $('#pause .panel').append(pb);
+  const pb = el('div', 'gfxpick pausebtns'), on = el('button', 'small', 'CARRY ON (P)'), re = el('button', 'small', 'BACK TO THE HOUSE'), qu = el('button', 'small quit', 'TITLE SCREEN'); on.onclick = o.resume; re.onclick = o.restart; qu.onclick = o.quit; pb.append(on, re, qu); $('#pause .panel').append(pb);
+  $('#pauseKeys').append($('#title .keys').cloneNode(true)); $('#pauseKeys').append($('#title .touchhelp').cloneNode(true)); $('#pause .panel').append($('#pauseKeys'), $('#padHelp2'));   // (what does what, again)
   const cupEl = el('div', 'overlay hidden', '<div class="panel"></div>'); cupEl.id = 'cup'; document.body.append(cupEl);
   const nav = makeNav($('#title')), cupNav = makeNav(cupEl), pauseNav = makeNav($('#pause'));
   return {

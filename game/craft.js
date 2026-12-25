@@ -330,7 +330,7 @@ export function makeCraft(R) {
 
   // ---- the altimeter
   function hud(x, W, H, { small, touch, text, F, UI }) {
-    const c = R.car; if (!c || R.down || R.map) return; if (c.flat && c.flat.some(Boolean) && !touch) text(x, 'PUNCTURE', W - 18, H - (small ? 102 : 146), '#ffb08a', UI(12, 'bold '), 'right', 3); if (!c.air) return; const r = touch ? 27 : small ? 30 : 40, X = touch ? W / 2 : W - 178 - r, Y = touch ? 82 : H - r - 14, m = c.alt / 7.5;
+    const c = R.car; if (!c || R.down || R.map) return; if (c.flat && c.flat.some(Boolean) && !touch) text(x, 'PUNCTURE', W - 18, H - (small ? 118 : 164), '#ffb08a', UI(12, 'bold '), 'right', 3); if (!c.air) return; const r = touch ? 27 : small ? 30 : 40, X = touch ? W / 2 : W - 178 - r, Y = touch ? 82 : H - r - 14, m = c.alt / 7.5;
     x.beginPath(); x.arc(X, Y, r, 0, 7); x.fillStyle = 'rgba(12,16,20,.82)'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#c9a34a'; x.stroke(); for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI - PI / 2; x.beginPath(); x.moveTo(X + cos(a) * (r - 4), Y + sin(a) * (r - 4)); x.lineTo(X + cos(a) * (r - (k % 5 ? 8 : 11)), Y + sin(a) * (r - (k % 5 ? 8 : 11))); x.lineWidth = 1.5; x.strokeStyle = '#dfe3e6'; x.stroke(); }
     const hand = (a, l, w, col) => { x.beginPath(); x.moveTo(X - cos(a) * 4, Y - sin(a) * 4); x.lineTo(X + cos(a) * l, Y + sin(a) * l); x.lineWidth = w; x.lineCap = 'round'; x.strokeStyle = col; x.stroke(); }; hand(m / 1000 * 2 * PI - PI / 2, r * 0.45, 4, '#ffd400'); hand(m / 100 * 2 * PI - PI / 2, r * 0.72, 2.2, '#fff'); text(x, Math.round(m) + ' m', X, Y + r * 0.55, '#fff', UI(small || touch ? 10 : 12, 'bold '), 'center', 3);
     if (c.air === 'plane' && c.alt > 1 && c.speed < 215) text(x, 'TOO SLOW!', W / 2, H * 0.3, '#ff8a5a', F(26), 'center', 5);
