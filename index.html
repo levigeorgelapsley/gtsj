@@ -2462,7 +2462,7 @@ function updateCar(c, inp, dt) {
 }
 function collideBox(c, b, msg) {
   const ddx = c.x - b.x, ddy = c.y - b.y, reach = (b.w + b.h) / 2 + 40;
-  if (Math.abs(ddx) > reach || Math.abs(ddy) > reach || (c.alt > 8 && ROAM && ROAM.craft.over(c, b))) return;   // (over the top of it)
+  if (Math.abs(ddx) > reach || Math.abs(ddy) > reach || ((c.alt > 0 || c.raised) && ROAM && ROAM.craft.over(c, b))) return;   // (over the top of it, or up on it)
   const ca = Math.cos(b.a), sa = Math.sin(b.a), hw = b.w / 2, hh = b.h / 2;
   let lx = ddx * ca + ddy * sa, ly = -ddx * sa + ddy * ca;
   const qx = clamp(lx, -hw, hw), qy = clamp(ly, -hh, hh);

@@ -233,7 +233,7 @@ export function makeRoam(E) {
 
   // ---------------------------------------------------------------- in and out of things
   const edgeD = (c, p) => { const dx = p.x - c.x, dy = p.y - c.y, ca = Math.cos(c.angle), sa = Math.sin(c.angle); return Math.hypot(Math.max(0, Math.abs(dx * ca + dy * sa) - c.len / 2), Math.max(0, Math.abs(-dx * sa + dy * ca) - c.wid / 2)); };
-  function nearestCar(max = 34) { let b = null, bd = max; for (const c of G.cars) { if (c.dead || c.sunk > 0 || c.locked || Math.abs(c.x - foot.x) > 150 || Math.abs(c.y - foot.y) > 150) continue; const d = edgeD(c, foot); if (d - (c.boat ? 34 : 0) < bd) { bd = d; b = c; } } return b; }
+  function nearestCar(max = 34) { let b = null, bd = 1e9; for (const c of G.cars) { if (c.dead || c.sunk > 0 || c.locked || Math.abs(c.x - foot.x) > 150 || Math.abs(c.y - foot.y) > 150) continue; const d = edgeD(c, foot); if (d < bd && d - (c.boat ? 34 : 0) < max) { bd = d; b = c; } } return b; }
   function inOut() {
     if (busy() || inside || car && R.craft?.noExit?.(car)) return;   // (not at 300 feet)
     if (R.moves.getting) { R.moves.hurry(); slow = 0.35; return; }   // (pressed again: get on with it)
@@ -261,8 +261,8 @@ export function makeRoam(E) {
   function leave(quiet) {
     const c = car; if (!c) return; car = null; emit('leaveCar', c); c.player = false; c.driver = 'nobody'; c.boosting = false; c.idleT = 0; c.quip = c.bubble = null; if (!c.dead) fit(c, true);
     // on the driver's side, or whichever other one's clear
-    const s = Math.sin(c.angle), k = Math.cos(c.angle), w = c.wid / 2 + 13, l = c.len / 2 + 13; let q = null;
-    for (const [a, b] of [[0, w], [0, -w], [-l, 0], [l, 0]]) { const x = c.x + k * a - s * b, y = c.y + s * a + k * b; if (!inBuilding(x, y, 8) && !inRiver(x, y, 6) && inB(x, y)) { q = [x, y]; break; } } if (!q || c.boat) q = R.craft?.ashore?.(c, q) || q || [c.x - s * w, c.y + k * w];
+    const s = Math.sin(c.angle), k = Math.cos(c.angle), w = c.wid / 2 + 13, l = c.len / 2 + 13, top = !c.boat && c.zz - groundH(c.x, c.y) > 12 && !(c.alt > 12); let q = null;   // (top: she's up on somebody's roof)
+    for (const [a, b] of [[0, w], [0, -w], [-l, 0], [l, 0]]) { const x = c.x + k * a - s * b, y = c.y + s * a + k * b; if ((top ? R.craft.surf(x, y, c.zz + 8) > c.zz - 14 : !inBuilding(x, y, 8) && !inRiver(x, y, 6)) && inB(x, y)) { q = [x, y]; break; } } if (!q || c.boat) q = R.craft?.ashore?.(c, q) || q || [c.x - s * w, c.y + k * w];
     foot.x = me.x = q[0]; foot.y = me.y = q[1]; foot.angle = c.angle; foot.vx = foot.vy = foot.speed = 0; foot.sunk = 0; foot.shake = 0; me.gone = false; me.state = 'walk'; me.wait = 1; me.z = 0; me.face = c.angle; locate(foot, true); foot.lastVillage = foot.rd < 900 ? T[foot.idx].vil : -2;
     G.player = foot; G.humans = [foot]; cam.yaw = E.VIEWS[0].yaw ?? c.angle; cam.pitch = 0.28; cam.init = false; if (!quiet) { sfx('bump', { g: 0.25, rate: 1.2 }); R.moves.gotOut(c); }
   }

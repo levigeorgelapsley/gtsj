@@ -34,7 +34,7 @@ export function makeCraft(R) {
   // ================================================================ what's underneath
   let RAMPS = NONE, zRef = 1e9;
   function rampAt(x, y) { let h = 0; for (const r of RAMPS) { const X = x - r.x, Y = y - r.y; if (abs(X) > 160 || abs(Y) > 160) continue; const c = cos(r.a), s = sin(r.a), u = X * c + Y * s; if (abs(u) < r.l / 2 && abs(-X * s + Y * c) < r.w / 2) h = max(h, (u / r.l + 0.5) * r.h); } return h; }
-  const topOf = b => b.top ?? groundH(b.x, b.y) + (b.shed ? 54 : b.church ? 150 : 10 + (b.levels || 1) * 34 + 14);   // (about the eaves)
+  const topOf = b => b.top ?? (b.front && !b.church && b.base !== undefined ? b.base + (b.shed ? 48 : b.levels > 1 ? 10 + min(3, b.levels) * 34 : 43) : undefined) ?? groundH(b.x, b.y) + (b.shed ? 54 : b.church ? 150 : 10 + (b.levels || 1) * 34 + 14);   // (about the eaves)
   const inside = (b, x, y) => { const X = x - b.x, Y = y - b.y, c = cos(b.a), s = sin(b.a); return abs(X * c + Y * s) < b.w / 2 && abs(-X * s + Y * c) < b.h / 2; };
   // the height of what a thing at height z would come down on: the land, the water, a ramp or a roof
   function surf(x, y, z) {
@@ -163,18 +163,20 @@ export function makeCraft(R) {
   const wave = (x, y) => { const t = G.now * 0.001; return sin(t * 1.3 + x * 0.013) * 1.1 + sin(t * 0.9 + y * 0.017 + x * 0.004) * 1.2; };
   function bob(c) { const w = c.mass > 3 ? 0.6 : 1.25, ca = cos(c.angle), sa = sin(c.angle), l = c.len * 0.4, a = wave(c.x + ca * l, c.y + sa * l), b = wave(c.x - ca * l, c.y - sa * l), p = wave(c.x - sa * 14, c.y + ca * 14), q = wave(c.x + sa * 14, c.y - ca * 14); c.zz = (a + b) / 2 * w + (c.lift || 0); c.pit = (a - b) / (2 * l) * w * 1.6 + (c.trim || 0); c.rol = (q - p) / 28 * w * 1.3 + (c.heel || 0); }
   const wetAt = (c, f, m) => inRiver(c.x + cos(c.angle) * f, c.y + sin(c.angle) * f, m);
+  // already hard against it (she's swung round into it, or been shoved): eased off whichever way there's most water
+  function offPier(c, m, dt) { const L = c.len, P = [L * 0.36, 0, -L * 0.4], n = (dx, dy) => { let k = 0; for (const f of P) for (const s of [-9, 9]) if (inRiver(c.x + dx + cos(c.angle) * f - sin(c.angle) * s, c.y + dy + sin(c.angle) * f + cos(c.angle) * s, m)) k++; return k; }; let b = n(0, 0), bx = 0, by = 0; if (b === 6) return; for (const d of [14, 40]) for (let k = 0; k < 8; k++) { const x = cos(k * PI / 4) * d, y = sin(k * PI / 4) * d, q = n(x, y); if (q > b) { b = q; bx = x / d; by = y / d; } } c.x += bx * 45 * dt; c.y += by * 45 * dt; }
   function sail(c, inp, dt) {
     if (c.zz === undefined) settle(c); const vm = c.maxSpeed * (c.hp < 30 ? 0.6 : 1), s = clamp(abs(c.speed) / c.maxSpeed, 0, 1.2), up = inp.up ? inp.upAmt ?? 1 : 0, dn = inp.down ? inp.downAmt ?? 1 : 0, bo = inp.boost && c.boost > 0.02 && up && c.type !== 'trawler';
     c.boosting = !!bo; c.boost = bo ? max(0, c.boost - 0.3 * dt) : min(1, c.boost + 0.04 * dt); c.gas = up > 0 || dn > 0; c.braking = false; if (c.arm > 0) c.arm -= dt;
     const push = c.aground ? 0.15 : 1; if (up) c.speed += c.accel * (0.4 + 0.6 * up) * push * (bo ? 1.7 : 1) * dt; if (dn) c.speed -= c.accel * (c.speed > 0 ? 1.1 : 0.7) * dn * dt;
     const top = vm * (bo ? 1.25 : 1) * (up ? max(0.3, up) : 0); c.speed -= c.speed * (0.28 + (abs(c.speed) > top ? 0.35 : 0) + (inp.hand ? 0.9 : 0)) * dt; if (up && c.speed > top) c.speed += (top - c.speed) * min(1, 2 * dt); c.speed = max(c.speed, -vm * 0.28);
-    c.steer += (inp.steer - c.steer) * min(1, dt * 3.4); const bite = (0.22 * (up || dn ? 1 : 0.35) + 0.9 * min(1, abs(c.speed) / 170)) * (1 - 0.35 * s * s); c.angle += c.steer * c.turn * bite * (c.speed < -8 ? -1 : 1) * (inp.hand ? 1.35 : 1) * (c.aground ? 0.35 : 1) * dt;
+    c.steer += (inp.steer - c.steer) * min(1, dt * 3.4); const bite = (0.22 * (up || dn ? 1 : 0.35) + 0.9 * min(1, abs(c.speed) / 170)) * (1 - 0.35 * s * s), a0 = c.angle; c.angle += c.steer * c.turn * bite * (c.speed < -8 ? -1 : 1) * (inp.hand ? 1.35 : 1) * (c.aground ? 0.35 : 1) * dt;
     const hx = cos(c.angle), hy = sin(c.angle), grip = min(1, dt * (inp.hand ? 0.55 : c.mass > 3 ? 1.1 : 1.7)); c.vx += (hx * c.speed - c.vx) * grip; c.vy += (hy * c.speed - c.vy) * grip; const x0 = c.x, y0 = c.y; c.x += c.vx * dt; c.y += c.vy * dt;
     // the bank, and the pier
     const m = -3 - c.draught * 2; let dry = false; for (const f of [c.len * 0.36, 0, -c.len * 0.4]) if (!wetAt(c, f, m)) { dry = true; break; }
     if (dry) {
       const q = E.riverNear(c.x, c.y), out = q.d - q.h, nx = (q.x - c.x) / (q.d || 1), ny = (q.y - c.y) / (q.d || 1), vn = c.vx * nx + c.vy * ny, v = hypot(c.vx, c.vy);
-      if (out < -c.len * 0.75) { c.x = x0; c.y = y0; const k = v; c.vx *= -0.3; c.vy *= -0.3; c.speed *= -0.3; if (k > 40) { sfx(k > 260 ? 'crash' : 'bump', { x: c.x, y: c.y, g: clamp(k / 350, 0.3, 1), gap: 0.2 }); c.jar = k; } }   // (not the bank: the pier, or a post)
+      if (out < -c.len * 0.75) { c.x = x0; c.y = y0; c.angle = a0; offPier(c, m, dt); const k = v; c.vx *= -0.3; c.vy *= -0.3; c.speed *= -0.3; if (k > 40) { sfx(k > 260 ? 'crash' : 'bump', { x: c.x, y: c.y, g: clamp(k / 350, 0.3, 1), gap: 0.2 }); c.jar = k; } }   // (not the bank: the pier, or a post)
       else { if (!c.aground && v > 60) { sfx('scrape', { x: c.x, y: c.y, g: clamp(v / 300, 0.3, 1) }); puff(c.x + hx * c.len * 0.4, c.y + hy * c.len * 0.4, 12, 'rgba(110,90,60,.6)', 120, 8, 0.8); if (c === R.car) { c.shake = min(16, v / 25); if (v > 150) c.jar = v * 0.8; addText(c.x, c.y - 30, pick(['AGROUND!', 'That\'s the land, that!', 'Ye ran out o\' river!']), '#fff', 28); } }
         c.aground = 0.5; const k = max(0, 1 - 5 * dt); if (vn < 0) { c.vx = (c.vx - nx * vn) * k; c.vy = (c.vy - ny * vn) * k; if (c.speed > 0) c.speed *= k; } const deep = out + c.len * 0.3; if (deep > 0) { const s1 = min(deep, 60 * dt + deep * 6 * dt); c.x += nx * s1; c.y += ny * s1; } }
     } else if (c.aground > 0) { c.aground -= dt; if (c.aground <= 0) c.aground = 0; }
