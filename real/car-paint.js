@@ -17,7 +17,7 @@ export function makePaint(THREE, { AIR, SKY, sunDir }) {
     const m = new THREE.MeshLambertMaterial({ map: sheet, vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaToCoverage: true,
       // plain overwrite, but keep the canvas's own alpha at 1 (the page would show through otherwise)
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
-    const uTail = { value: 0.4 }, uFrom = { value: new THREE.Color(from || '#000') }, uTo = { value: new THREE.Color(to || '#000') }, uLamp = { value: new THREE.Vector4() }, uWear = { value: new THREE.Vector4() };
+    const uTail = { value: 0.4 }, uFrom = { value: new THREE.Color(from || '#000') }, uTo = { value: new THREE.Color(to || '#000') }, uLamp = { value: new THREE.Vector4(0, 0, 0, 0) }, uWear = { value: new THREE.Vector4(0, 0, 0, 0) };
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, { uTail, uFrom, uTo, uLamp, uWear, uFine: FINE });
       sh.vertexShader = 'attribute vec3 aM; varying vec3 vM; varying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vM = aM; vP = position;');
@@ -35,7 +35,7 @@ export function makePaint(THREE, { AIR, SKY, sunDir }) {
           return mix(g * DAY, c, smoothstep(hedge - 0.02, hedge + 0.025, y));
         }
         float groove(float a) { return clamp((a - 0.72) * 3.7, 0.0, 1.0) * 0.26; }
-        vec3 bumped(vec3 N, vec3 p, vec2 dh, float fd) { vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1) * fd; return normalize(abs(det) * N - sign(det) * (dh.x * r1 + dh.y * r2)); }\n`
+        vec3 bumped(vec3 N, vec3 p, vec2 dh, float fd) { vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1) * fd; vec3 q = abs(det) * N - sign(det) * (dh.x * r1 + dh.y * r2); float l = dot(q, q); return l > 1e-16 ? q * inversesqrt(l) : N; }\n`
         + sh.fragmentShader.replace('#include <common>', AIR ? THREE.ShaderChunk.common.replace('uniform vec4 uAir[6];', '') : '#include <common>')
         .replace('#include <color_fragment>', `
           float tA = diffuseColor.a, lampK = 1.0 - smoothstep(0.32, 0.4, tA), glassK = (1.0 - lampK) * (1.0 - smoothstep(0.58, 0.66, tA)), near = uFine * (1.0 - smoothstep(260.0, 420.0, vViewPosition.z));
@@ -81,7 +81,7 @@ export function makePaint(THREE, { AIR, SKY, sunDir }) {
           vec3 lampC = vec3(0.0); if (lampK > 0.0) {
             vec3 lc = diffuseColor.rgb; float white = step(lc.r * 0.42, lc.b), amber = (1.0 - white) * step(lc.r * 0.11, lc.g) * step(0.3, lc.r), bl = dot(lc, vec3(0.333)), front = step(0.0, vP.x);
             float on = white > 0.5 ? front > 0.5 ? uLamp.x * (0.35 + 2.6 * bl * bl) * 2.2 : uLamp.w * 1.6 : amber > 0.5 ? (vP.z > 0.0 ? uLamp.z : uLamp.y) * 2.6 : uTail * (1.0 - front);
-            lampC = (white > 0.5 ? mix(lc, vec3(1.0, 0.95, 0.85), 0.5 * min(on, 1.0)) : lc) * lampK * on; if (white > 0.5) diffuseColor.rgb *= mix(1.0, 0.3 + 0.7 * bl * bl * 1.3, lampK); gloss = mix(gloss, 1.7, lampK); }`)
+            lampC = (white > 0.5 ? mix(lc, vec3(1.0, 0.95, 0.85), 0.5 * min(on, 1.0)) : amber > 0.5 ? lc : vec3(0.32, 0.007, 0.004) * lc.r * (0.4 + 0.8 * lc.r)) * lampK * on; if (white > 0.5) diffuseColor.rgb *= mix(1.0, 0.3 + 0.7 * bl * bl * 1.3, lampK); gloss = mix(gloss, 1.7, lampK); }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           if (near > 0.0 && glassK < 0.5) {   // shut lines, grilles, seals: how deep, from the sheet
             float h0 = groove(tA) - dip; vec2 dh = vec2(groove(texture2D(map, vMapUv + dFdx(vMapUv)).a) - dip, groove(texture2D(map, vMapUv + dFdy(vMapUv)).a) - dip) - h0; if (dip > 0.0) dh = vec2(dFdx(h0), dFdy(h0)); dh = clamp(dh, -0.9 * length(dFdx(vViewPosition)), 0.9 * length(dFdx(vViewPosition)));
@@ -102,6 +102,7 @@ export function makePaint(THREE, { AIR, SKY, sunDir }) {
             outgoingLight = outgoingLight * (1.0 - 0.7 * fr) * (1.0 - 0.6 * chromeK) * (1.0 - 0.18 * wet) + env * (fr * 0.95 + diffuseColor.rgb * metalK * 0.8 + 0.62 * chromeK + 0.12 * bareK)
               + directLight.color * gloss * (pow(sd, 350.0) * 0.9 + (pow(sd, 1400.0) * 2.2 * cap + pow(sd, 60.0) * 0.05) * step(0.6, gloss) + pow(sd, 24.0) * (0.02 + metalK * diffuseColor.rgb * 0.25 + 0.05 * bareK));
           }
+          outgoingLight = min(max(outgoingLight, vec3(0.0)), vec3(6.0));   // (a bad pixel stays one bad pixel: on ultra the glow makes a firework of it)
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'dezzie-car';

@@ -2,9 +2,11 @@
 // on them and the rain rinsing it off, and burning. The painting itself is real/car-paint.js; each car's own knobs are c.looks.
 
 import { makeExtras } from './car-extras.js';
+import { makeWipers } from './car-moving.js';
+import { makeTrailers } from './trailers.js';
 
 export function makeCarLook(R) {
-  const { G, clamp } = R, { abs, sin, min, max, PI } = Math;
+  const { G, clamp } = R, { abs, sin, min, max, PI } = Math, wipe = makeWipers(R), TRAIL = makeTrailers(R);
   // how mucky each kind usually is, and how rusted: [least, most, rust]
   const GRIME = { tractor: [0.4, 0.75], silage: [0.5, 0.85], landy: [0.3, 0.6], quad: [0.4, 0.7], hiace: [0.2, 0.45], lorry: [0.3, 0.55], asu: [0.1, 0.25], hearse: [0, 0.04], icecream: [0.03, 0.15], ambulance: [0.04, 0.16], fireengine: [0.03, 0.12], bus: [0.15, 0.4], subaru: [0.02, 0.15], corolla: [0.02, 0.2] };
   function start(c) {
@@ -22,7 +24,7 @@ export function makeCarLook(R) {
   }
   function sync(c, v, vf, st) {   // each car near enough to be drawn, each frame
     if (v.plates) { const d = abs(c.x - R.cam.x) + abs(c.y - R.cam.y), h = c.type === 'bus' ? null : c.hits; v.plates.visible = !c.dead && d < 320 && !(h && h.f + h.b > 0.3); if (v.extra) v.extra.visible = !c.dead && d < 900; }
-    const L = c.looks; if (!L) return; if (c.muck === undefined) start(c); const wet = R.clock.wet || 0;
+    if (c.trail !== null && !c.bike && !c.boat && !c.air) TRAIL.sync(c, v, st); const L = c.looks; if (!L) return; if (c.muck === undefined) start(c); const wet = R.clock.wet || 0; if (wet > 0.25 || v.wipers) wipe(c, v, abs(c.x - R.cam.x) + abs(c.y - R.cam.y), wet, st); if (v.tail && !c.braking) v.tail.emissiveIntensity = c.dead ? 0 : 0.02 + 1.1 * (c.lit || 0);   // (by day they're only red glass)
     if (c.dead) { v.B.position.y -= 1.9; for (const w of v.wheels) w.scale.x = w.scale.y = 0.8; }
     else {
       if (c === R.car && !c.boat && !c.air && st > 0) { if (c.alt === 0 || c.alt === undefined) { const off = R.roadEdge(c.x, c.y) > 6, s = min(1, abs(vf) / 400); if (off) c.muck = min(1, c.muck + st * 0.022 * s * (1 + wet)); if (R.inRiver(c.x, c.y)) c.muck = max(0, c.muck - st * 0.5); } }
@@ -32,7 +34,7 @@ export function makeCarLook(R) {
     const on = c.ind && !c.dead && (G.now * 0.0014 + c.blinkAt) % 1 < 0.52 ? 1 : 0, l = on && (c.ind < 0 || c.ind === 2) ? 1 : 0, r = on && c.ind > 0 ? 1 : 0, rev = !c.dead && vf < -6 && c.gas !== false && c.driver !== 'nobody' ? 1 : 0, lit = c.dead ? 0 : c.lit || 0, burn = c.dead ? 1 + clamp((c.burn || 0) / 14, 0, 1) : 0;
     for (const q of L) { q.lamp.set(lit, l, r, rev); q.wear.set(c.muck, c.boat ? 0 : wet, c.rust, burn); }
   }
-  const frame = () => {};
+  const frame = dt => TRAIL.step(dt);
   const fit = makeExtras(R);
-  return { sync, frame, fit, clean(c) { c.muck = 0.03; c.rust = 0; } };
+  return { sync, frame, fit, solid: TRAIL.solid, giveTrailer: TRAIL.give, clean(c) { c.muck = 0.03; c.rust = 0; } };
 }

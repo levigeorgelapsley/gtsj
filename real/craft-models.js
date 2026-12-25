@@ -109,7 +109,7 @@ export function makeCraft(THREE, T) {
     },
     duster(K, B, who) {   // two wings, one engine, no licence
       const s = S(K), Y = '#e09a0c', RD = '#8a2016', H = 24, body = [[40, 6, 0], [38, 8.4, 0], [20, 9.2, 0.2], [0, 9, 0.6], [-20, 6.6, 1.6], [-46, 2.4, 3.4], [-52, 1.4, 4]];
-      for (let i = 0; i < body.length - 1; i++) { const [a, r, u] = body[i], [b, q, v] = body[i + 1], g = tube(q, r, a - b, 18, true).rotateZ(PI / 2); /* r at +x */ s(place(g, (a + b) / 2, H + (u + v) / 2, 0), i < 2 ? RD : Y, { g: 0.9 }); }
+      for (let i = 0; i < body.length - 1; i++) { const [a, r, u] = body[i], [b, q, v] = body[i + 1], g = tube(r, q, a - b, 18, true).rotateZ(PI / 2); /* r at +x */ s(place(g, (a + b) / 2, H + (u + v) / 2, 0), i < 2 ? RD : Y, { g: 0.9 }); }
       s(place(ball(18, 8), 40, H, 0, 0, 0, 0, 2.4, 6, 6), RD, { g: 1 }); for (let k = 0; k < 9; k++) { const a = k / 9 * 2 * PI; s(place(rbox(4, 3, 2.6, 0.6), 41.5, H + Math.cos(a) * 6.4, Math.sin(a) * 6.4, a), '#33373b', { g: 0.7 }); } s(bar([38, H - 7, 6], [16, H - 9, 9.4], 1, 0.8), '#6a4a3a');
       const wing = (y, x, span, c) => { for (const z of [-1, 1]) { const g = extrAt([[-9.5, -0.4], [-5, 1.1], [4, 1.9], [8.6, 1], [9.5, 0], [8, -0.8], [0, -0.9]], span, 0.3); s(place(g, x, y + span * 0.022, z * span / 2, z * -0.045), c, { g: 0.8 }); s(place(ball(12, 8), x, y + span * 0.045 + 0.4, z * span, 0, 0, 0, 9.4, 1.4, 4), c, { g: 0.8 }); s(place(box(5, 2.4, span * 0.3), x - 8, y + span * 0.036, z * span * 0.72, z * -0.045), RD, { g: 0.6 }); } };
       wing(H + 21, 15, 73, Y); wing(H - 6, 9, 66, Y);

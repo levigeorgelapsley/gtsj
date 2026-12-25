@@ -748,7 +748,7 @@ export function makeCars(H, ext) {
   for (const [n, owner, from] of [['polo', 'dezzie', SHAPES.polo.paint], ['van', 'nuala', SHAPES.van.paint], ['micra', '', SHAPES.micra.paint], ['subaru', '', SHAPES.subaru.paint], ['tractor', '', TR.red]]) {
     const own = out[n]; out[n] = (B, add, c) => { const who = c && c.driver && c.driver !== owner ? '~' + c.driver : ''; return who || (c && c.paint) ? build(n + who, from)(B, add, c.paint, c) : own(B, add, 0, c); };
   }
-  out.tools = { Kit, place, box, ball, tube, rbox, bar, person, people, wheel, carMat, skin, mine, paintMat, V3, rim: P.rvan, pic: P, LENS, more: e => makeCars(H, e) };   // (for real/craft-models.js: things that aren't cars, made of the same stuff)
+  out.tools = { Kit, card, place, box, ball, tube, rbox, bar, person, people, wheel, carMat, skin, mine, paintMat, V3, rim: P.rvan, pic: P, LENS, more: e => makeCars(H, e) };   // (for real/craft-models.js: things that aren't cars, made of the same stuff)
   out.sheet = cv; out.stats = () => Object.fromEntries(['polo', 'van', 'micra', 'subaru', 'tractor'].map(n => { const g = geo(n), t = x => x.attributes.position.count / 3; return [n, { body: t(g.body), wheels: g.wheels.reduce((a, w) => a + 2 * t(w[3]), 0), far: t(g.far) }]; }));
   return out;
 }

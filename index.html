@@ -4892,7 +4892,7 @@ function updateCamera(dt, v = VIEWS[0]) {
   const tall = c.veh ? c.veh.tall : c.type === 'van', lift = TWO ? 12 + (tall ? 10 : 0) : tall ? 8 : 0;
   // speed: the view widens and drops a little, and a boost throws the car forward before the camera catches up
   const s01 = Math.min(1.4, sp / 625), rush = c.boosting || c.turbo > 0 ? 1 : 0, ease = CALM ? 0.3 : 1; v.rush = lerp(v.rush || 0, rush, Math.min(1, (rush ? 7 : 2.2) * dt));
-  const dist = (portrait ? 175 : 150) * (c.veh && c.veh.kind !== 'car' ? 0.84 : 1) + sp * 0.04 + v.rush * 10 * ease, hgt = (portrait ? 78 : 66) + sp * 0.012 + lift;
+  const dist = (portrait ? 175 : 150) * (c.veh && c.veh.kind !== 'car' ? 0.84 : 1) + sp * 0.04 + v.rush * 10 * ease + (c.camBack || 0), hgt = (portrait ? 78 : 66) + sp * 0.012 + lift + (c.camBack || 0) * 0.32;   // (camBack: a lorry, or something on tow: game/craft.js)
   const fx = Math.cos(v.yaw), fy = Math.sin(v.yaw);
   const sh = (c.shake || 0) * 0.35 + (paused ? 0 : v.rush * s01 * 0.5 * ease);
   // hills: the camera rides the car's ground height (eased, so it doesn't bob over every bump) and aims a little

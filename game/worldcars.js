@@ -17,6 +17,7 @@ export function makeCars(R, W) {
     { type: 'silage', w: h => between(h, 7, 21) ? 1.5 : 0, name: 'the tractor and bales', v: [105, 140], max: 1, big: { len: 132, wid: 38, r: 27, mass: 5, accel: 130, turn: 2.3 } }, { type: 'bus', w: h => between(h, 7, 23) ? 2.6 : 0, name: 'the bus', v: [175, 205], max: 1, big: { len: 124, wid: 38, r: 27, mass: 4.5, accel: 150, turn: 2.4 } },
     { type: 'hiace', w: h => between(h, 6.5, 9) || between(h, 16, 18.5) ? 3 : 0.8, name: 'a builder\'s van' }, { type: 'landy', w: h => between(h, 6, 22) ? 1.2 : 0.3, name: 'a farmer\'s jeep', v: [150, 200] }, { type: 'corolla', w: h => between(h, 19, 3) ? 1.6 : 0.4, name: 'a Twin Cam', v: [230, 300] },
     { type: 'honda50', w: h => between(h, 8, 20) ? 1.3 : 0.1, name: 'an oul\' moped', v: [120, 160], max: 1 }, { type: 'tourer', w: h => between(h, 9, 21) ? 1 : 0, name: 'a motorbike', v: [240, 300], max: 1 }, { type: 'quad', w: h => between(h, 7, 20) ? 0.5 : 0, name: 'a farm quad', v: [130, 180], max: 1 },
+    { type: 'boxlorry', w: h => between(h, 5, 21) ? 2.2 : 0.8, name: 'the box lorry', paint: ['#1d56a8', '#b3202c', '#e8e6de', '#2c5a40', '#33373c'], v: [150, 185], max: 2, big: { len: 110, wid: 40, r: 26, mass: 4.5, accel: 135, turn: 2.3 } }, { type: 'tanker', w: h => between(h, 5, 14) ? 1.6 : 0.5, name: 'the milk tanker', paint: ['#1f7a4a', '#e8e6de', '#1d56a8'], v: [145, 175], max: 1, big: { len: 110, wid: 40, r: 26, mass: 5.5, accel: 125, turn: 2.3 } },
     { type: 'icecream', w: h => between(h, 13, 19) ? 0.6 : 0, name: 'the ice cream van', v: [120, 150], max: 1 }];
   const traffic = () => G.cars.filter(c => c.ai === R.trafficDrive && !c.dead);
   function kind(h) { const on = traffic(); let sum = 0; const L = KINDS.filter(k => { if (!SPEC[k.type] && !E.CTB[k.type] || k.max && on.filter(c => c.type === k.type).length >= k.max) return false; k.n = k.w(h) / (1 + (k.type === 'hatch' ? 0 : on.filter(c => c.type === k.type).length * 1.5)); sum += k.n; return true; }); let q = Math.random() * sum; for (const k of L) if ((q -= k.n) <= 0) return k; return KINDS[0]; }
@@ -61,7 +62,7 @@ export function makeCars(R, W) {
     if (c.pass) {   // out and round
       const o = c.pass.o, dx = o.x - c.x, dy = o.y - c.y, lx = dx * Math.cos(c.angle) + dy * Math.sin(c.angle); c.pass.t -= dt; side = Math.min(lane * 2, 64) * (hw < 50 ? 0.9 : 1); v = Math.max(v * 1.3, 150); if (f.bend > 0.45) v *= 0.7;
       if (c.what && c.what !== o && !(c.what === here && near > 90)) v = gap < 26 ? 0 : Math.min(v, gap * 1.6); if (c.dodge < side * 0.55) v = Math.min(v, Math.max(o.speed || 0, lx < c.len * 0.75 + 30 ? 60 : 90));
-      if (lx < -(c.len + (o.len || 20)) / 2 - 22 || c.pass.t <= 0 || !c.free && lx > c.len + 20 && !c.pass.must) c.pass = null;
+      if (lx < -(c.len + (o.len || 20)) / 2 - 22 - (o.trail ? o.trail.len : 0) || c.pass.t <= 0 || !c.free && lx > c.len + 20 && !c.pass.must) c.pass = null;
     } else if (what) {
       const ov = Math.max(0, what.speed || 0) * Math.max(0, Math.cos((what.angle ?? c.angle) - c.angle)), person = what === R.foot || what.kind || what.wait !== undefined;
       v = gap < 16 ? 0 : Math.min(v, ov * 0.85 + (gap - 12) * 1.7);
@@ -102,7 +103,7 @@ export function makeCars(R, W) {
   // out of the car, over to him, has his say, wants twenty euro
   function giveOff(dt) {
     const o = out; if (!o) return; const { c, p } = o, h = R.human(), w = p.w; o.t += dt;
-    if (o.st === 'wait') { if (o.t > 0.8) { if (c.dead || c === R.car || c.ai !== R.trafficDrive) { out = null; return; } const s = Math.sin(c.angle), k = Math.cos(c.angle); c.ai = null; c.driver = 'nobody'; c.keep = true; c.what = null; R.fit(c); W.place(p, c.x + s * 30, c.y - k * 30); if (E.inBuilding(p.x, p.y, 6)) { p.x = c.x - s * 30; p.y = c.y + k * 30; } sfx('bump', { x: c.x, y: c.y, g: 0.3, rate: 1.3 }); o.st = 'go'; o.t = 0; } return; }
+    if (o.st === 'wait') { if (o.t > 0.8) { if (c.dead || c === R.car || c.ai !== R.trafficDrive) { out = null; return; } const s = Math.sin(c.angle), k = Math.cos(c.angle); c.ai = null; c.driver = 'nobody'; c.keep = true; c.what = null; R.fit(c); W.place(p, c.x + s * 30, c.y - k * 30); if (E.inBuilding(p.x, p.y, 6)) { p.x = c.x - s * 30; p.y = c.y + k * 30; } sfx('bump', { x: c.x, y: c.y, g: 0.3, rate: 1.3 }); R.craft?.opens?.(c); o.st = 'go'; o.t = 0; } return; }
     const d = dist(p, h), gone = p.gone, wrecked = c.dead || c === R.car || c.stolen;
     if (gone) { finish(); return; }
     if (p.state !== 'walk' || p.fighting) { o.hit = true; return; }

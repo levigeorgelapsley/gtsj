@@ -181,11 +181,12 @@ export function makeMoves(R) {
   }
   function openDoor(c, side) { doorC = hasDoor(c) ? c : null; doorS = side; doorW = 1; if (!doorC) return; doorMat.color.copy(paintOf(c, side)).multiplyScalar(0.8); synth({ type: 'square', f0: 900, f1: 500, t: 0.03, g: 0.05 }); synth({ type: 'triangle', f0: 260, f1: 190, t: 0.12, g: 0.05, at: 0.05 }); }
   function doors(dt) {
-    doorK += clamp(doorW - doorK, -dt * 6, dt * 7); const c = doorC; door.visible = !!c && doorK > 0.02 && !c.dead && !(c.sunk > 0); if (!door.visible) { if (c && doorW === 0) { doorC = null; } return; }
+    doorK += clamp(doorW - doorK, -dt * 6, dt * 7); const c = doorC; const own = !!c && !!R.craft?.door?.(c, doorS, doorW === 0 && doorK < 0.03 ? 0 : doorK);   // (its own door, if that can be cut out of it)
+    door.visible = !!c && !own && doorK > 0.02 && !c.dead && !(c.sunk > 0); if (!door.visible) { if (c && doorW === 0 && !(own && doorK > 0.02)) { doorC = null; } return; }
     const s = -Math.sin(c.angle), k = Math.cos(c.angle), w = doorS * (c.wid / 2 + 0.4), h = c.len * 0.17, ca = Math.cos(c.angle), sa = Math.sin(c.angle), t = tall(c); door.position.set(c.x + ca * h + s * w, groundH(c.x, c.y), c.y + sa * h + k * w); door.rotation.y = -c.angle; door.scale.set(1, t, doorS); panel.rotation.y = -doorK * 1.15;
   }
   // where he stands to get in
-  function doorway(c, side, out = 10) { const s = -Math.sin(c.angle), k = Math.cos(c.angle), w = side * (c.wid / 2 + out), h = c.bike ? 0 : c.len * -0.02; return [c.x + Math.cos(c.angle) * h + s * w, c.y + Math.sin(c.angle) * h + k * w]; }
+  function doorway(c, side, out = 10) { const s = -Math.sin(c.angle), k = Math.cos(c.angle), w = side * (c.wid / 2 + out), h = c.bike ? 0 : R.craft?.doorX?.(c) ?? c.len * -0.02; return [c.x + Math.cos(c.angle) * h + s * w, c.y + Math.sin(c.angle) * h + k * w]; }
   const BRAKE = { up: false, down: true, steer: 0, hand: true, boost: false }, halt = c => ({ ...BRAKE, down: c.speed > 4 });
   function getIn(c) {
     const me = R.me; if (mode === 'climb' || mode === 'roll' || mode === 'out') return; const v = Math.hypot(c.vx, c.vy); if (v > 170) { say('Slow DOWN, would ye!'); return; }

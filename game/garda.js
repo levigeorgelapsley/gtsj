@@ -74,7 +74,7 @@ export function makeGarda(R) {
     }
     if (any) { c.copOn = false; c.ai = null; c.driver = 'nobody'; R.fit(c); door(c); } return any;
   }
-  const door = c => { sfx('bump', { x: c.x, y: c.y, g: 0.35, rate: 1.4 }); };
+  const door = c => { sfx('bump', { x: c.x, y: c.y, g: 0.35, rate: 1.4 }); R.craft?.opens?.(c); };
   function getIn(o) {
     const c = o.car, u = c.law; u.out = u.out.filter(q => q !== o); home(o); door(c); if (u.out.length) return;
     if (u.mode === 'block' && L.stars) return; if (L.stars) after(c); else patrolling(c, u.kind === 'car' && fleet().filter(q => q.law.mode === 'patrol').length < 2 ? 'patrol' : 'leave'); if (c.driver !== 'garda') { c.driver = 'garda'; R.fit(c); }
