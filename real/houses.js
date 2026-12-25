@@ -195,7 +195,7 @@ export function buildHouses({ THREE, list, groundH, hash, tex, scene }) {
       if (n > 1 || h(9) < 0.6) box(B.trim, u1 - 3.1, u1 - 1.9, lo + 3, hw - 3, 0.1, 1.4, DARK);   // downpipe
       if (stone) for (const u of [u0, u1]) for (let y = 0, j = 0; y < hw - 6; y += 7.5, j++) { const q = j % 2 ? 9 : 5.5; box(B.trim, u === u0 ? u0 - 0.4 : u1 - q, u === u0 ? u0 + q : u1 + 0.4, y, y + 6.6, -4, 0.5, col('#cfc9ba')); }
       if (bung && w > 80) { const s0 = doorAt + dw / 2 + 2, hz = holes.filter(q => q.s0 > s0).sort((a, e) => a.s0 - e.s0)[0], s1 = Math.min(hz ? hz.s0 - 1.5 : u1 - 2, s0 + 20); if (s1 - s0 > 5) box(B.stone, s0, s1, 0, hw - 3, -0.5, 1, col('#cbbfae'), 30); }
-      if (two && !terr && !stone && w > 70) {   // a small porch with its own roof
+      if (two && !terr && !stone && !shopU && w > 70) {   // a small porch with its own roof
         const a = doorAt - 13, z = doorAt + 13; for (const u of [a, z - 2]) box(B.trim, u, u + 2, lo, 33, 10, 12, WHITE);
         B.slate.quad(P(a - 2, 33, 14), P(z + 2, 33, 14), P(z + 2, 42, 0), P(a - 2, 42, 0), Nn(0, 1, 0.6), [[0, 0], [0.7, 0], [0.7, 0.4], [0, 0.4]], rc); box(B.trim, a - 2, z + 2, 31, 33.2, 11, 13.6, WHITE);
       }
