@@ -142,7 +142,7 @@ export function makeStream(c) {
   // street lamps where the map has none: along the footpaths of the towns and any road it says is lit
   { const LG = new Grid(300); for (let i = 0; i < F.LAMPS.length; i += 3) { const x = F.LAMPS[i] * S, y = F.LAMPS[i + 1] * S; LG.put([x, y], x - 220, y - 220, x + 220, y + 220); }
     const dark = (x, y) => !LG.at(x, y).some(q => Math.hypot(q[0] - x, q[1] - y) < 210);
-    SIDE.forEach(r => { if (!(r.fl & (FL.TOWN | FL.LIT)) || r.code > 3 || r.bridge) return; let run = 130, sd = 1; for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / (L || 1), uy = (b.y - a.y) / (L || 1);
+    SIDE.forEach(r => { if (!r.foot && !(r.fl & (FL.TOWN | FL.LIT)) || r.code > 3 || r.bridge) return; let run = 130, sd = 1; for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / (L || 1), uy = (b.y - a.y) / (L || 1);
       for (; run < L; run += 270) { if (r.code < 2) sd = -sd; const o = (r.hw + (r.foot ? 20 : 24)) * sd, x = a.x + ux * run - uy * o, y = a.y + uy * run + ux * o; if (!dark(x, y) || roadEdge(x, y) < 60 || onSide(x, y, 12) || inBuilding(x, y, 10) || inRiver(x, y, 10)) continue; LG.put([x, y], x - 220, y - 220, x + 220, y + 220); put('lamp', x, y, [x, y, Math.atan2(-ux * sd, uy * sd)]); } run -= L; } }); }
 
   // ================================================================ trees: worked out for a chunk the first time anybody asks what's there, always the same ones
