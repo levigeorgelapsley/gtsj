@@ -129,11 +129,11 @@ export function makeInteriors(R) {
     const d = doorOf[id], K = cur = show(id); hideProps(); hold = null; game = null; burst = null; called = null; callT = 3; chatT = 3; spot = look = null; if (R.car) R.leave(true); R.inside = { id, door: { x: d ? d.sx : R.foot.x, y: d ? d.sy : R.foot.y, vx: 0, vy: 0 } };
     R.moveTo(K.ox + K.door, K.oy + K.d / 2 - 20, -HR); R.cam.pitch = 0.34; fill(K); const n = R.clock.dark || 0; shop.viewMat.color.setRGB(1 - n * 0.93, 1 - n * 0.9, 1 - n * 0.8);
     if (K.fire) { fire.visible = true; fire.position.set(K.ox + K.fire.x, K.fire.z, K.oy + K.fire.y); } if (K.screen) { const q = K.screen; board.visible = true; board.position.set(K.ox + q.x, q.z, K.oy + q.y); board.scale.set(q.w, q.h, 1); board.write('EYES DOWN', 'NEXT GAME IN A MINUTE'); }
-    R.HUD.place(K.r.name, K.r.tag); if (K.guards.length && R.stars >= (id === 'station' ? 1 : 3)) burst = { t: id === 'station' ? 3 : rand(6, 10), grab: 0 }; R.emit('inside', id);
+    R.HUD.place(K.r.name, K.r.tag); if (K.guards.length && R.stars >= (id === 'station' ? 1 : 3)) burst = { t: id === 'station' ? 6 : rand(6, 10), grab: 0 }; R.emit('inside', id);
   }
   function tidy() { const was = cur; cur = null; hold = null; game = null; burst = null; called = null; near = null; for (const p of pool) away(p); dog.on = 0; dog.off = 0; for (const k in rooms) rooms[k].root.visible = false; hideProps(); return was; }
   function depart() {
-    const K = cur, d = doorOf[K.id], H = hold, h = R.inside?.door; if (H && H.bag > 0.25 && !H.done) { const n = Math.round(H.take * H.bag); spend(K.id); R.earn(n); R.HUD.note(`Ye got away with €${n} of it`, '#8fe08a'); }
+    if (!cur) return; const K = cur, d = doorOf[K.id], H = hold, h = R.inside?.door; if (H && H.bag > 0.25 && !H.done) { const n = Math.round(H.take * H.bag); spend(K.id); R.earn(n); R.HUD.note(`Ye got away with €${n} of it`, '#8fe08a'); }
     tidy(); R.inside = null; const q = { x: d ? d.sx + d.nx * 6 : h.x, y: d ? d.sy + d.ny * 6 : h.y }; R.step(q, 0, 0, 7); R.moveTo(q.x, q.y, d ? d.a : 0); R.cam.pitch = 0.28; const f = R.foot; f.lastVillage = f.rd < 900 ? R.T[f.idx].vil : -2; R.emit('outside', K.id);
     if (R.stars > 1) R.HUD.note('They\'ll be waitin\' for ye...', '#8fb8ff');
   }
@@ -235,7 +235,7 @@ export function makeInteriors(R) {
   // the guards come in after him
   function raid(dt) {
     const K = cur; if (!R.stars) { if (!burst.on) { burst = null; return; } if (burst.end === undefined) { burst.end = 2; for (const p of K.guards) { p.wait = 1; say(p, "Must've been the wind."); } } burst.end -= dt; if (burst.end <= 0) { for (const p of K.guards) away(p); burst = null; } return; }
-    if (!burst.on) { if (K.id !== 'station' && R.stars < 3) return; burst.t -= dt; if (burst.t > 0) { if (burst.t < 2.4 && !burst.knock) { burst.knock = true; for (let k = 0; k < 3; k++) R.synth({ noise: true, f0: 240, t: 0.13, g: 0.5, at: k * 0.24 }); R.HUD.note('OPEN UP! IT\'S THE GUARDS!', '#8fb8ff'); } return; }
+    if (!burst.on) { if (K.id !== 'station' && R.stars < 3 || R.menu.open) return; burst.t -= dt; if (burst.t > 0) { if (burst.t < 2.4 && !burst.knock) { burst.knock = true; for (let k = 0; k < 3; k++) R.synth({ noise: true, f0: 240, t: 0.13, g: 0.5, at: k * 0.24 }); R.HUD.note('OPEN UP! IT\'S THE GUARDS!', '#8fb8ff'); } return; }
       burst.on = true; sfx('crash', { g: 0.5, rate: 1.3 }); K.guards.forEach((p, i) => { Object.assign(p, { gone: false, state: 'walk', z: 0, x: K.ox + K.door + (i ? 9 : -9), y: K.oy + K.d / 2 - 12 - i * 5, face: -HR, wait: 1, hits: 0, hp: undefined, cd: i * 0.7, home: { c: {}, a: -HR } }); }); say(K.guards[0], pick(['NOBODY MOVE! ...Except you, Mrs. Doherty.', 'Dezzie! The bun was only out of the packet!', 'Right, Dezzie. Hands where I can see the biscuits.']), 3); }
     burst.see = (burst.see || 0) - dt; if (burst.see <= 0) { burst.see = 2; R.crime(0); }   // (they can see him: no losing them in here)
     let hand = false; for (const p of K.guards) { if (p.gone || p.state !== 'walk') continue; const d = dist(p, R.foot); if (d > 21) walkTo(p, R.foot.x, R.foot.y, 98 + R.stars * 3, dt); else { p.wait = 1; p.face = Math.atan2(R.foot.y - p.y, R.foot.x - p.x); if (Math.hypot(R.foot.vx, R.foot.vy) < 70 || R.me.state !== 'walk') hand = true; } }
@@ -331,7 +331,7 @@ export function makeInteriors(R) {
     }
     // talk, tunes, and numbers
     if (!hold && !burst?.on) { chatT -= dt; if (chatT <= 0) { chatT = rand(4.5, 8); const L = K.here.filter(p => p.state === 'walk' && !p.say && dist(p, f) < 130 && !p.home.c.caller); if (L.length) { const p = pick(L), l = p.home.c.lines || K.chat; p.li = ((p.li ?? Math.floor(Math.random() * l.length)) + 1) % l.length; say(p, l[p.li], 1.5 + l[p.li].length * 0.055); } } }
-    if (K.id === 'pub') session(dt); if (K.id === 'bingo' && game?.kind !== 'bingo' && !hold) { callT -= dt; if (callT <= 0) { callT = rand(5, 6.5); call(1 + Math.floor(Math.random() * 30)); } } if (game && ctl.fireHit) game.act(); if (game) game.update(dt);
+    if (K.id === 'pub') session(dt); if (K.id === 'bingo' && game?.kind !== 'bingo' && !hold && !R.busy()) { callT -= dt; if (callT <= 0) { callT = rand(5, 6.5); call(1 + Math.floor(Math.random() * 30)); } } if (game && ctl.fireHit) game.act(); if (game) game.update(dt);
   }
   function draw(dt) {
     const t = R.t, on = G.state === 'race' && cur && R.inside, cx = R.inside ? 0 : R.cam.x, cy = R.cam.y, dark = R.clock.dark || 0;
@@ -364,7 +364,7 @@ export function makeInteriors(R) {
     if (fade) { const T = fade.slow ? 0.9 : 0.26, a = fade.t < T ? fade.t / T : 1 - (fade.t - T) / (T * 1.1); x.globalAlpha = clamp(a, 0, 1); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
   }
   function hint() {
-    if (fade) return null; if (game) return null; if (!cur) return near ? isOpen(near.r) ? `{press}: go in. ${near.r.name}` : `Shut. Opens at ${oclock(near.r.hours[0])}` : null;
+    if (R.busy()) return null; if (!cur) return near ? isOpen(near.r) ? `{press}: go in. ${near.r.name}` : `Shut. Opens at ${oclock(near.r.hours[0])}` : null;
     if (hold && !hold.over) return null; if (spot) return `{press}: ${spot.label}`; if (byDoor()) return '{press}: back out to the street'; return look ? look.text : null;
   }
   function key(k) {
@@ -374,7 +374,7 @@ export function makeInteriors(R) {
   function pad(hit, down1) { if (game) { if (hit('gas') || down1(7)) game.act(); else if (hit('brake') || hit('yock')) quit(); return true; } if (!cur && near && !R.busy() && hit('gas')) return use(); return false; }
   const icons = doors.map(d => ({ x: d.sx, y: d.sy, col: '#ffe9b8', label: '', name: d.r.name, r: 20 })), few = [];
   function marks() { few.length = 0; if (!R.map) { const h = R.here(); for (const m of icons) if (Math.hypot(m.x - h.x, m.y - h.y) < 1100) few.push(m); return few; } return icons; }
-  R.on('backUp', () => { tidy(); fade = null; drunk = 0; });
+  R.on('backUp', () => { tidy(); fade = null; drunk = 0; }); R.on('hour', () => { if (!cur) return; const n = R.clock.dark || 0; shop.viewMat.color.setRGB(1 - n * 0.93, 1 - n * 0.9, 1 - n * 0.8); });   // (what's out the window)
   return {
     ROOMS, enter, leave, staff, doors, pint, sway: k => { drunk = clamp(drunk + k, 0, 1.25); }, get drunk() { return drunk; }, get room() { return cur; }, get game() { return game; }, get called() { return called; }, get holdup() { return hold; }, get raid() { return burst; }, darts: startDarts, bingo: startBingo, empty,
     reset() { tidy(); fade = null; drunk = 0; for (const k in spent) delete spent[k]; dog.on = 0; }, people(make) { pool = KINDS.map(k => make(k)); return pool; }, busy: () => !!fade || !!game, sees: () => !!(burst && burst.on && cur && cur.guards.some(p => !p.gone && p.state === 'walk')),

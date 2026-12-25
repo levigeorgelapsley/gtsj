@@ -397,7 +397,7 @@ export function makeRoam(E) {
   // the mouse: click to look about, click again for a dig
   const gl = document.getElementById('gl'); let map = false;
   const locked = () => document.pointerLockElement === gl;
-  addEventListener('mousedown', e => { if (G.state !== 'race' || G.paused || E.TOUCH() || e.target.closest?.('button,a,.overlay,.tb')) return; if (map) return; if (!locked()) { try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } else if (menu && menu.open) return; else if (e.button === 2) held.aim = true; else if (e.button === 0) { held.fire = true; ctl.fireHit = true; } });
+  addEventListener('mousedown', e => { if (G.state !== 'race' || G.paused || E.TOUCH() || e.target.closest?.('button,a,.overlay,.tb,#rmenu,#eco')) return; if (map) return; if (!locked()) { try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } else if (menu && menu.open) return; else if (e.button === 2) held.aim = true; else if (e.button === 0) { held.fire = true; ctl.fireHit = true; } });
   addEventListener('mouseup', e => { if (e.button === 2) held.aim = false; else if (e.button === 0) held.fire = false; }); addEventListener('blur', () => { held.aim = held.fire = false; });
   addEventListener('contextmenu', e => { if (G.state === 'race' && !G.paused) e.preventDefault(); }); addEventListener('wheel', e => { if (!locked() || G.state !== 'race' || G.paused) return; ctl[e.deltaY > 0 ? 'next' : 'prev'] = true; }, { passive: true });
   addEventListener('mousemove', e => { if (!locked() || G.state !== 'race' || G.paused || !onFoot()) return; cam.yaw += e.movementX * 0.0026; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.05, 0.9); lookT = t; });
