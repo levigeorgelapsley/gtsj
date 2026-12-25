@@ -336,7 +336,8 @@ export function makeCars(H, ext) {
 
   // ================================================================ the material
   const lin = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
-  const SKY = H.sky || ['#dfe8ee', '#8fb6dd', '#3f78c2'];   // horizon, middle, top
+  // horizon, middle, top: in the game they (and the sun) change with the hour, and are in uAir (see game/weather.js)
+  const AIR = !!THREE.ShaderLib.lambert.uniforms.uAir, SKY = AIR ? ['uAir[2].rgb', 'uAir[3].rgb', 'uAir[4].rgb'] : (H.sky || ['#dfe8ee', '#8fb6dd', '#3f78c2']).map(lin);
   const sunDir = H.sunDir || new V3(-0.45, 0.62, -0.35).normalize();
   // from, to: traffic comes in other colours than the racers. Whatever on the sheet is the paint `from` is drawn as `to`
   function carMat(from, to) {   // one per car: each has its own brake-light uniform; they share one compiled program
@@ -348,16 +349,16 @@ export function makeCars(H, ext) {
       Object.assign(sh.uniforms, { uTail, uFrom, uTo });
       sh.vertexShader = 'attribute vec3 aM; varying vec3 vM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vM = aM;');
       sh.fragmentShader = `varying vec3 vM; uniform float uTail; uniform vec3 uFrom, uTo;
-        const vec3 SUN = vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)});
+        ${AIR ? `uniform vec4 uAir[6];\n#define SUN uAir[5].xyz\n#define DAY uAir[1].w` : `const vec3 SUN = vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)});\n#define DAY 1.0`}
         vec3 carSky(vec3 d) {   // what a panel mirrors: the game's sky, soft cloud, a line of hedges and houses, the road
           float y = d.y, az = atan(d.z, d.x);
-          vec3 c = mix(${lin(SKY[0])}, ${lin(SKY[1])}, smoothstep(0.0, 0.2, y)); c = mix(c, ${lin(SKY[2])}, smoothstep(0.18, 0.9, y));
+          vec3 c = mix(${SKY[0]}, ${SKY[1]}, smoothstep(0.0, 0.2, y)); c = mix(c, ${SKY[2]}, smoothstep(0.18, 0.9, y));
           vec2 q = d.xz / (max(y, 0.0) + 0.35);
-          float cl = sin(q.x * 3.1 + sin(q.y * 2.3) * 1.3) * sin(q.y * 2.7 + sin(q.x * 1.9)); c = mix(c, vec3(1.0, 0.98, 0.95), smoothstep(0.0, 0.7, cl) * 0.6 * smoothstep(0.05, 0.3, y));
+          float cl = sin(q.x * 3.1 + sin(q.y * 2.3) * 1.3) * sin(q.y * 2.7 + sin(q.x * 1.9)); c = mix(c, vec3(1.0, 0.98, 0.95) * DAY, smoothstep(0.0, 0.7, cl) * 0.6 * smoothstep(0.05, 0.3, y));
           float hedge = 0.07 + 0.05 * sin(az * 5.0) + 0.03 * sin(az * 13.0 + 1.0);
           vec3 g = mix(vec3(0.035, 0.05, 0.03), vec3(0.13, 0.125, 0.12), smoothstep(-0.02, -0.3, y));
-          return mix(g, c, smoothstep(hedge - 0.05, hedge + 0.05, y));
-        }\n` + sh.fragmentShader
+          return mix(g * DAY, c, smoothstep(hedge - 0.05, hedge + 0.05, y));
+        }\n` + sh.fragmentShader.replace('#include <common>', AIR ? THREE.ShaderChunk.common.replace('uniform vec4 uAir[6];', '') : '#include <common>')
         .replace('#include <color_fragment>', `
           float tA = diffuseColor.a, lampK = 1.0 - smoothstep(0.32, 0.4, tA), glassK = (1.0 - lampK) * (1.0 - smoothstep(0.58, 0.66, tA));
           #include <color_fragment>
