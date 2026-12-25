@@ -31,6 +31,7 @@ games differ, that file asks `ROAM` first. The rest is in `game/`:
 - `story.js`: the jobs, as plain lists of steps, plus the chipper and the garage
 - `roamhud.js`: radar, big map and everything else on the screen
 - `graph.js`: the road network and route finding
+- `atmos.js` (light, clouds, haze and grading by the hour), `river.js` (the Foyle), `fx.js` (smoke, fire, sparks, bangs, wakes: `R.fx.blast`, `fire`, `light`, `smoke`, `scorch`, `foam`, `splash`).
 - `places.js` (the map beyond the villages), `clock.js` + `weather.js`, `moves.js` (on foot), `combat.js`, `craft.js` (damage, tyres, boats, aircraft),
   `interiors.js` + `rooms.js`, `economy.js` + `eco*.js`, `garda.js` + `gardakit.js`, `world.js` + `world*.js` (people, traffic, crews, events),
   `activities.js` + `act-*.js` (odd jobs, races, larks). How they plug into `roam.js` is in `docs/ROAM-API.md`.

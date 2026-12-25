@@ -35,7 +35,7 @@ export function createGrass({ THREE, H, U, patch }) {
     let k = Math.min(9, e - 3.5, sideClear(x, z) - 3), kind = 0;
     if (k > -9 && e < 50) { const r = roadNear(x, z); if (r && T[r.i].vil >= 0) k = Math.min(k, e - 41); }   // (footpaths)
     if (k <= -9) { spot.k = k; return spot; }
-    if (g < 42 && inRiver(x, z, 33)) k = -9; else if (near.houses.some(b => inside(b, x, z))) k = -9; else if (near.paved.some(f => f({ x, y: z }))) k = -9;
+    if (g < 42 && inRiver(x, z, 33)) k = -9; else if (H.atm?.decks?.some(d => { const X = x - d.x, Z = z - d.y; return Math.abs(X * d.ca + Z * d.sa) < d.l / 2 + 4 && Math.abs(Z * d.ca - X * d.sa) < d.w / 2 + 4; })) k = -9; else if (near.houses.some(b => inside(b, x, z))) k = -9; else if (near.paved.some(f => f({ x, y: z }))) k = -9;
     else { kind = landAt(x, z); if (kind === 4 || kind === 7 || kind === 8) k = -9; }
     spot.k = k; if (k < -8) return spot;
     const vg = e < 13 + 16 * hash(Math.floor(x / 14), Math.floor(z / 14) + 5);   // (the mown strip's edge, not a ruled line)

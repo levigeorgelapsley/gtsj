@@ -35,7 +35,7 @@ export async function createUltra(H) {
     m.customProgramCacheKey = () => (base === null ? k.call(m) : base) + (on ? '|ultra-' + key : ''); m.needsUpdate = true;
   }
   sharedChunks(C);
-  const post = createPost({ THREE, renderer, U, calm }), grass = createGrass({ THREE, H, U, patch }); grass.group.visible = false; scene.add(grass.group);
+  const post = createPost({ THREE, renderer, U, calm, gx: H.atm?.gx }), grass = createGrass({ THREE, H, U, patch }); grass.group.visible = false; scene.add(grass.group);
 
   // ---- the near sun: no light of its own, a tight box round the car
   const sun2 = new THREE.DirectionalLight('#000', 0); sun2.castShadow = true; sun2.shadow.mapSize.set(NEAR_MAP, NEAR_MAP); sun2.shadow.bias = -0.00012; sun2.shadow.normalBias = 0.5; Object.assign(sun2.shadow.camera, { near: 50, far: 4000 });
@@ -113,6 +113,7 @@ export async function createUltra(H) {
         float fn = zfbm(p / 21.0 + zTime * 0.05), ph = dep * 0.42 + zTime * 0.75 + (w1.z + fn) * 2.2, band = smoothstep(0.72, 0.98, sin(ph)) * smoothstep(17.0, 4.0, dep) * mix(0.35, 1.0, zChop);
         float foam = clamp(band * smoothstep(0.35, 0.62, fn) + smoothstep(3.2 + fn * 2.6 * zChop, 0.2, dep) * smoothstep(0.25, 0.55, fn + 0.1), 0.0, 1.0);
         foam = max(foam, smoothstep(0.62, 0.95, w0.z * 0.5 + w1.z * 0.5 + 0.18 * fn) * smoothstep(0.45, 0.62, zfbm(p / 6.0 - zTime * 0.2)) * smoothstep(3000.0, 1200.0, zD) * step(0.8, zChop) * 0.85);
+        ${H.atm ? 'float zBu = texture2D(tMap, (p - uGx[0].xy) * uGx[0].zw).a; foam = max(foam, smoothstep(0.12, 0.3, zBu) * smoothstep(0.62, 0.42, zBu) * smoothstep(0.42, 0.62, fn) * 0.8);   // (froth round the pier and its boats)' : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.9), foam);`)
       .replace('#include <opaque_fragment>', `
         vec3 v = normalize(vViewPosition), rd = inverseTransformDirection(reflect(-v, normal), viewMatrix); rd.y = abs(rd.y) + 0.004; rd = normalize(rd);
@@ -120,7 +121,7 @@ export async function createUltra(H) {
         vec3 sky = dzSky(rd); float sd = max(dot(rd, zSunDir), 0.0), rough = smoothstep(150.0, 2500.0, zD);
         float spark = smoothstep(0.35, 0.8, texture2D(zWave, p / 27.0 + zTime * vec2(0.09, -0.06)).z * 0.5 + 0.5 * texture2D(zWave, p.yx / 19.0 - zTime * vec2(0.05, 0.08)).z);
         vec3 glit = zSunCol * (pow(sd, mix(700.0, 180.0, rough)) * 7.0 * mix(spark, 0.55, rough) + pow(sd, mix(90.0, 40.0, rough)) * 0.28 * (0.4 + spark)) * dzShade;
-        outgoingLight = mix(outgoingLight, sky, fr) + glit * (1.0 - foam);
+        outgoingLight = mix(outgoingLight, sky, fr) + glit * (1.0 - foam); ${H.atm ? 'if (uWet.z > 0.0) { vec3 ws = wxStreaks(wxP, rd, normalize(cameraPosition - wxP)) * (0.25 + 1.6 * fr); outgoingLight += ws * 1.6 / (1.0 + 0.6 * ws.r); }' : ''}
         #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', '#include <fog_fragment>\n gl_FragColor.a = -max(fr, 0.02) * (1.0 - fogFactor);');
   });
@@ -130,7 +131,7 @@ export async function createUltra(H) {
 
   // ---- sky: clouds with body, lit from the sun's side, and a sun bright enough to glow
   patch(sky.material, 'sky', sh => {
-    const a = sh.fragmentShader; sh.fragmentShader = a.replace('float cl = smoothstep(uCover.x, uCover.y, fbm(p));', `
+    const a = sh.fragmentShader; sh.fragmentShader = a.replace('#define SKYQ 1', '#define SKYQ 2').replace('float cl = smoothstep(uCover.x, uCover.y, fbm(p));', `
       vec2 wp = p + 0.55 * vec2(fbm(p * 1.3 + 9.0), fbm(p * 1.3 + 31.0)); float d0 = fbm(wp) * 0.72 + fbm(wp * 3.1 + 5.0) * 0.28, cl = smoothstep(uCover.x - 0.06, uCover.y - 0.12, d0);
       vec2 tw = normalize(uSunAt.xz + 1e-4) * 0.16; float dn = fbm(wp + tw) * 0.72 + fbm((wp + tw) * 3.1 + 5.0) * 0.28;`).replace('float lit = 0.85 + 0.25 * fbm(p * 1.7 + 3.0) + 0.3 * pow(sd, 6.0);', 'float lit = clamp(0.98 + (d0 - dn) * 2.6 - smoothstep(0.5, 0.85, d0) * 0.22, 0.55, 1.35) + 0.45 * pow(sd, 8.0) * (1.0 - cl * 0.6);')
       .replace('pow(sd, 900.0) * 6.0', 'smoothstep(0.99955, 0.99985, sd) * 26.0 + pow(sd, 900.0) * 5.0');
@@ -190,7 +191,7 @@ export async function createUltra(H) {
     renderer.setRenderTarget(post.target); renderer.render(scene, cam);
     if (!wide) cubeFace(o.R, me);
     const lit = sun.intensity / 9.2, real = H.REAL;
-    post.run(cam, { cut: (real ? 2.7 : 1.35) * (1 - night * 0.55), bloom: 0.5 + night * 0.35, shaft: (real ? 0.5 : 0.2) * (1 - night) * (1 - wet * 0.75) * Math.min(1, real ? lit : sun.intensity / 3), night, mirror: wet > 0.02 || waterNear(cam), sunDir: su.uSunDir.value, beam: sunL2(), fog: scene.fog,
+    post.run(cam, { cut: (real ? 2.7 : 1.35) * (1 - night * (H.atm ? 0.2 : 0.55)), bloom: 0.5 + night * (H.atm ? 0.12 : 0.35), shaft: (real ? 0.5 : 0.2) * (1 - night) * (1 - wet * 0.75) * Math.min(1, real ? lit : sun.intensity / 3), night, mirror: wet > 0.02 || waterNear(cam), sunDir: su.uSunDir.value, beam: sunL2(), fog: scene.fog,
       car: { x: me.x, y: o.R.cars.get(me) ? o.R.cars.get(me).G.position.y : groundH(me.x, me.y), z: me.y, a: me.angle, len: me.len || 68, wid: me.wid || 34 }, shutter: o.still ? 0 : 0.42, vig: 0.34 });
     renderer.shadowMap.autoUpdate = sa;
   }
