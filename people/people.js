@@ -353,7 +353,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
     for (let k = 0; k < 4; k++) { const f = o.ph + [Math.PI / 2, Math.PI * 1.5, 0, Math.PI][k], g = 1 - o.g, c = Math.pow(Math.max(0, Math.cos(f + .4)), 1.4); set(CB.U0 + k, 0, 0, .3 * Math.sin(f) * g); set(CB.L0 + k, 0, 0, (k > 1 ? .55 : -.8) * c * g); }
     set(CB.TAIL, .35 * Math.sin(t * 1.7 + o.seed * 7) * Math.max(0, Math.sin(t * .6 + o.seed)), 0, -.06); }
     const y = groundH(w.x, w.y); Q.setFromAxisAngle(Y, -o.yaw).premultiply(tiltTo(w.x, w.y, 12)); o.dead = clamp((o.dead || 0) + (w.dead ? dt * 2.4 : -9), 0, 1); if (o.dead > 0) Q.multiply(Q2.setFromAxisAngle(X, 1.48 * o.dead * o.dead)); if (BEAST) Q.multiply(Q2.setFromAxisAngle(X, BEAST.waddle * Math.sin(o.ph) * (1 - o.g)));   // (a roll from foot to foot)
-    L.compose(V.set(w.x, y + (CPV[0][1] * (1 - .72 * (o.dead || 0)) - .015 * Math.abs(Math.sin(o.ph)) * (1 - o.g)) * s, w.y), Q, Sv.set(s, s, s)); M[0].copy(L);
+    L.compose(V.set(w.x, y + (CPV[0][1] * (1 - .8 * (o.dead || 0)) - .015 * Math.abs(Math.sin(o.ph)) * (1 - o.g)) * s, w.y), Q, Sv.set(s, s, s)); M[0].copy(L);
     for (let b = 1; b < NCB; b++) { const pv = CPV[b], pp = CPV[CPR[b]]; E.set(A[b * 3], A[b * 3 + 1], A[b * 3 + 2]); O.compose(V.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2]), Q.setFromEuler(E), one); M[b].multiplyMatrices(M[CPR[b]], O); }
     for (let b = 0; b < NCB; b++) { const pv = CPV[b]; write(o.row, b, O.copy(M[b]).multiply(L.makeTranslation(-pv[0], -pv[1], -pv[2]))); }
   }
