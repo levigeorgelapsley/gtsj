@@ -63,20 +63,20 @@ export function makeRags(R, on) {   // on: { thump(r, k, v): a bit of them's hit
   }
   function touch(r, i) {
     const X = r.x, O = r.o, k = i * 3, R0 = FAT[i] * r.s / 17.2; let x = X[k], y = X[k + 2], h = X[k + 1];
-    if (r.room) { const K = r.room, w = K.w / 2 - R0, d = K.d / 2 - R0, lx = x - K.ox, ly = y - K.oy; if (Math.abs(lx) > w) { x = X[k] = K.ox + Math.sign(lx) * w; knock(r, i, Math.abs(X[k] - O[k])); } if (Math.abs(ly) > d) { y = X[k + 2] = K.oy + Math.sign(ly) * d; knock(r, i, Math.abs(X[k + 2] - O[k + 2])); } }
+    if (r.room) { const K = r.room, w = K.w / 2 - R0, d = K.d / 2 - R0, lx = x - K.ox, ly = y - K.oy; if (Math.abs(lx) > w) { x = X[k] = K.ox + Math.sign(lx) * w; knock(r, i, Math.abs(X[k] - O[k]), null, -Math.sign(lx), 0); } if (Math.abs(ly) > d) { y = X[k + 2] = K.oy + Math.sign(ly) * d; knock(r, i, Math.abs(X[k + 2] - O[k + 2]), null, 0, -Math.sign(ly)); } }
     for (let n = 0; n < r.nb; n++) {
       const q = r.box[n], dx = x - q.x, dy = y - q.y, w = q.w + R0, d = q.h + R0; if (h < q.lo) continue; const lx = dx * q.c + dy * q.s, ly = -dx * q.s + dy * q.c; if (Math.abs(lx) >= w || Math.abs(ly) >= d) continue; const roof = q.o ? roofAt(q.o, x, y) : null, top = (q.car ? q.lo + deck(q.car, lx / q.w) - 5.5 : roof ?? q.hi) + R0; if (h >= top) continue;
       const pt = top - h, px = w - Math.abs(lx), py = d - Math.abs(ly), cvx = q.car ? q.car.vx : 0, cvy = q.car ? q.car.vy : 0;
       if (roof !== null && (pt < 9 || pt < px && pt < py)) { const e = 2, sx = roof - (roofAt(q.o, x + e, y) ?? roof), sy = roof - (roofAt(q.o, x, y + e) ?? roof), l = Math.sqrt(sx * sx + sy * sy + e * e), nh = e / l, p = pt * nh; X[k] += sx / l * p; X[k + 1] = h += Math.max(nh * p, pt - 1.5); X[k + 2] += sy / l * p; if (pt > .5) knock(r, i, pt); if (X[k + 1] - O[k + 1] > 40 * STEP) O[k + 1] = X[k + 1] - 40 * STEP; rub(X, O, k, sx / l, nh, sy / l, Math.min(p, 1), .3); }   // (slates: down he slides, and off the gutter)
       else if (pt < px && pt < py || pt < (q.car ? 7 : 5)) { X[k + 1] = h = top; const v = X[k + 1] - O[k + 1]; rub(X, O, k, 0, 1, 0, Math.min(pt, 1), .5, cvx, cvy); if (pt > .5) knock(r, i, pt, q.car); { const cap = (q.car ? 70 + .16 * Math.hypot(cvx, cvy) : 30) * STEP; if (X[k + 1] - O[k + 1] > cap) O[k + 1] = X[k + 1] - cap; } if (q.car) r.car = q.car; }   // (what lifts him out of it mustn't send him to the moon)
-      else if (px < py) { const g = Math.sign(lx || 1), nx = g * q.c, ny = g * q.s; X[k] = x += nx * px; X[k + 2] = y += ny * px; knock(r, i, px, q.car); rub(X, O, k, nx, 0, ny, Math.min(px, 1), .25, cvx, cvy); } else { const g = Math.sign(ly || 1), nx = -g * q.s, ny = g * q.c; X[k] = x += nx * py; X[k + 2] = y += ny * py; knock(r, i, py, q.car); rub(X, O, k, nx, 0, ny, Math.min(py, 1), .25, cvx, cvy); }
+      else if (px < py) { const g = Math.sign(lx || 1), nx = g * q.c, ny = g * q.s; X[k] = x += nx * px; X[k + 2] = y += ny * px; knock(r, i, px, q.car, nx, ny); rub(X, O, k, nx, 0, ny, Math.min(px, 1), .25, cvx, cvy); } else { const g = Math.sign(ly || 1), nx = -g * q.s, ny = g * q.c; X[k] = x += nx * py; X[k + 2] = y += ny * py; knock(r, i, py, q.car, nx, ny); rub(X, O, k, nx, 0, ny, Math.min(py, 1), .25, cvx, cvy); }
       x = X[k]; y = X[k + 2];
     }
     const g = groundH(x, y) + (r.wet ? 0 : R0 * .82), sea = r.wet ? r.sea : -1e9;
     if (r.wet && h < sea + R0 * .3) { X[k + 1] += Math.min(.5, (sea + R0 * .3 - h) * .16); O[k] += (r.fx * STEP - (X[k] - O[k])) * -.02; O[k + 2] += (r.fy * STEP - (X[k + 2] - O[k + 2])) * -.02; }
     if (X[k + 1] < g) { const pen = g - X[k + 1], e = 3, nx = groundH(x - e, y) - groundH(x + e, y), ny = groundH(x, y - e) - groundH(x, y + e), l = Math.sqrt(nx * nx + ny * ny + 4 * e * e), nh = 2 * e / l; knock(r, i, pen); X[k] += nx / l * pen * nh; X[k + 1] += nh * pen * nh; X[k + 2] += ny / l * pen * nh; rub(X, O, k, nx / l, nh, ny / l, Math.min(pen, 1.2), .72); if (X[k + 1] < g - 3) X[k + 1] = g; }
   }
-  function knock(r, i, pen, car) { const v = pen / STEP; if (v > 130 && r.hitT <= 0) { r.hitT = .12; on.thump(r, i, v, car); } }
+  function knock(r, i, pen, car, nx = 0, ny = 0) { const v = pen / STEP; if (!car && (nx || ny) && on.wall && r.hitT <= 0 && v > 30) on.wall(r, i, v, nx, ny); if (v > 130 && r.hitT <= 0) { r.hitT = .12; on.thump(r, i, v, car); } }
 
   // ---------------------------------------------------------------- and as bones
   function frame(r) {   // y: up the back, z: across to the right, f: the way the chest faces

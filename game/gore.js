@@ -7,6 +7,7 @@ import { HEAD_AT, WOUNDS } from '../people/gore-skin.js';
 import { makeRags, HD } from './gore-rag.js';
 import { makeStains, CELL } from './gore-blood.js';
 import { makeGuns } from './gore-guns.js';
+import { makeFire } from './gore-fire.js';
 
 const NB = 14, MOST = 20, GONE = 99999, REST_M = 8;   // (REST_M: game hours before somebody with a name is back on his feet)
 const DEADLY = { fists: 0.2, fist: 0.2, hurl: 0.8, sliotar: 0.7, stick: 0.8, pan: 0.6, spud: 0.18, eggs: 0, egg: 0, slurry: 0, flour: 0, silage: 0.04, rocket: 1.5, baton: 0.25, handbag: 0.05, hatchet: 1.25, chainsaw: 1, shotgun: 1, rifle: 1, nailgun: 1, pistol: 1, carbine: 1, car: 1, fall: 1, fire: 1, bang: 1.4 };
@@ -36,7 +37,7 @@ export function makeGore(R) {
   // ---------------------------------------------------------------- what's known about somebody's insides
   class Body {
     constructor(p) { this.p = p; this.w = new Float32Array(WOUNDS * 4); this.from = new Float32Array(NB * 12); this.clear(); }
-    clear() { this.life = 100; this.n = 0; this.nw = 0; this.soak = 0; this.band = 0; this.burn = 0; this.off = null; this.mix = 0; this.st = null; this.stT = 0; this.bleed = 0; this.dripT = 0; this.path = 0; this.said = 0; this.prints = 0; this.seen = false; this.at = 0; this.head = false; this.pool = null; this.stand = null; this.how = null; this.last = 0; }
+    clear() { this.life = 100; this.n = 0; this.nw = 0; this.soak = 0; this.band = 0; this.burn = 0; this.fire = 0; this.off = null; this.mix = 0; this.st = null; this.stT = 0; this.bleed = 0; this.dripT = 0; this.path = 0; this.said = 0; this.prints = 0; this.seen = false; this.at = 0; this.head = false; this.pool = null; this.stand = null; this.how = null; this.last = 0; }
     get marked() { return this.n || this.soak || this.band || this.burn || this.off; }
     // the body's own row, while he's limp. False: he's holding himself up
     hold(data, at, o) { const r = this.p.rag; if (!r) return false; data.set(r.m, at); data[at + NB * 12] = !this.p.dead && (r.on || this.life < 50) ? 1 : 0; this.finish(data, at); const g = o.grip; g.seen = -9; return true; }
@@ -66,7 +67,7 @@ export function makeGore(R) {
   function spray(x, h, y, dx, dh, dy, k, by) {
     if (!near(x, y)) return; if (less) { if (E.blood) E.blood(x, y, Math.atan2(dy, dx), 160); return; } const n = Math.round((quality.low() ? 5 : 11) * k); for (let i = 0; i < n; i++) { const v = rand(40, 230) * (.6 + k * .4), a = .55; ST.drip(x, h, y, (dx + rand(-a, a)) * v, (dh + rand(-a * .7, a)) * v + rand(20, 70), (dy + rand(-a, a)) * v, rand(.35, 1.05), .55); }
     const sm = R.combat.gear.smoke; for (let i = 0; i < Math.min(14, 4 * k); i++) { const v = rand(15, 210), s = v * .28; sm.add(x, h, y, dx * v + rand(-s, s), dh * 40 + rand(-s, s) + 8, dy * v + rand(-s, s), rand(.9, 1.7), rand(5, 9), rand(.16, .4), '#3a0103', .4, 60, 4); };
-    const T = R.combat.trace, HIT = R.combat.HIT, L = 62 + 26 * Math.min(k, 2.5); if (T(x + dx * 3, y + dy * 3, h + dh * 3, x + dx * L, y + dy * L, h + dh * L - 12, by || null, 0)) { const u = HIT.t, X = x + dx * L * u, Y = y + dy * L * u, Hh = h + (dh * L - 12) * u, sz = clamp(5 + 9 * k * (1 - u * .4), 4, 22); if (HIT.kind === 'wall') { ST.stain(CELL.splat + (Math.random() * 4 | 0), X, Hh, Y, HIT.nx, HIT.nh, HIT.ny, sz * .8, dx, dh, dy, { big: true, cut: .18 }); ST.stain(CELL.mist, X, Hh, Y, HIT.nx, HIT.nh, HIT.ny, sz * 1.5, dx, dh, dy, {}); if (k > .7) ST.stain(CELL.drip, X, Hh - sz * .5, Y, HIT.nx, HIT.nh, HIT.ny, sz * .35, 0, -1, 0, { to: sz * rand(.8, 1.2), in: 5, len: .8, cut: .3, big: true }); } else if (HIT.kind === 'car') ST.onCar(HIT.it, x, h, y, dx, dh, dy, CELL.splat + (Math.random() * 4 | 0), sz * .75); else if (HIT.kind === 'ped' && HIT.it) { const g = of(HIT.it); g.soak = Math.min(.9, g.soak + .2 * k); } }
+    const T = R.combat.trace, HIT = R.combat.HIT, L = 62 + 26 * Math.min(k, 2.5); if (T(x + dx * 3, y + dy * 3, h + dh * 3, x + dx * L, y + dy * L, h + dh * L - 12, by || null, 0)) { const u = HIT.t, X = x + dx * L * u, Y = y + dy * L * u, Hh = h + (dh * L - 12) * u, sz = clamp(5 + 9 * k * (1 - u * .4), 4, 22); if (HIT.kind === 'wall') { ST.stain(CELL.splat + (Math.random() * 4 | 0), X, Hh, Y, HIT.nx, HIT.nh, HIT.ny, sz * .8, dx, dh, dy, { big: true, cut: .18 }); ST.stain(CELL.mist, X, Hh, Y, HIT.nx, HIT.nh, HIT.ny, sz * 1.25, dx, dh, dy, {}); if (k > .7) ST.stain(CELL.drip, X, Hh - sz * .5, Y, HIT.nx, HIT.nh, HIT.ny, sz * .35, 0, -1, 0, { to: sz * rand(.8, 1.2), in: 5, len: .8, cut: .3, big: true }); } else if (HIT.kind === 'car') ST.onCar(HIT.it, x, h, y, dx, dh, dy, CELL.splat + (Math.random() * 4 | 0), sz * .75); else if (HIT.kind === 'ped' && HIT.it) { const g = of(HIT.it); g.soak = Math.min(.9, g.soak + .2 * k); } }
     ST.ground(CELL.spray + (Math.random() * 2 | 0), x + dx * 12, y + dy * 12, rand(11, 17) * clamp(k, .5, 1.7), Math.atan2(dy, dx) + rand(-.15, .15), { len: rand(.45, .8), big: k > .8 });
     const m = R.me, f = R.foot; if (R.onFoot() && by !== m) { const d = hyp(f.x - x, f.y - y); if (d < 46) { const g = of(m); g.soak = Math.min(.85, g.soak + (1 - d / 46) * .16 * k); } }
   }
@@ -101,7 +102,7 @@ export function makeGore(R) {
     if (!at) { const c = BLUNT[kind] ? rand(24, 28) : rand(13, 25), z = groundH(p.x, p.y) + (p.rag || p.state === 'down' ? (p.z || 0) + 4 : c); at = where(p, p.x - dx * 12 + rand(-1.5, 1.5), z, p.y - dy * 12 + rand(-1.5, 1.5), dx, 0, dy); }
     const c = at.part, zone = c[4], q = at.q; if (kind !== 'fall' || n > 25) { const r = SHOTS[kind] ? (kind === 'nailgun' ? .055 : kind === 'rifle' ? .15 : .1) : kind === 'hatchet' || kind === 'chainsaw' ? 10.075 : kind === 'rocket' ? .16 : clamp(n / 260, .03, .13); if (n > 2.2 || !BLUNT[kind]) g.wound(q, r); g.at = TIP[c[0]] ?? 0; const k = clamp(n / 34, .1, 2.2) * (SHOTS[kind] || kind === 'hatchet' ? 1.15 : kind === 'chainsaw' ? 1.3 : .75); if (n > 2.2) spray(at.x, at.h, at.y, dx, SHOTS[kind] ? .02 : .25, dy, k, p); }
     if (!p.dead) { g.life -= n; if (g.life < 60 && !p.me) { g.bleed = Math.max(g.bleed, 5); p.clutch = zone === 'arm' ? 1 : zone === 'head' ? 2 : 3; } if (zone === 'leg' && n > 12) p.limp = true; } else if (p.rag) { g.bleed = Math.max(g.bleed, 1.5); }
-    if (big && zone === 'head' && (kind === 'shotgun' || kind === 'rifle' || kind === 'rocket') && g.life <= 0) burst(p, dx, dy); else if (kind === 'hatchet' && (p.dead || g.life <= 0) && Math.random() < (p.dead ? .45 : .3) && c[0] !== B.CHEST && c[0] !== B.PEL) { if (zone === 'head') burst(p, dx, dy, .6); else sever(p, c[0], dx * 60, dy * 60, 110); }
+    if (kind === 'rocket' && Math.random() < .4) FIRE.light(p, rand(4, 7), o.by === undefined ? R.foot : o.by); if (big && zone === 'head' && (kind === 'shotgun' || kind === 'rifle' || kind === 'rocket') && g.life <= 0) burst(p, dx, dy); else if (kind === 'hatchet' && (p.dead || g.life <= 0) && Math.random() < (p.dead ? .45 : .3) && c[0] !== B.CHEST && c[0] !== B.PEL) { if (zone === 'head') burst(p, dx, dy, .6); else sever(p, c[0], dx * 60, dy * 60, 110); }
     if (g.life <= 0 && !p.dead && !p.me) die(p, o); return true;
   }
   const wasHurt = R.hurtPed, wasMe = R.hurtPlayer, wasHit = R.hit;
@@ -127,6 +128,9 @@ export function makeGore(R) {
     thump(r, i, v, car) {   // something of theirs has hit something hard
       const p = r.p, g = of(p), k = i * 3, x = r.x[k], h = r.x[k + 1], y = r.x[k + 2]; if (!near(x, y, 900)) return; if (v > 150) { sfx('thud', { x, y, g: clamp(v / 700, .15, .8), rate: rand(.75, 1.1) }); if (car) R.craft?.dent?.(car, x, y, Math.min(60, v * .12)); } const bad = i < 5 ? 1 : .35, n = (v - 270) * .1 * bad; if (n > 2 && !p.me) { harm(p, Math.min(n, 45), { by: g.by, kind: 'fall', a: g.a }); if (i === HD && v > 480 && p.dead && Math.random() < .3) burst(p, 0, 0, .7); }
       if (g.n && v > 170 && !less) { if (car) ST.onCar(car, x, h + 6, y, 0, -1, .01, CELL.smear, rand(3, 6), { dx: car.vx, dy: car.vy }); else ST.ground(CELL.splat + (i & 3), x, y, clamp(v / 55, 2, 7), rand(0, 6)); }
+    },
+    wall(r, i, v, nx, ny) {   // up against a wall, and down it: a dunt of blood where he hit and a long smear to where he sat down
+      const g = of(r.p); if (less || i > 4 || !g.n || g.wallT > t) return; g.wallT = t + (v > 120 ? .5 : .22); const k = i * 3, f = 2.2, x = r.x[k] - nx * f, h = r.x[k + 1], y = r.x[k + 2] - ny * f; if (h - groundH(x, y) < 5) return; if (v > 120) ST.stain(CELL.splat + (i & 3), x, h, y, nx, 0, ny, clamp(v / 34, 5, 11), 0, -1, 0, { big: true }); ST.stain(CELL.smear, x, h - 4, y, nx, 0, ny, rand(6, 9), 0, -1, 0, { len: .5, str: .85, big: true });
     },
     over(r, c, v) {   // a car's gone over them
       const p = r.p, g = of(p); if (g.overT > t) { return; } g.overT = t + .3; const a = Math.atan2(c.vy, c.vx), n = v * .16 * Math.pow(c.mass || 1, .4); c.shake = Math.max(c.shake || 0, c.player ? 5 : 0); c.speed *= .97; RG.push(r, Math.random() * 13 | 0, Math.cos(a) * v * .3, Math.sin(a) * v * .3, 60 + v * .12, .6); sfx('thud', { x: p.x, y: p.y, g: .9, rate: .7 }); R.synth({ noise: true, f0: 500, f1: 90, t: .18, g: .6 }, p.x, p.y);
@@ -196,7 +200,7 @@ export function makeGore(R) {
 
   // ---------------------------------------------------------------- bangs
   function blasted(x, y, h, foe, size = 1) {
-    if (!near(x, y, 1400)) return; for (const p of G.peds) { if (p.gone || p.me && !p.rag) continue; const z = groundH(p.x, p.y) + (p.z || 0) + 10, d = hyp(p.x - x, p.y - y, (z - h) * .6); if (d > 125 * size) continue; const k = 1 - d / (125 * size), g = of(p), a = Math.atan2(p.y - y, p.x - x), live = !p.dead; if (!p.me) { if (p.state !== 'walk' && p.state !== 'fly' || size > 1) harm(p, 130 * k * size, { by: foe, kind: 'bang', a }); g.burn = Math.max(g.burn, clamp(k * 1.3 - .25, 0, 1)); }
+    if (!near(x, y, 1400)) return; for (const p of G.peds) { if (p.gone || p.me && !p.rag) continue; const z = groundH(p.x, p.y) + (p.z || 0) + 10, d = hyp(p.x - x, p.y - y, (z - h) * .6); if (d > 125 * size) continue; const k = 1 - d / (125 * size), g = of(p), a = Math.atan2(p.y - y, p.x - x), live = !p.dead; if (!p.me) { if (p.state !== 'walk' && p.state !== 'fly' || size > 1) harm(p, 130 * k * size, { by: foe, kind: 'bang', a }); g.burn = Math.max(g.burn, clamp(k * 1.3 - .25, 0, 1)); if (k > .2 && Math.random() < .3 + k * .5) FIRE.light(p, rand(5, 8), foe); }
       if (k > .55 && (p.dead || g.life <= 0) && !p.me) { const n = k > .8 ? 3 : 1 + (Math.random() < .5 ? 1 : 0); for (let i = 0; i < n; i++) sever(p, pick([B.ARL, B.ARR, B.FOL, B.FOR, B.THL, B.THR, B.SHL, B.SHR]), Math.cos(a) * 190 * k, Math.sin(a) * 190 * k, 260 * k); for (let i = 0; i < 6; i++) if (!less) ST.lump(p.x, z + 8, p.y, Math.cos(a) * rand(30, 200) + rand(-60, 60), rand(80, 300), Math.sin(a) * rand(30, 200) + rand(-60, 60), rand(.5, 1.5)); }
       if (p.state === 'walk' && !live) continue; if (p.rag) RG.push(p.rag, -1, Math.cos(a) * 260 * k, Math.sin(a) * 260 * k, 230 * k); else if (p.state === 'fly') { p.vx = Math.cos(a) * 300 * k; p.vy = Math.sin(a) * 300 * k; p.vz = 420 * k; } }
   }
@@ -253,6 +257,7 @@ export function makeGore(R) {
 
   // ---------------------------------------------------------------- once a frame
   const GUN = makeGuns(R, { of, harm, where, PH, spray, burst, sever, driver, beast, ST, CELL, RG, limp, shove, mine, BELOW, get less() { return less; }, get dead() { return dead; }, near, quality });
+  const FIRE = makeFire(R, { of, die: (p, o) => die(p, o), near, quality });
   let washed = null, ambT = 0;
   function people(dt) {
     const h = R.here(); let full = 0; for (const p of G.peds) {
@@ -265,14 +270,14 @@ export function makeGore(R) {
   }
   function ashore(p) { const g = of(p); if (g.life < 45) { harm(p, 60, { by: g.by, kind: 'fall' }); return; } if (p.me) { RG.drop(p); p.state = 'walk'; p.z = 0; return; } R.addText(p.x, p.y - 30, 'SPLOOSH', '#bfe3ff', 26); const q = E.riverNear(p.x, p.y), k = (q.h + 30) / Math.max(1, q.d), X = q.x + (p.x - q.x) * k, Y = q.y + (p.y - q.y) * k; RG.drop(p); p.x = X; p.y = Y; p.z = 0; p.state = 'down'; p.downT = 2; p.lieA = 1; g.soak *= .2; }
   function update(dt) {
-    if (G.state !== 'race') return; t += dt; dying(dt); people(dt); RG.update(dt); GUN.update(dt); rolling(dt); beasts(dt); standBy(dt); passing(dt); returning(dt); for (const c of G.cars) if (!(c.sunk > 0)) tyres(c, dt);
+    if (G.state !== 'race') return; t += dt; dying(dt); people(dt); RG.update(dt); GUN.update(dt); FIRE.update(dt); rolling(dt); beasts(dt); standBy(dt); passing(dt); returning(dt); for (const c of G.cars) if (!(c.sunk > 0)) tyres(c, dt);
     for (let k = puddles.length - 1; k >= 0; k--) if (puddles[k].until < t || puddles[k].s.full !== puddles[k].life) puddles.splice(k, 1);
-    for (const c of G.cars) if (c.burn > 0 && c.dead) for (const p of G.peds) if (!p.gone && !p.me && Math.abs(p.x - c.x) < 34 && Math.abs(p.y - c.y) < 34) { const g = of(p); g.burn = Math.min(1, g.burn + dt * .35); if (!p.dead) { g.life -= dt * 16; g.last = t; if (g.life <= 0) die(p, { by: g.by, kind: 'fire' }); } }
+    for (const c of G.cars) if (c.burn > 0 && c.dead) for (const p of G.peds) if (!p.gone && !p.me && Math.abs(p.x - c.x) < 34 && Math.abs(p.y - c.y) < 34) { if (!FIRE.light(p, rand(5, 8)) && !(p.gore.fire > 0)) { const g = of(p); g.burn = Math.min(1, g.burn + dt * .35); if (!p.dead) { g.life -= dt * 16; g.last = t; if (g.life <= 0) die(p, { by: g.by, kind: 'fire' }); } } }
     // what's on himself: the rain takes it slowly, the river at once, and a change of clothes altogether
     const m = R.me, g = m.gore; if (g && !R.down) { if (washed !== m.outfit) { washed = m.outfit; g.soak = 0; g.n = g.nw = 0; g.burn = 0; } const wet = R.moves?.swimming ? .7 : !R.inside && R.clock.rain > .2 ? R.clock.rain * .02 : 0; if (wet && g.soak > 0) { g.soak = Math.max(0, g.soak - wet * dt); if (R.moves?.swimming && Math.random() < dt * 5) R.puff(m.x, m.y, 2, '#7a1010', 20, 5, .9, 0, 'puff', 1); } if (R.hp > 88 && g.n && t - g.last > 14) { g.n--; } if (g.burn > 0) g.burn = Math.max(0, g.burn - dt * .02); } if (hurtT > 0) hurtT -= dt * .8;
     if ((ambT -= dt) <= 0) { ambT = 3; for (const p of [...dead]) if (R.dist(p, R.here()) > 2600 && t - of(p).diedAt > 40 && !R.world?.brigade?.busyWith?.(p)) lift(p); }
   }
-  function draw(dt) { if (G.paused) dt = 0; ST.update(dt); sheeting(); GUN.draw(dt); }
+  function draw(dt) { if (G.paused) dt = 0; ST.update(dt); sheeting(); GUN.draw(dt); FIRE.draw(dt); }
   function hud(x, W, H, o) { if (hurtT > 0 && !less) { const g = x.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, H * .85); g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(120,0,0,${.42 * Math.min(1, hurtT)})`); x.fillStyle = g; x.fillRect(0, 0, W, H); } GUN.hud(x, W, H, o); }
 
   // ---------------------------------------------------------------- Blood: Full or Less, on the pause menu
@@ -281,10 +286,10 @@ export function makeGore(R) {
 
   return {
     update, draw, hud, key: k => GUN.key(k), camera: (dt, v) => lastLook(dt, v) || GUN.camera(dt, v), people: () => [],
-    reset() { SV = R.slot('gore', { dead: 0, guards: 0, died: 0, heads: 0, out: {} }); RG.reset(); ST.clear(); GUN.reset(); for (const p of all) if (p.gore) { p.gore.clear(); p.dead = false; p.corpse = false; p.rag = null; } dead = []; kills.length = puddles.length = slumped.length = 0; homes.clear(); for (const s of sheets) { s.p = null; s.m.visible = false; } for (const o of R.officers || []) { o.busy = false; o.over = null; } gray = false; gl.style.filter = ''; slow = 0; lastHit = null; washed = null; for (const b of [...(G.sheep || []), ...(G.cows || [])]) b.dead = false; },
+    reset() { SV = R.slot('gore', { dead: 0, guards: 0, died: 0, heads: 0, out: {} }); RG.reset(); ST.clear(); GUN.reset(); FIRE.reset(); for (const p of all) if (p.gore) { p.gore.clear(); p.dead = false; p.corpse = false; p.rag = null; } dead = []; kills.length = puddles.length = slumped.length = 0; homes.clear(); for (const s of sheets) { s.p = null; s.m.visible = false; } for (const o of R.officers || []) { o.busy = false; o.over = null; } gray = false; gl.style.filter = ''; slow = 0; lastHit = null; washed = null; for (const b of [...(G.sheep || []), ...(G.cows || [])]) b.dead = false; },
     // for the others. bleed: index.html's own; true: it's been seen to here. ray: combat.js's straight shots. talk, taken: the ambulance's (worldaid.js). spare: garda.js, when it's out of men
     bleed(o, c, sp) { if (less) return false; if (o.state === 'fly' && o.hx !== undefined) { const a = Math.atan2(c.vy, c.vx); beast(o, 'sheep', Math.max(6, sp * .25), a); ST.onCar(c, o.x, groundH(o.x, o.y) + 10, o.y, -Math.cos(a), 0, -Math.sin(a), CELL.splat, clamp(sp / 60, 3, 7)); } return true; },
-    ray: GUN.ray, cocked: GUN.cocked, get sawing() { return GUN.sawing; }, finish: GUN.finish, armed: GUN.armed, backRoom: GUN.backRoom, get sens() { return GUN.sens; }, blasted, harm, die, body, sever, burst, spray, pool, limp, bury, of, driver, beast, cover, RG, ST, setLess, get less() { return less; }, get dead() { return dead; }, get count() { return SV; }, isDead: p => !!p.dead, stats: () => SV,
+    ray: GUN.ray, cocked: GUN.cocked, get sawing() { return GUN.sawing; }, finish: GUN.finish, armed: GUN.armed, backRoom: GUN.backRoom, get sens() { return GUN.sens; }, blasted, harm, die, body, light: FIRE.light, sever, burst, spray, pool, limp, bury, of, driver, beast, cover, RG, ST, setLess, get less() { return less; }, get dead() { return dead; }, get count() { return SV; }, isDead: p => !!p.dead, stats: () => SV,
     talk(p) { return p.dead ? pick(pickMe.gone) : of(p).life < 60 ? pick(pickMe.save) : null; }, mended(p) { if (p.dead) cover(p); }, taken(p) { if (p.dead) { lift(p); return true; } const g = p.gore; if (g) { bury(p); } if (!p.w) { if (p.cast) { p.state = 'walk'; p.z = 0; return true; } Object.assign(p, { gone: true, state: 'walk', x: GONE, y: GONE, z: 0 }); return true; } return false; },
     spare(u) { const o = R.officers.filter(o => o.dead && (o.unit || '') === u).sort((a, b) => of(a).diedAt - of(b).diedAt)[0]; if (!o || t - of(o).diedAt < 25 && dead.length < 14) return undefined; lift(o); return o; },
   };
