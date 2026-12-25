@@ -224,10 +224,10 @@ export function makeMoves(R) {
   // ---------------------------------------------------------------- walking
   function move(dt, i) {
     const me = R.me, f = R.foot, l = Math.hypot(i.f, i.r); if (!me || dt <= 0) return;
-    if (f.x !== lx || f.y !== ly) { if (get) letGo(''); mode = 'foot'; set(null); me.flail = false; vx = vy = vz = 0; on = null; me.x = f.x; me.y = f.y; me.air = false; feet = floorAt(f.x, f.y, groundH(f.x, f.y) + Math.max(0, me.z || 0) + 6); if (feet < groundH(f.x, f.y) + (me.z || 0) - 12) { feet = groundH(f.x, f.y) + me.z; mode = 'air'; } }   // (somebody's put him somewhere else)
+    if (f.x !== lx || f.y !== ly) { if (get) letGo(''); mode = 'foot'; doorW = 0; set(null); me.flail = false; vx = vy = vz = 0; on = null; me.x = f.x; me.y = f.y; me.air = false; feet = floorAt(f.x, f.y, groundH(f.x, f.y) + Math.max(0, me.z || 0) + 6); if (feet < groundH(f.x, f.y) + (me.z || 0) - 12) { feet = groundH(f.x, f.y) + me.z; mode = 'air'; } }   // (somebody's put him somewhere else)
     if (l > 0.08 || mode !== 'foot' || ctl.aim || ctl.fireHit || me.swing > 0) { idle = 0; danced = false; if (fidget) { fidget = null; set(null); } }
     const x0 = me.x, y0 = me.y; if (mode === 'foot' && me.body && !fidget && me.body !== 'winded') set(null);
-    if (mode === 'climb') climbing(dt); else if (mode === 'swim') swim(dt, i, l); else if (mode === 'in') gettingIn(dt); else if (mode === 'out') gettingOut(dt); else if (mode === 'roll') rolling(dt); else onFeet(dt, i, l);
+    if (mode === 'climb') climbing(dt); else if (mode === 'swim') swim(dt, i, l); else if (mode === 'in') gettingIn(dt); else if (mode === 'out') gettingOut(dt); else if (mode === 'roll') rolling(dt); else onFeet(dt, i, l); if (mode === 'swim') R.moves.wantJump = false;
     if (R.car) return;   // (he's got in)
     me.z = me.state === 'walk' ? feet - groundH(me.x, me.y) : me.z; if (Math.abs(me.z) < 0.02) me.z = 0; if (mode !== 'out') { f.vx = (me.x - x0) / dt; f.vy = (me.y - y0) / dt; f.x = me.x; f.y = me.y; f.speed = Math.hypot(f.vx, f.vy); f.angle = me.face; } if (on && on.len) board(on); lx = f.x; ly = f.y;
     me.crouch = crouched || !!(on && on.len && Math.hypot(on.vx, on.vy) > 60); // (knees bent for a hurl on somebody's roof)

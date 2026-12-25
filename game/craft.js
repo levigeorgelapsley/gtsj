@@ -57,6 +57,7 @@ export function makeCraft(R) {
     }
     const rh = rampAt(c.x, c.y), ramp = rh > 0.5, slope = ramp ? rampSlope(c) : 0;
     if (s - c.zz > 13 + v * dt * 0.6) {   // the side of a ramp, or the tall end: a wall
+      if (hypot(c.x - lx, c.y - ly) > 20 + v * dt * 2) { settle(c); return; }   // (no: he's been put back up on the road, out of a ditch)
       c.x = lx; c.y = ly; const k = -0.35; c.vx *= k; c.vy *= k; c.speed *= k; sfx(v > 300 ? 'crash' : 'bump', { x: c.x, y: c.y, g: clamp(v / 420, 0.25, 1), gap: 0.12 }); if (c === R.car) c.shake = min(20, v / 15); return;
     }
     const up = (s - c.zz) / max(dt, 1e-3), was = c.climb; c.rampS = slope;
@@ -247,7 +248,7 @@ export function makeCraft(R) {
   // ================================================================ horns, the tow rope, getting out
   const beep = (c, f, t = 0.3, g = 0.12, at = 0, type = 'square') => R.synth({ type, f0: f, f1: f, t, g, at }, c === R.car ? undefined : c.x, c.y);
   function horn(c) {   // true: that was it
-    const k = c.horn || SPEC[c.type]?.horn; if (!k || c.veh) return false; if (c.hornT > R.t) return true; c.hornT = R.t + 0.25;
+    const k = c.horn || SPEC[c.type]?.horn; if (!k || c.veh || c.up?.horn) return false; if (c.hornT > R.t) return true; c.hornT = R.t + 0.25;
     if (k === 'slurry') { if (c.dustCd > 0) { if (c === R.car) R.HUD.note('The tank\'s fillin\'', '#d8c890'); return true; } c.dustT = 3; c.dustCd = 9; c.dustN = 0; R.synth({ noise: true, f0: 900, f1: 300, t: 1.6, g: 0.16 }); return true; }
     if (k === 'fog') { beep(c, 98, 1.5, 0.22, 0, 'sawtooth'); beep(c, 147, 1.5, 0.12, 0, 'sawtooth'); c.hornT = R.t + 1.6; } else if (k === 'bike') { beep(c, 415); beep(c, 523, 0.3, 0.09); } else if (k === 'meep') { beep(c, 690, 0.14); beep(c, 690, 0.22, 0.12, 0.18); }
     else if (k === 'shout') { if (c.bubble) return true; c.bubble = { text: pick(['MIND YERSELF!', 'Comin\' through, hi!', 'Beep beep!', 'Out o\' the road!']), t: 1.6 }; E.say?.(c.bubble.text, 1); c.hornT = R.t + 1.6; }
@@ -255,7 +256,7 @@ export function makeCraft(R) {
     for (const p of G.peds) if (p.state === 'walk' && !p.roam && hypot(p.x - c.x, p.y - c.y) < 420) { p.flee = 2; p.fleeC = c; } return true;
   }
   // E at a standstill in something with a hitch: whatever's just behind comes along
-  function hookable(c) { if (!c || !TOWS[c.type] || c.towing || hypot(c.vx, c.vy) > 30) return null; const x = c.x - cos(c.angle) * c.len / 2, y = c.y - sin(c.angle) * c.len / 2; let b = null, bd = 62; for (const o of G.cars) { if (o === c || o.sunk > 0 || o.ai || o.copOn || o.boat || o.air || o.mass > 3 && c.type === 'quad' || o.towedBy) continue; const d = hypot(o.x - x, o.y - y) - o.len / 2; if (d < bd) { bd = d; b = o; } } return b; }
+  function hookable(c) { if (!c || !TOWS[c.type] || c.towing || hypot(c.vx, c.vy) > 30) return null; const x = c.x - cos(c.angle) * c.len / 2, y = c.y - sin(c.angle) * c.len / 2; let b = null, bd = 62; for (const o of G.cars) { if (o === c || o.sunk > 0 || o.ai || o.copOn || o.boat || o.air || o.mass > 3 && c.type === 'quad' || o.towedBy && !o.towedBy.scrapped) continue; const d = hypot(o.x - x, o.y - y) - o.len / 2; if (d < bd) { bd = d; b = o; } } return b; }
   function unhitch(c, snap) { const o = c.towing; if (!o) return; o.towedBy = null; c.towing = null; c.dragK = 1; if (snap) { sfx('bump', { x: c.x, y: c.y, g: 0.6, rate: 1.6 }); if (c === R.car) R.HUD.note('The rope\'s bust', '#ffb08a'); } }
   const ropeM = new THREE.MeshLambertMaterial({ color: '#c9a93a' }), rope = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1, 6).rotateX(PI / 2), ropeM); rope.visible = false; scene.add(rope); const V = new THREE.Vector3(), Vb = new THREE.Vector3();
   function towed(c, dt) {
@@ -281,7 +282,7 @@ export function makeCraft(R) {
     for (const c of G.cars) {
       if (c.squat || c.squatV) { c.squatV = (c.squatV || 0) - (190 * (c.squat || 0) + 15 * (c.squatV || 0)) * dt; c.squat = clamp((c.squat || 0) + c.squatV * dt, -3, 5); if (abs(c.squat) < 0.03 && abs(c.squatV) < 0.6) c.squat = c.squatV = 0; }
       if (c.flat && !c.dead) tyres(c, dt); if (c.towing) towed(c, dt); if ((c.boat || c.air || c.alt > 0) && c !== my && c.lx !== undefined && hypot(c.x - c.lx, c.y - c.ly) > 100 && !(c.vx || c.vy)) settle(c);   // (somebody's put it back where it lives)
-      if (c.alt > 0 && !c.air && !c.vx && !c.vy && !c.ai && c !== my) { c.vx = 0.01; }   // (don't leave one hanging in the air)
+      if (c.alt > 0 && !c.air && (c.fall > 0 || !c.vx && !c.vy && !c.ai && c !== my)) rise(c, dt);   // (don't leave one hanging in the air: nothing else moves these)
     }
     if (!my) return; if (my.type === 'trolley' && abs(my.speed) > 40 && !my.alt) { my.clat = (my.clat || 0) - dt * abs(my.speed) / 30; if (my.clat <= 0) { my.clat = 1; R.synth({ type: 'triangle', f0: rand(2100, 3400), f1: 900, t: 0.05, g: 0.05 }); } }
     if (my.air || my.boat) { const k = my.type; if (!told[k]) { told[k] = true; tip = 9; } } if (tip > 0) tip -= dt;

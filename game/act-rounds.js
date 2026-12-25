@@ -143,7 +143,7 @@ export function makeRounds(A) {
       land(q) {
         const t = s.left.find(o => dist(o, q) < 34); if (!t) { s.streak = 0; if (D.item === 'milk') { R.synth({ noise: true, f0: 5200, f1: 2500, t: 0.25, g: 0.2, filter: 'highpass' }, q.x, q.y); R.puff(q.x, q.y, 10, '#ffffff', 90, 4, 0.5, 300, 'puff', 6); } R.addText(q.x, q.y, pick(['MISSED!', 'In the hedge!', 'The dog has it!']), '#ff9a8a', 24, 1.1); if (s.ammo <= 0 && s.left.length && !shots.some(o => o.on)) lose('Not a one left to throw.'); return; }
         s.left.splice(s.left.indexOf(t), 1); s.done++; s.streak++; const pay = D.per + Math.min(8, s.streak); s.money = (s.money || 0) + pay; R.earn(pay, t.x, t.y); if (t.p) { t.p.say = { text: pick(D.got), t: 2 }; t.p.jump = 0.6; s.folk.push({ p: t.p, t: 2.6 }); } else R.addText(t.x, t.y - 26, pick(D.got), '#ffe9a0', 22, 1.3);
-        if (!s.left.length) { const extra = Math.round(act.clock * 1.5 + s.ammo * 3 + L * 10); sv().lvl[kind] = Math.max(sv().lvl[kind] || 0, L); const rec = A.best(kind, s.money + extra); win('ROUND DONE!', `${s.n} ${D.unit}, €${s.money + extra}${rec ? '. Yer best yet!' : ''}  ·  Round ${Math.min(10, L + 1)} next`, extra); }
+        if (!s.left.length) { const extra = Math.round(act.clock * 1.5 + s.ammo * 3 + L * 10); sv().lvl[kind] = Math.max(sv().lvl[kind] || 0, L); const rec = A.best(kind, s.money + extra); win('ROUND DONE!', `${s.n} ${D.unit}, €${s.money + extra}${rec ? '. Yer best yet!' : ''}  ·  Round ${Math.min(10, L + 1)} next`, extra); } else if (s.ammo <= 0 && !shots.some(o => o.on)) lose('Not a one left to throw.');
       },
       update(dt) { if (s.cd > 0) s.cd -= dt; s.folk = s.folk.filter(o => { o.t -= dt; if (o.t > 0) return true; free(o.p); return false; }); for (const q of s.left) if (q.p && q.p.state === 'walk') { if (dist(q.p, q) > 26) walkTo(q.p, q.x, q.y, 50, dt); else { q.p.wait = 1; if (dist(q.p, c) < 500) q.p.face = Math.atan2(c.y - q.p.y, c.x - q.p.x); } } },
       timeUp() { lose(`${s.done} of ${s.n}. ${D.folk ? 'The rest are stone cold' : 'The rest is yesterday\'s'}`, 'TOO SLOW!'); },
@@ -202,7 +202,7 @@ export function makeRounds(A) {
         if (s.v <= 0) { lose('The family want a word. And their deposit.', 'A DISGRACE!'); return; } if (R.car === c && near(c, s.to, 80)) { const pay = Math.round(50 + s.v * 90 + act.len / 200), k = Math.round(s.v * 100), rec = A.best('funeral', k); win('A LOVELY SEND-OFF', `Dignity ${k}%${rec ? ', yer best yet' : ''}. Sandwiches in the hall`, pay); }
       },
       timeUp() { lose('The priest had a match to go to.', 'LATE FOR HIS OWN FUNERAL'); },
-      tidy() { for (const q of s.cars) { q.story = false; q.driver = 'nobody'; q.ai = null; q.stolen = true; if (!q.dead && !q.scrapped) { q.ai = R.trafficDrive; q.v0 = 180; q.driver = undefined; q.jam = 0; const i = R.graph.nearest(q.x, q.y); q.way = [i, R.ND[i].to[0]]; } } },
+      tidy() { for (const q of s.cars) { q.story = false; q.driver = 'nobody'; q.ai = null; q.stolen = true; if (!q.dead && !q.scrapped) { q.ai = R.trafficDrive; q.v0 = 180; q.driver = undefined; q.jam = q.seeT = 0; q.gap = Infinity; const i = R.graph.nearest(q.x, q.y); q.way = [i, R.ND[i].to[0]]; } } },
     };
     function follow(o, i) { const back = 4 + i * 4, t = s.trail[Math.max(0, s.trail.length - back)] || c, d = dist(o, i ? s.cars[0] || c : c), a = R.wrapA(Math.atan2(t.y - o.y, t.x - o.x) - o.angle), v = clamp((d - 92) * 3.2, 0, 330); return { up: o.speed < v, down: o.speed > v + 14, steer: clamp(a * 2.4, -1, 1), hand: false, boost: false }; }
     return act;
@@ -244,7 +244,7 @@ export function makeRounds(A) {
       },
       timeUp() { const rec = s.n && A.best('collar', s.n); lose(`${s.n} lifted, €${s.money}${rec ? '. A record!' : ''}`, 'THEY GOT AWAY'); }, tidy() { if (s.n) A.best('collar', s.n); c.siren = false; if (s.t) drop(s.t); },
     };
-    const drop = q => { q.story = false; if (q.scrapped || q.dead) return; if (s.hp <= 0) { q.ai = null; q.stolen = true; } else { q.ai = R.trafficDrive; q.v0 = 230; } };
+    const drop = q => { q.story = false; if (q.scrapped || q.dead) return; if (s.hp <= 0) { q.ai = null; q.stolen = true; } else { q.ai = R.trafficDrive; q.v0 = 230; q.jam = q.seeT = 0; q.gap = Infinity; } };
     return act;
   }
 

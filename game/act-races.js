@@ -71,7 +71,7 @@ export function makeRaces(A) {
       },
       draw() { showGates(cps[at], cps[at + 1], false, at === cps.length - 1); if (at === cps.length - 1) gates[0].material.map.offset.x = G.now * 0.0004; },
       hud(x, W, H, o) { if (act.freeze && act.count < 3) o.text(x, String(Math.ceil(act.count)), W / 2, H * 0.5, '#ffd400', o.F(o.small ? 70 : 120), 'center', 10); },
-      tidy() { noGates(); for (const o of rivals) { o.story = false; if (!o.dead && !o.scrapped) { o.ai = R.trafficDrive; o.v0 = trac(o) ? 130 : 230; o.maxSpeed = Math.min(o.maxSpeed, 420); o.jam = 0; if (!o.way || o.way.length < 2) { const i = graph.nearest(o.x, o.y); o.way = [i, ND[i].to[0]]; } } } if (c.lent) c.story = false; },
+      tidy() { noGates(); for (const o of rivals) { o.story = false; if (!o.dead && !o.scrapped) { o.ai = R.trafficDrive; o.v0 = trac(o) ? 130 : 230; o.maxSpeed = Math.min(o.maxSpeed, 420); o.jam = o.seeT = 0; o.gap = Infinity; if (!o.way || o.way.length < 2) { const i = graph.nearest(o.x, o.y); o.way = [i, ND[i].to[0]]; } } } if (c.lent) c.story = false; },
     };
     function done() {
       const p = place(), t = act.timer, rec = sv().races[d.id] ||= {}, best = !rec.t || t < rec.t; if (best) rec.t = t; const bit = `${mms(t)}${best ? ', yer best yet' : ''}`;
