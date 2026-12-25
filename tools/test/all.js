@@ -1,0 +1,12 @@
+window.ALL = {
+  // walks about the map with everything running: step cost, errors, population
+  async soak(W, secs, h) { const R = W.DZ.ROAM, sl = ms => new Promise(r => setTimeout(r, ms)); W.requestAnimationFrame = () => 0; R.key('1'); for (let i = 0; i < 30; i++) { W.DZ.now += 33; W.DZ.update(1 / 30); } R.story.fail('x'); if (h !== undefined) R.clock2.set(h);
+    const P = Object.keys(R.PLACES), out = []; let bad = {}, k = 0; const T0 = performance.now(); let worst = 0, sum = 0, n = 0;
+    while (performance.now() - T0 < secs * 1000) { const id = P[k++ % P.length], p = R.PLACES[id]; if (R.down) { for (let i = 0; i < 200; i++) { W.DZ.now += 33; W.DZ.update(1 / 30); } } R.moveTo(p.x, p.y, 0); let t = performance.now(), m = 0;
+      for (let i = 0; i < 240; i++) { const a = performance.now(); W.DZ.now += 33; try { W.DZ.update(1 / 30); } catch (e) { const s = String(e.stack).slice(0, 300); bad[s] = (bad[s] || 0) + 1; } const b = performance.now() - a; sum += b; n++; if (b > m) m = b; }
+      if (m > worst) worst = m; const g = W.DZ.peds.filter(p => !p.gone), nan = [...W.DZ.peds, ...W.DZ.cars].filter(o => !isFinite(o.x) || !isFinite(o.y)).length; out.push(id + ':' + ((performance.now() - t) / 240).toFixed(1) + 'ms/' + g.length + 'p/' + W.DZ.cars.length + 'c' + (nan ? '/NAN' + nan : '') + (R.inBuilding(R.foot.x, R.foot.y, 0) ? '/INWALL' : '') + (R.stars ? '/s' + R.stars : '')); await sl(0); }
+    return { avg: +(sum / n).toFixed(2), worst: +worst.toFixed(1), peds: W.DZ.peds.length, h: R.clock.h, bad, out }; },
+  // real frame rate at some place
+  async fps(W, id, h) { const R = W.DZ.ROAM, sl = ms => new Promise(r => setTimeout(r, ms)); R.key('1'); await sl(1500); R.story.fail('x'); if (h !== undefined) R.clock2.set(h); const p = R.PLACES[id]; R.moveTo(p.x, p.y, p.a || 0); await sl(5000); let n = 0, go = true; const f = () => { n++; if (go) W.requestAnimationFrame(f); }; W.requestAnimationFrame(f); const t = performance.now(); await sl(6000); go = false; return { id, fps: +(n / (performance.now() - t) * 1000).toFixed(1), ms: 0 }; },
+  async view(W, x, y, face, h, pitch = 0.2, ms = 3500) { const R = W.DZ.ROAM, sl = ms => new Promise(r => setTimeout(r, ms)); R.key('1'); await sl(1200); R.story.fail('x'); if (h !== undefined) R.clock2.set(h); const p = typeof x === 'string' ? R.PLACES[x] : { x, y, a: 0 }; R.moveTo(p.x, p.y, face ?? p.a ?? 0); R.cam.pitch = pitch; await sl(ms); return [R.clock.h, R.me.x, R.me.y, W.DZ.peds.filter(p => !p.gone).length]; },
+};

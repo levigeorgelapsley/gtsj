@@ -1,5 +1,5 @@
-// as _steal.js but stepping the game by hand, much faster than real time, drawing every eighth step
-window.STEAL2 = async (W, seed, secs, h) => { const R = W.DZ.ROAM, E = R.E, sl = ms => new Promise(r => setTimeout(r, ms)), err = {}, kinds = {}; const note = (e, w) => { const s = w + ' ' + String(e && e.stack || e).slice(0, 600); err[s] = (err[s] || 0) + 1; };
+// gets into car after car (never drawn, never broken?), stepping the game by hand, much faster than real time, drawing every eighth step
+window.STEAL = async (W, seed, secs, h) => { const R = W.DZ.ROAM, E = R.E, sl = ms => new Promise(r => setTimeout(r, ms)), err = {}, kinds = {}; const note = (e, w) => { const s = w + ' ' + String(e && e.stack || e).slice(0, 600); err[s] = (err[s] || 0) + 1; };
   R.key('1'); await sl(1200); R.story.fail('x'); if (h !== undefined) R.clock2.set(h); W.requestAnimationFrame = () => 0; W.console.error = (...a) => note(a.map(String).join(' '), 'console'); const T = performance.now(); let n = 0, k = 0, worst = 0, at = '', secsIn = 0, nan = '';
   const go = async (s) => { for (let i = 0; i < s * 30; i++) { const a = performance.now(); W.DZ.now += 33; try { W.DZ.update(1 / 30); } catch (e) { note(e, 'update'); } secsIn += 1 / 30; if (k++ % 8 === 0) { try { (W.DZ.render || W.DZ.draw)?.(1 / 30); } catch (e) { note(e, 'draw'); } } const b = performance.now() - a; if (b > worst) { worst = b; at = R.car ? R.car.type : 'foot'; } } await sl(0); };
   const l = Object.values(R.PLACES); let used = new Set(), pi = seed;

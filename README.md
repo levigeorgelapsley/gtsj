@@ -49,3 +49,7 @@ say what each list holds. `tools/map-view.html` draws it from above, and with `?
 
 Roads, river and village layout: map data © OpenStreetMap contributors (ODbL). Hills: Copernicus WorldDEM-30, credited in full on the
 title screen. Sounds: `sound/credits.html`. The characters and everything they get up to are made up.
+
+## Working on it
+
+Start with `CLAUDE.md` (the rules, testing and traps; it's for people too) and `STATUS.md` (what's going on now).
