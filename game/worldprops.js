@@ -1,5 +1,7 @@
 // What game/world.js needs that nobody else makes: hats, umbrellas, dogs, a lawnmower, a bench, the roadworks, an accordion, a stretcher,
 // and two vehicles of our own (the ambulance and the fire engine). All plain shapes and canvas pictures, one shared material.
+import { makeService, BLUES } from '../real/service-cars.js';
+
 export function makeProps(R) {
   const { THREE, scene, groundH, E } = R, mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), P2 = Math.PI / 2;
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (a, b, h, n = 10, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), ball = (r, a = 10, b = 7, ...q) => new THREE.SphereGeometry(r, a, b, ...q);
@@ -112,11 +114,13 @@ export function makeProps(R) {
   function put(L, add, pieces, wheels, lamps, r, w, tr) {
     for (const p of pieces) { const m = new THREE.Mesh(p.geometry, p.material); m.position.copy(p.position); m.rotation.copy(p.rotation); L.add(m); }
     for (const [x, z, f] of wheels) { const o = wheel(r, w); o.position.set(x, r, z); add(o, f); }
-    for (const [x, y, z, k] of lamps) { const m = new THREE.Mesh(bar.get('l') || bar.set('l', box(5, 3, 9)).get('l'), k ? lampB : lampA); m.position.set(x, y, z); L.add(m); const s = new THREE.Sprite(halo); s.scale.setScalar(46); s.position.set(x, y + 1, z); s.userData.halo = k; L.add(s); }
+    blues(L, lamps);
     const g = new THREE.MeshStandardMaterial({ color: '#7a0d0d', emissive: '#ff1a10', emissiveIntensity: 0.4 }); for (const s of [-1, 1]) { const m = new THREE.Mesh(box(0.8, 5, 3), g); m.position.set(tr, 17, s * 15); L.add(m); } return { arm: null, tail: g, rider: null };
   }
-  E.CTB.ambulance = (L, add) => put(L, add, (kit || build()).amb, [[25, 14.5, true], [25, -14.5, true], [-24, 14.5, false], [-24, -14.5, false]], [[17, 43.4, 8, 0], [17, 43.4, -8, 1], [-37, 43, 12, 1], [-37, 43, -12, 0]], 7.4, 5, -40.9);
-  E.CTB.fireengine = (L, add) => put(L, add, (kit || build()).fire, [[33, 15.5, true], [33, -15.5, true], [-31, 15.5, false], [-31, -15.5, false]], [[42, 46.4, 10, 0], [42, 46.4, -10, 1]], 8.8, 6, -54.8);
+  function blues(L, lamps) { for (const [x, y, z, k] of lamps) { const m = new THREE.Mesh(bar.get('l') || bar.set('l', box(5, 3, 9)).get('l'), k ? lampB : lampA); m.position.set(x, y, z); L.add(m); const s = new THREE.Sprite(halo); s.scale.setScalar(46); s.position.set(x, y + 1, z); s.userData.halo = k; L.add(s); } }
+  const svc = E.CTB.tools && makeService(E.CTB.tools), nice = n => (L, add, c) => { const r = svc[n](L, add, c); blues(L, BLUES[n]); return r; };   // (real/service-cars.js; the plain ones below are for the maps without it)
+  E.CTB.ambulance = svc ? nice('ambulance') : (L, add) => put(L, add, (kit || build()).amb, [[25, 14.5, true], [25, -14.5, true], [-24, 14.5, false], [-24, -14.5, false]], [[17, 43.4, 8, 0], [17, 43.4, -8, 1], [-37, 43, 12, 1], [-37, 43, -12, 0]], 7.4, 5, -40.9);
+  E.CTB.fireengine = svc ? nice('fireengine') : (L, add) => put(L, add, (kit || build()).fire, [[33, 15.5, true], [33, -15.5, true], [-31, 15.5, false], [-31, -15.5, false]], [[42, 46.4, 10, 0], [42, 46.4, -10, 1]], 8.8, 6, -54.8);
   function lights(on, t) { const k = on ? Math.floor(t * 7) % 2 : -1; lampA.color.set(k === 0 ? '#9cc4ff' : k < 0 ? '#2a57b8' : '#0a1c55'); lampB.color.set(k === 1 ? '#9cc4ff' : k < 0 ? '#2a57b8' : '#0a1c55'); halo.opacity = on ? 0.55 + 0.4 * Math.abs(Math.sin(t * 22)) : 0; }
 
   return { make, dog, lead, stretch, wear, wearBegin, wearEnd, lights, thing, join, mat, box, cyl, ball };

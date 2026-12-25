@@ -35,7 +35,7 @@ export function makeCraft(THREE, T) {
   const pane = (a, b, c, d, from = [0, 10, 0]) => {   // (its face turned away from `from`)
     const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], m = a.map((v, i) => (v + c[i]) / 2 - from[i]);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute((n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0 ? [a, c, b, a, d, c] : [a, b, c, a, c, d]).flat(), 3)); g.computeVertexNormals(); return g; };
-  const GLASS = ['#0d1319', { g: 2.2 }];
+  const GLASS = ['#0d1319', { g: 1.8 }];
   // a hull: half beam B, keel K and gunwale G, each by t (-1 the stern .. 1 the bow). inner: the same seen from inside
   function hull(L, B, K, G, p, inner) {
     const n = 22, m = 14, P = [], I = []; for (let i = 0; i <= n; i++) { const t = -1 + 2 * i / n; for (let j = 0; j <= m; j++) { const v = -1 + 2 * j / m; P.push(t * L / 2, K(t) + (G(t) - K(t)) * Math.abs(v) ** p, B(t) * Math.sign(v) * Math.abs(v) ** 0.75); } }
@@ -93,7 +93,7 @@ export function makeCraft(THREE, T) {
       s(hull(L, b, k, g, 1.5), '#f6f6f2', { g: 1.2 }); for (const y of [-1.6, -2.8, -4]) rail(K, L, t => b(t) * (1 + y * 0.012) + 0.1, g, y, 0.9, '#e0541a', { g: 0.8 }); s(place(box(1, 13, 31), -42.6, 4.6, 0), '#f6f6f2', { g: 1 }); rail(K, L, b, g, 0.2, 0.7, '#d5dadd', { g: 1.6, m: 0.8 });
       { const y = t => g(t) + 0.2 + 1.6 * (1 - Math.min(1, Math.abs(t))), n = 10, c = [0.02, 0.99], q = i => c[0] + (c[1] - c[0]) * i / n; for (let i = 0; i < n; i++) { const a = q(i), e = q(i + 1); for (const z of [-1, 1]) s(pane([a * 43, y(a) + 1, 0], [e * 43, y(e) + 1, 0], [e * 43, g(e), z * b(e)], [a * 43, g(a), z * b(a)], [0, -200, 0]), '#f6f6f2', { g: 1.1 }); } }
       s(place(box(48, 0.6, 27), -18, 2.6, 0), '#8d9aa2'); s(hull(L - 2, t => b(t) - 1, t => Math.max(2.4, k(t) + 1), t => t > 0.05 ? 3 : g(t), 5, true), '#dfe2e0', { g: 0.4 }); s(place(rbox(4, 9, 28, 1.4), 0.6, 8.6, 0), '#e9ebea', { g: 0.8 });
-      s(pane([4, 12.6, -13], [4, 12.6, 13], [-3, 20, 11], [-3, 20, -11]), '#101a22', { g: 2.4 }); s(bar([-3, 20, -11], [-3, 20, 11], 0.45), '#d5dadd', { g: 1.6, m: 0.8 });
+      s(pane([4, 12.6, -13], [4, 12.6, 13], [-3, 20, 11], [-3, 20, -11]), '#101a22', { g: 1.8 }); s(bar([-3, 20, -11], [-3, 20, 11], 0.45), '#d5dadd', { g: 1.6, m: 0.8 });
       for (const z of [-7, 7]) { s(place(rbox(8, 3.4, 9, 1.2), -13, 5.6, z), '#e0541a', { g: 0.6 }); s(place(rbox(2.6, 11, 9, 1.2), -17.6, 10.6, z, 0, 0, 0.12), '#f6f6f2', { g: 0.6 }); } s(place(rbox(9, 4, 27, 1.4), -33, 6, 0), '#e0541a', { g: 0.6 }); s(place(new THREE.TorusGeometry(2.9, 0.35, 6, 18), -5.4, 13.6, 7, 0, PI / 2), '#17181a');
       s(place(rbox(9, 11, 9, 2.6), -47.6, 17.6, 0), '#1b1d21', { g: 1.4 }); s(place(rbox(9.1, 1.4, 9.1, 0.5), -47.6, 14, 0), '#e0541a', { g: 1 }); s(place(rbox(4.6, 20, 3, 1), -47.4, 4, 0), '#24272b', { g: 1 });
       B.both('loan', 30, 4.2, -14, 8, 17); sitter(K, who, -13, 8, 7, 1.3, [5.4, 3.6], 5); return {};
@@ -112,14 +112,14 @@ export function makeCraft(THREE, T) {
     },
     duster(K, B, who) {   // two wings, one engine, no licence
       const s = S(K), Y = '#e09a0c', RD = '#8a2016', H = 24, body = [[40, 6, 0], [38, 8.4, 0], [20, 9.2, 0.2], [0, 9, 0.6], [-20, 6.6, 1.6], [-46, 2.4, 3.4], [-52, 1.4, 4]];
-      for (let i = 0; i < body.length - 1; i++) { const [a, r, u] = body[i], [b, q, v] = body[i + 1], g = tube(q, r, a - b, 18, true).rotateZ(PI / 2); /* r at +x */ s(place(g, (a + b) / 2, H + (u + v) / 2, 0), i < 2 ? RD : Y, { g: 0.9 }); }
+      for (let i = 0; i < body.length - 1; i++) { const [a, r, u] = body[i], [b, q, v] = body[i + 1], g = tube(r, q, a - b, 18, true).rotateZ(PI / 2); /* r at +x */ s(place(g, (a + b) / 2, H + (u + v) / 2, 0), i < 2 ? RD : Y, { g: 0.9 }); }
       s(place(ball(18, 8), 40, H, 0, 0, 0, 0, 2.4, 6, 6), RD, { g: 1 }); for (let k = 0; k < 9; k++) { const a = k / 9 * 2 * PI; s(place(rbox(4, 3, 2.6, 0.6), 41.5, H + Math.cos(a) * 6.4, Math.sin(a) * 6.4, a), '#33373b', { g: 0.7 }); } s(bar([38, H - 7, 6], [16, H - 9, 9.4], 1, 0.8), '#6a4a3a');
       const wing = (y, x, span, c) => { for (const z of [-1, 1]) { const g = extrAt([[-9.5, -0.4], [-5, 1.1], [4, 1.9], [8.6, 1], [9.5, 0], [8, -0.8], [0, -0.9]], span, 0.3); s(place(g, x, y + span * 0.022, z * span / 2, z * -0.045), c, { g: 0.8 }); s(place(ball(12, 8), x, y + span * 0.045 + 0.4, z * span, 0, 0, 0, 9.4, 1.4, 4), c, { g: 0.8 }); s(place(box(5, 2.4, span * 0.3), x - 8, y + span * 0.036, z * span * 0.72, z * -0.045), RD, { g: 0.6 }); } };
       wing(H + 21, 15, 73, Y); wing(H - 6, 9, 66, Y);
       for (const z of [-1, 1]) { for (const x of [4, 15]) s(bar([x, H - 3.6, z * 48], [x + 6, H + 23, z * 49], 0.8), '#d9d4c4', { g: 0.6 }); for (const x of [8, 19]) s(bar([x, H + 7, z * 6], [x + 1, H + 21, z * 9], 0.7), '#d9d4c4', { g: 0.6 }); s(bar([10, H - 3.6, z * 10], [17, H + 22, z * 47], 0.25), '#c8ccd0', { g: 1 }); s(bar([10, H + 21, z * 10], [10, H - 3.4, z * 47], 0.25), '#c8ccd0', { g: 1 });
         s(bar([20, H - 7, z * 5], [22, 7, z * 15], 1.2), RD, { g: 0.7 }); s(bar([10, H - 7, z * 5], [22, 7, z * 15], 0.9), RD, { g: 0.7 }); }
       s(extrAt([[-55, H + 2], [-40, H + 5], [-45, H + 21], [-51, H + 24], [-56, H + 20]], 1.6), RD, { g: 0.9 }); s(place(rbox(11, 1, 44, 0.45), -48, H + 5, 0), Y, { g: 0.8 }); s(bar([-46, H + 1, 0], [-51, 4, 0], 0.8), '#3a3f45');
-      s(place(rbox(13, 6, 10, 2), 4, H + 9, 0), '#cfd3d6', { g: 1.2, m: 0.4 }); s(place(new THREE.TorusGeometry(5.4, 1, 7, 18), -11, H + 9, 0, PI / 2, 0, 0, 1.25), '#4a2f22'); s(pane([-3, H + 9, -4.6], [-3, H + 9, 4.6], [-6, H + 15, 3.6], [-6, H + 15, -3.6]), '#101a22', { g: 2.2 });
+      s(place(rbox(13, 6, 10, 2), 4, H + 9, 0), '#cfd3d6', { g: 1.2, m: 0.4 }); s(place(new THREE.TorusGeometry(5.4, 1, 7, 18), -11, H + 9, 0, PI / 2, 0, 0, 1.25), '#4a2f22'); s(pane([-3, H + 9, -4.6], [-3, H + 9, 4.6], [-6, H + 15, 3.6], [-6, H + 15, -3.6]), '#101a22', { g: 1.8 });
       s(bar([2, H - 9, -46], [2, H - 9, 46], 0.7), '#8d9298', { g: 0.9 }); for (let k = -4; k <= 4; k++) s(bar([2, H - 9, k * 10], [0, H - 12, k * 10], 0.5), '#8d9298');   // the spray bar
       B.both('reg', 21, 4.8, -26, H + 3, 6.6); B.add('slurry', 60, 9, 13, H + 25, 37, -PI / 2, -PI / 2); B.add('slurry', 60, 9, 13, H + 25, -37, -PI / 2, -PI / 2);
       if (who) sitter(K, who, -12, H + 3, 0, 1.25, [5, 2.4], 3);
@@ -138,11 +138,11 @@ export function makeCraft(THREE, T) {
       const s = S(K), N = '#17264a';
       s(place(rbox(76, 6, 33, 1.4), 0, 9.4, 0), '#1b1d21'); s(extrAt([[-37, 11], [36, 11], [38, 14], [37.4, 23.4], [35, 25.4], [15, 27.4], [7, 41], [4, 42.6], [-35, 42.6], [-37.4, 40]], 34, 1.8), N, { g: 1.1 });
       s(pane([15.6, 27.8, -13.6], [15.6, 27.8, 13.6], [7.8, 40.6, 12.8], [7.8, 40.6, -12.8]), ...GLASS); s(pane([-37.9, 28, 13], [-37.9, 28, -13], [-37.6, 38.6, -12.6], [-37.6, 38.6, 12.6]), ...GLASS);
-      for (const z of [-1, 1]) { s(pane([-8, 27.4, z * 17.2], [12.4, 27.4, z * 17.2], [5, 39.4, z * 17.2], [-8, 39.4, z * 17.2]), ...GLASS); s(pane([-34, 27.4, z * 17.2], [-11, 27.4, z * 17.2], [-11, 39.4, z * 17.2], [-34, 39.4, z * 17.2]), ...GLASS); s(place(rbox(2.4, 5, 3.6, 0.8), 13, 29, z * 19), '#1b1d21', { g: 0.7 }); s(place(rbox(1.4, 4.6, 6, 1), 37.4, 19.6, z * 11.6), '#f8f6e0', { g: 1.8 }); s(place(rbox(1, 6, 3, 0.4), -37.6, 20, z * 14.6), '#c01818'); for (const x of [23.5, -22.5]) { s(place(tube(9.6, 9.6, 1.4, 20).rotateX(PI / 2), x, 9, z * 16.8), '#0e0f11'); s(place(new THREE.TorusGeometry(9.6, 1.3, 6, 16, PI), x, 9, z * 17), '#26292d'); } s(place(rbox(38, 1.4, 3.4, 0.6), 0.5, 6.6, z * 17.4), '#33373b', { g: 0.6 }); }
+      for (const z of [-1, 1]) { s(pane([-8, 27.4, z * 17.2], [12.4, 27.4, z * 17.2], [5, 39.4, z * 17.2], [-8, 39.4, z * 17.2]), ...GLASS); s(pane([-34, 27.4, z * 17.2], [-11, 27.4, z * 17.2], [-11, 39.4, z * 17.2], [-34, 39.4, z * 17.2]), ...GLASS); s(place(rbox(2.4, 5, 3.6, 0.8), 13, 29, z * 19), '#1b1d21', { g: 0.7 }); s(place(rbox(1.4, 4.6, 6, 1), 37.4, 19.6, z * 11.6), '#f8f6e0', { g: 1.8 }); s(place(rbox(1, 6, 3, 0.4), -37.6, 20, z * 14.6), '#c01818'); for (const x of [23.5, -22.5]) { s(place(tube(9.6, 9.6, 1.4, 20).rotateX(PI / 2), x, 9, z * 16.45), '#0e0f11'); s(place(new THREE.TorusGeometry(9.6, 1.3, 6, 16, PI), x, 9, z * 17), '#26292d'); } s(place(rbox(38, 1.4, 3.4, 0.6), 0.5, 6.6, z * 17.4), '#33373b', { g: 0.6 }); }
       s(place(rbox(1.2, 5, 14, 0.5), 38, 19.4, 0), '#0e0f11', { g: 0.8 }); for (const z of [-7, 7]) s(bar([40.6, 7, z], [41, 23, z], 1.1), '#33373b', { g: 0.8 }); for (const y of [12, 22]) s(bar([40.9, y, -14], [40.9, y, 14], 1.1), '#33373b', { g: 0.8 }); s(place(tube(8.4, 8.4, 5, 20).rotateZ(PI / 2), -40.6, 23, -2), '#111214'); s(place(tube(5, 5, 5.4, 16).rotateZ(PI / 2), -40.7, 23, -2), '#b8bcc0', { g: 1 });
       for (const z of [-1, 1]) s(bar([-33, 45.4, z * 13], [2, 45.4, z * 13], 0.7), '#33373b'); for (const x of [-30, -14]) s(bar([x, 45.4, -13], [x, 45.4, 13], 0.7), '#33373b'); s(place(rbox(6, 2, 26, 0.7), -1, 44.4, 0), '#d8dde0', { g: 1 });
       B.both('asu', 50, 8.6, -8, 20, 17.12); B.add('asuF', 16, 3.2, 26, 26.7, 0, PI / 2, -1.46); B.add('plate', 9, 2.2, 38.8, 13, 0, PI / 2); B.add('plate', 9, 2.2, -38.4, 14, 9, -PI / 2);
-      return { wheels: [[23.5, 8, 15, 5.4, true], [-22.5, 8, 15, 5.4]], blue: [[-1, 46.6, 8.6], [-1, 46.6, -8.6]] };
+      return { wheels: [[23.5, 8, 16.3, 5.4, true], [-22.5, 8, 16.3, 5.4]], blue: [[-1, 46.6, 8.6], [-1, 46.6, -8.6]] };
     },
     lorry(K, B) {
       const s = S(K), G = '#4b5a37', C = '#6a6a48';
@@ -174,11 +174,11 @@ export function makeCraft(THREE, T) {
   function extrAt(pts, w, bev = 0.4) { return extr(pts, w, Math.min(bev, w * 0.4)); }
 
   // ================================================================ build
-  const cache = {}, mats = {}, wheels = {}, bulb = new THREE.SphereGeometry(2, 10, 8), tail = new THREE.CircleGeometry(1, 40).rotateX(-PI / 2);
+  const cache = {}, wheels = {}, bulb = new THREE.SphereGeometry(2, 10, 8), tail = new THREE.CircleGeometry(1, 40).rotateX(-PI / 2);
   const wheelGeo = (R, w) => wheels[R + '/' + w] ||= wheel(R, w, T.rim, { lip: '#8a9096', dish: 0.8, dish2: 1, n: 20 }).geo();
   const out = {}, SIT = { currach: 1, trawler: 1, speedboat: 1, gyro: 1, duster: 1, scooter: 1, trolley: 1 };   // (the ones where ye can see all of him)
   for (const n of Object.keys(MAKE)) out[n] = (L, add, c = {}) => {
-    const own = SEATS.on && c.player && c.driver === 'dezzie' && SIT[n], d = own ? 'empty' : c.driver === 'nobody' ? '' : people[c.driver] ? c.driver : n === 'asu' ? 'garda' : 'local0', key = n + '~' + d + '~' + (c.paint || ''), mat = mats[n] ||= carMat();
+    const own = SEATS.on && c.player && c.driver === 'dezzie' && SIT[n], d = own ? 'empty' : c.driver === 'nobody' ? '' : people[c.driver] ? c.driver : n === 'asu' ? 'garda' : 'local0', key = n + '~' + d + '~' + (c.paint || ''), mat = T.skin(c, n);
     if (!cache[key]) { const K = new Kit(), B = board(); K.solid = 1; const q = MAKE[n](K, B, own ? { empty: true } : d ? people[d] : null, c.paint); cache[key] = Object.assign(q, { sat: K.sat, body: K.geo(), signs: B.geo() }); }
     const G = cache[key], m = new THREE.Mesh(G.body, mat); m.receiveShadow = true; L.add(m); if (G.signs) { const s = new THREE.Mesh(G.signs, signMat); s.receiveShadow = true; L.add(s); }
     if (G.glass) { const g = new THREE.Mesh(G.glass, glassMat); g.renderOrder = 2; L.add(g); }

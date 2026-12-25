@@ -353,6 +353,7 @@ import { makeSound } from './sound/sound.js';   // every sound but the voices
 import * as ACC from './accounts/client.js';   // accounts: quid and upgrades (see accounts/README.md)
 import { vehById, vehLoader, playHorn, FALL_QUIPS } from './game/vehicles.js';   // what people can drive besides the usual, and its horns
 import { makePicker } from './game/pick.js';   // the "pick yer vehicle" screen
+import { FINE as PAINT_FINE } from './real/car-paint.js';   // (0: cars painted the plain way, for low graphics)
 import * as BIKE from './game/bike.js';   // what two wheels do differently
 import { makeBlood } from './game/blood.js';   // a wee splatter under whatever gets hit
 import { pickCond, pageURL, wetRules, gust, COND_IDS, CONDS, read as recall, write as remember } from './game/conditions.js';   // rain, night, storm
@@ -3259,7 +3260,7 @@ function autoRes(rawDt) {   // once a frame during a race, with the real time si
   } else AR.good = 0;
 }
 function setQuality(l) {
-  QL = l; QLM[TWO ? 1 : 0] = l; setUltra(l === 3 && !TWO); l = Math.min(l, 2);   // (ultra starts from high; two players on one screen get high)
+  QL = l; PAINT_FINE.value = l > 0 ? 1 : 0; QLM[TWO ? 1 : 0] = l; setUltra(l === 3 && !TWO); l = Math.min(l, 2);   // (ultra starts from high; two players on one screen get high)
   for (const o of PROPS) o.visible = l > 0;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (TWO ? [1, 1, 1.25] : [1, 1.25, 1.5])[l]) * resScale);
   sun.castShadow = TWO ? l === 2 : l > 0;
@@ -4899,7 +4900,7 @@ function updateCamera(dt, v = VIEWS[0]) {
   const tall = c.veh ? c.veh.tall : c.type === 'van', lift = TWO ? 12 + (tall ? 10 : 0) : tall ? 8 : 0;
   // speed: the view widens and drops a little, and a boost throws the car forward before the camera catches up
   const s01 = Math.min(1.4, sp / 625), rush = c.boosting || c.turbo > 0 ? 1 : 0, ease = CALM ? 0.3 : 1; v.rush = lerp(v.rush || 0, rush, Math.min(1, (rush ? 7 : 2.2) * dt));
-  const dist = (portrait ? 175 : 150) * (c.veh && c.veh.kind !== 'car' ? 0.84 : 1) + sp * 0.04 + v.rush * 10 * ease, hgt = (portrait ? 78 : 66) + sp * 0.012 + lift;
+  const dist = (portrait ? 175 : 150) * (c.veh && c.veh.kind !== 'car' ? 0.84 : 1) + sp * 0.04 + v.rush * 10 * ease + (c.camBack || 0), hgt = (portrait ? 78 : 66) + sp * 0.012 + lift + (c.camBack || 0) * 0.32;   // (camBack: a lorry, or something on tow: game/craft.js)
   const fx = Math.cos(v.yaw), fy = Math.sin(v.yaw);
   const sh = (c.shake || 0) * 0.35 + (paused ? 0 : v.rush * s01 * 0.5 * ease);
   // hills: the camera rides the car's ground height (eased, so it doesn't bob over every bump) and aims a little

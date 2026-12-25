@@ -26,7 +26,7 @@ export function makeRounds(A) {
     slow: ['There\'s a snail overtakin\' us.', 'I could\'ve walked. I\'m 91.', 'Is the handbrake on?'], person: ['That was a PERSON, Dezzie!', 'Ye hit Mickey! ...He\'s grand, he\'s up.'],
     late: ['Hurry up, would ye!', 'I\'m goin\' to miss it!'], bye: ['Keep the change. All of it. Please.', 'Never again. See ye Friday.', 'That was better than bingo.', 'I\'ll say a prayer for ye.'], angry: ['I\'ll walk from here!', 'Worst taxi in Donegal. And I\'ve been in the other one.'],
   };
-  const seats = c => c && !c.bike && !c.garda && !amb(c) && ['polo', 'micra', 'subaru', 'hatch', 'corolla', 'beetle', 'valiant', 'cortina', 'kombi', 'landy', 'bakkie'].includes(id(c));
+  const seats = c => c && !c.bike && !c.garda && !amb(c) && ['polo', 'micra', 'subaru', 'hatch', 'estate', 'jeep', 'saloon', 'pickup', 'corolla', 'beetle', 'valiant', 'cortina', 'kombi', 'landy', 'bakkie'].includes(id(c));
   function taxi(c) {
     const s = { hail: [], who: null, to: null, tip: 0, talkT: 0, streak: 0, strikes: 0, n: 0, money: 0, slowT: 0, best: 0 };
     const mult = () => 1 + Math.min(10, s.streak) * 0.1;

@@ -101,3 +101,12 @@ Files: `game/gore.js` (life, dying, who does what about it), `gore-rag.js` (limp
 - **Water**: a body floats at `E.WATER.z` and `stain(..., { kind: -1 })` is a cloud of it on the water.
 - **Roofs**: a limp body slides down the slates by `roofAt` from places.js. If a house is built to other sums, change that and the bodies follow.
 - **Less** (pause menu, `localStorage 'gtsj.blood'`): the old drops and stain only, nothing comes off, no wounds. People still die.
+
+## How the vehicles look
+- Doors: `R.craft.door(c, side, k)` swings the car's own door (cut out along its shut lines by `game/car-doors.js`), `R.craft.opens(c, side)` opens and shuts it by itself. Needs an entry in PARTS (craft.js) or TRAFFIC_PARTS / LORRY_PARTS.
+- Trailers: `R.craft.giveTrailer(c, 'box' | 'stock' | 'caravan' | 'boat')` (`game/trailers.js`); `c.trail` is null for a car with none. Lorries: `real/lorries.js`. Wipers: `game/car-moving.js`.
+- A vehicle spawned with no SPEC entry (bus, silage, fireengine) must be given `maxSpeed`, or only its wheels are drawn.
+- `real/car-paint.js` is the one shader every car, boat and aircraft is painted with; `real/wheels.js` the spoked wheels. In a car's `aM`: gloss 1 is paint and 2 to 5 is paint that's been scraped (so anything else shiny stays under 1.9); the third number is 0.3 for a tyre, 0.45 a wheel, 0 or 1 glass, over 1.9 broken. On a sheet, alpha 1 is solid, 0.7 to 1 a groove, 0.5 window, 0.25 a lamp (orange is an indicator, red a tail lamp, white a headlamp or, at the back, the reversing light).
+- `c.looks` is a car's own knobs (one or more of `{ lamp: (head, left, right, reverse), wear: (muck, wet, rust, burnt 1..2) }`), set each frame by `game/carlook.js` from `c.lit`, `c.ind` (-1, 1, 2 both), `c.muck`, `c.rust`, `c.dead` and `c.burn`. `c.skins` keeps its materials.
+- Traffic (`type: 'hatch'`): `c.shape` (from `c.look`) is polo, micra, estate, jeep, saloon or pickup (`game/traffic-looks.js`, `real/traffic-cars.js`), and becomes `c.type` when he takes it. `game/car-extras.js` gives them plates, roof racks, dogs and the rest. A Garda polo is drawn as `gardacar`. `real/service-cars.js` is the ambulance and the fire engine.
+- `c.driver === 'nobody'` is an empty car.

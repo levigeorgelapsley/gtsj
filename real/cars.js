@@ -13,6 +13,9 @@
 //   are drawn with the solid things: nothing to sort, no blending. Without antialiasing they turn solid dark.
 //   Draw calls: 1 body + 4 wheels a car, or 1 for the whole car when it's far off.
 
+import { makePaint, TYRE, WHEEL } from './car-paint.js';   // (the shader)
+import { spokedRim } from './wheels.js';
+
 export const CAR_SPECS = { polo: { len: 68, wid: 34 }, van: { len: 70, wid: 34 }, micra: { len: 60, wid: 32 }, subaru: { len: 68, wid: 34 }, tractor: { len: 64, wid: 30 } };
 export const LIFT = 0.7;  // the road's surface lies about this far above the ground height the game puts cars at
 export const FAR = 620;   // units from the camera at which the cheap version takes over
@@ -94,10 +97,13 @@ export function makeCars(H, ext) {
     const w = (u1 - u0) * s, h = (v1 - v0) * s;
     return {
       uv: (u, v) => [(px + (clamp(u, u0, u1) - u0) * s) / SZ, 1 - (py + (v1 - clamp(v, v0, v1)) * s) / SZ],
-      draw(fn) { cx.save(); cx.beginPath(); cx.rect(px, py, w, h); cx.clip(); cx.setTransform(s, 0, 0, -s, px - u0 * s, py + v1 * s); fn(pen); cx.restore(); },
+      draw(fn) { cx.save(); cx.beginPath(); cx.rect(px, py, w, h); cx.clip(); cx.setTransform(s, 0, 0, -s, px - u0 * s, py + v1 * s); lenses.length = 0; fn(pen); for (const [q, r] of lenses) punch(() => pen.fill(q, 'rgba(0,0,0,.75)', r)); lenses.length = 0; cx.restore(); },
       raw(fn) { cx.save(); cx.beginPath(); cx.rect(px, py, w, h); cx.clip(); cx.translate(px, py); fn(cx, w, h); cx.restore(); },
     };
   }
+  // (how the sheet's alpha says what's what: real/car-paint.js)
+  const lenses = [], punch = fn => { cx.globalCompositeOperation = 'destination-out'; fn(); cx.globalCompositeOperation = 'source-over'; };
+  const within = (x, y, q) => { let i = false; for (let k = 0, j = q.length - 1; k < q.length; j = k++) if ((q[k][1] > y) !== (q[j][1] > y) && x < (q[j][0] - q[k][0]) * (y - q[k][1]) / (q[j][1] - q[k][1]) + q[k][0]) i = !i; return i; };
   const pen = {
     // closed shape with rounded corners (a point can bring its own radius: [x, y, r])
     path(pts, r = 0) {
@@ -116,7 +122,8 @@ export function makeCars(H, ext) {
       else { for (let i = 1; i < pts.length - 2; i++) cx.quadraticCurveTo(...pts[i], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); const n = pts.length; cx.quadraticCurveTo(...pts[n - 2], ...pts[n - 1]); }
       cx.strokeStyle = c; cx.lineWidth = w; cx.lineCap = 'round'; cx.stroke();
     },
-    gap(pts) { pen.line(pts.map(p => [p[0] + 0.16, p[1] - 0.1]), 'rgba(255,255,255,.22)', 0.18); pen.line(pts, 'rgba(8,6,10,.85)', 0.22); }, // a shut line: dark, with a light edge
+    gap(pts) { pen.line(pts.map(p => [p[0] + 0.16, p[1] - 0.1]), 'rgba(255,255,255,.22)', 0.18); pen.line(pts, 'rgba(8,6,10,.85)', 0.24); punch(() => pen.line(pts, 'rgba(0,0,0,.16)', 0.5)); }, // a shut line: dark, with a light edge, and sunk in
+    lens(pts, c, r = 0.4) { pen.fill(pts, c, r); lenses.push([pts, r]); },   // the clear cover of a headlamp or an indicator: whatever's drawn on it lights up with it
     oval(x, y, a, b, c) { cx.beginPath(); cx.ellipse(x, y, a, b, 0, 0, 7); cx.fillStyle = c; cx.fill(); },
     ring(x, y, r, c, w) { cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.strokeStyle = c; cx.lineWidth = w; cx.stroke(); },
     shade(y0, y1, a, x0 = -40, x1 = 40) { const g = cx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(x0, y0, x1 - x0, y1 - y0); },
@@ -132,6 +139,7 @@ export function makeCars(H, ext) {
     },
     lamp(x, y, r) { // a projector lamp in its bowl
       pen.oval(x, y, r * 1.18, r * 1.18, '#1a1c1f'); pen.oval(x, y, r, r, '#c3ccd3'); pen.oval(x, y, r * 0.66, r * 0.66, '#5c666e'); pen.oval(x - r * 0.1, y + r * 0.1, r * 0.5, r * 0.5, '#f4f8fb');
+      if (!lenses.some(([q]) => within(x, y, q))) lenses.push([Array.from({ length: 12 }, (_, k) => [x + Math.cos(k * PI / 6) * r, y + Math.sin(k * PI / 6) * r]), 0]);
     },
   };
   const ROW = CAST ? CAST.rows : { polo: [0, 9.4], subaru: [236, 8], micra: [420, 8], van: [624, 7] }, YR = CAST ? CAST.yr : { polo: [2.4, 26.6], subaru: [2, 24.6], micra: [2.4, 27], van: [2.4, 34] };
@@ -145,7 +153,7 @@ export function makeCars(H, ext) {
   const creaseLine = (p, s) => { const at = o => Array.from({ length: 24 }, (_, i) => { const x = lerp(-s.x0, s.x0, i / 23); return [x, s.cr(x) + o]; }); p.line(at(0.35), 'rgba(255,255,255,.2)', 0.45); p.line(at(-0.5), 'rgba(0,0,0,.16)', 0.8); };
   // the windscreen and back window follow the glasshouse curves; f = share of the half width that is glass
   const screen = (s, y0, y1, f, cut = 0.5) => { const a = []; for (let i = 0; i <= 6; i++) { const y = lerp(y0, y1, i / 6); a.push([s.GW(y) * f, y, i === 0 || i === 6 ? cut * 2 : 0.01]); } return [[-6, y0], ...a, [-6, y1]]; };
-  const mesh = (p, a, b, c, d, st = 0.75) => { for (let y = b + st * 0.6; y < d; y += st) p.rect(a, y, c, y + st * 0.35, '#33363a'); };
+  const mesh = (p, a, b, c, d, st = 0.75) => { punch(() => p.rect(a, b, c, d, 'rgba(0,0,0,.18)')); for (let y = b + st * 0.6; y < d; y += st) p.rect(a, y, c, y + st * 0.35, '#33363a'); };
   const pillarX = (s, y, k = 0.66) => s.GF(y) - s.LGF * k;    // where the side glass may start, behind the windscreen pillar
 
   if (!CAST && !ext) { // ---- Polo
@@ -165,14 +173,14 @@ export function makeCars(H, ext) {
       p.glass([[-19.6, 19.4, 0.2], [-19.4, 22.8, 0.3], [-21.6, 22.3, 0.4], [-22.7, 20.7, 0.4]], 0.3, 0.2);
       p.line([[F(17.3) + 0.6, 17.15], [-10, 17.3], [-17, 17.4], [-24, 20.4]], '#c9cdd2', 0.22);
       p.tail([[-27.8, 15.9, 1.6], [-36, 16.5], [-36, 12.5], [-28.8, 12.7, 1]]);
-      p.fill([[24.2, 14.1, 0.1], [36, 13.45], [36, 11.1], [27.8, 11.2, 0.5], [26.4, 12.2, 0.8]], '#17191c', 0.4); p.fill([[26, 13.5, 0.1], [36, 13.05], [36, 11.6], [28.2, 11.65, 0.4], [27, 12.6, 0.6]], '#8d979f', 0.3); p.line([[36, 12], [28.9, 12], [27.4, 12.8]], '#ffffff', 0.3);
+      p.fill([[24.2, 14.1, 0.1], [36, 13.45], [36, 11.1], [27.8, 11.2, 0.5], [26.4, 12.2, 0.8]], '#17191c', 0.4); p.lens([[26, 13.5, 0.1], [36, 13.05], [36, 11.6], [28.2, 11.65, 0.4], [27, 12.6, 0.6]], '#aeb8c0', 0.3); p.line([[36, 12], [28.9, 12], [27.4, 12.8]], '#ffffff', 0.3);
     });
     c.front.draw(p => {
       base(p, s, 7);
       p.fill([[-9, 3.7], [9.4, 3.7, 1], [8.4, 7.4, 0.8], [-9, 7.4]], '#0d0d0f', 0.6); mesh(p, -1, 3.7, 8.2, 7.2); p.line([[0, 3.55], [10, 3.55], [13, 4.6]], '#17171a', 0.9);
       p.fill([[9.6, 4.8, 0.6], [12.1, 5.2, 0.6], [12, 7.6, 0.7], [9.1, 7.5, 0.7]], '#121214', 0.5); p.lamp(10.8, 6.3, 0.85);
       p.fill([[-9, 11], [6.6, 11, 0.4], [6.2, 13], [-9, 13]], '#101013', 0.2); mesh(p, -1, 11.1, 6.2, 12.8, 0.6); p.line([[0, 11.05], [6, 11.05], [13.6, 11.35]], '#d5dade', 0.24);
-      p.fill([[6, 11.2, 0.3], [5.8, 13, 0.4], [16, 13.7], [16, 11.1]], '#17191c', 0.4); p.fill([[6.8, 11.6, 0.3], [6.7, 12.7, 0.4], [16, 13.2], [16, 11.6]], '#8d979f', 0.3);
+      p.fill([[6, 11.2, 0.3], [5.8, 13, 0.4], [16, 13.7], [16, 11.1]], '#17191c', 0.4); p.lens([[6.8, 11.6, 0.3], [6.7, 12.7, 0.4], [16, 13.2], [16, 11.6]], '#aeb8c0', 0.3);
       p.lamp(8.1, 12.2, 0.58); p.lamp(10.8, 12.35, 0.62); p.line([[6.9, 11.55], [10, 11.6], [14, 12.2]], '#ffffff', 0.3);
       p.oval(0, 12.1, 0.98, 0.98, '#d3d8dc'); p.ring(0, 12.1, 0.62, '#868c93', 0.18);
       p.gap([[-1, 13.15], [6, 13.2], [14, 13.9]]);
@@ -208,7 +216,7 @@ export function makeCars(H, ext) {
       base(p, s, 7);
       p.fill([[-6, 3.9], [6, 4.2, 2], [8.4, 5.4, 0.8], [7.2, 6.6, 1.2], [3, 6.2, 3], [-6, 6.1]], '#0d0d0f', 1); p.line([[0, 5.1], [4.6, 5.15], [7.4, 5.8]], '#4a4a4e', 0.24);
       p.lamp(9.9, 7.9, 1.05);
-      p.fill([[1.5, 10.9, 0.5], [1.7, 12.2, 0.4], [6, 12.5, 0.6], [5.2, 11.1, 0.6]], '#0f0f11', 0.4); p.line([[1.6, 10.85], [5.4, 11.05]], '#eef0f3', 0.3); p.ring(0, 11.5, 0.95, '#eef0f3', 0.3); p.rect(0, 11.3, 1.5, 11.65, '#eef0f3');
+      p.fill([[1.5, 10.9, 0.5], [1.7, 12.2, 0.4], [6, 12.5, 0.6], [5.2, 11.1, 0.6]], '#0f0f11', 0.4); p.line([[1.6, 10.85], [5.4, 11.05]], '#eef0f3', 0.3); p.oval(0, 11.5, 1.1, 0.95, '#eef0f3'); for (const [x, y] of [[-0.45, 11.25], [0.45, 11.25], [0, 11.9]]) p.oval(x, y, 0.26, 0.26, '#5d2a4a');
       p.gap([[-1, 12.9], [6, 13.1], [12, 14.2]]); 
       p.rect(-1, 14.8, 16, 17.9, '#0e0e10'); p.glass(screen(s, 17.8, 24.2, 0.84), 1, 0.9); p.line([[-1, 18], [5, 18.3], [10, 19]], '#08080a', 0.4);
     });
@@ -216,7 +224,7 @@ export function makeCars(H, ext) {
       base(p, s, 7);
       p.rect(-1, 2, 12, 4.4, '#222025'); p.fill([[8.4, 6.3], [11.4, 6.6], [11.4, 7.4], [8.4, 7.1]], '#8f1010', 0.2);
       p.gap([[-1, 10.9], [6.6, 11], [8.4, 12.4], [8.2, 16], [8.6, 18.6]]); p.gap([[8, 11.3], [14, 11.2]]);
-      p.fill([[-5, 11.9], [4.1, 11.9], [4.1, 12.7], [-5, 12.7]], '#c9ced4', 0.3); p.ring(0, 15.4, 0.85, '#eef0f3', 0.28); p.rect(0, 15.25, 1.3, 15.55, '#eef0f3');
+      p.fill([[-5, 11.9], [4.1, 11.9], [4.1, 12.7], [-5, 12.7]], '#c9ced4', 0.3); p.oval(0, 15.4, 0.95, 0.85, '#eef0f3'); for (const [x, y] of [[-0.4, 15.15], [0.4, 15.15], [0, 15.75]]) p.oval(x, y, 0.23, 0.23, '#5d2a4a');
       p.tail([[9.4, 12.7, 1.4], [9, 18.8, 1.8], [16, 18.9], [16, 12.6]], 0.8, () => { p.oval(10.4, 17.4, 0.85, 0.75, '#e58a1c'); p.oval(10.5, 14.4, 0.8, 0.7, '#d9cfca'); });
       p.glass(screen(s, 18.9, 23.4, 0.8, 1), 1.6, 0.8); p.line([[0, 19.1], [-1, 19.4], [6, 20.3]], '#08080a', 0.36); p.tail([[-3, 24], [2.6, 24], [2.4, 24.5], [-3, 24.5]], 0.1);
     });
@@ -234,13 +242,13 @@ export function makeCars(H, ext) {
       const F = y => pillarX(s, y, 0.68), top = x => s.roof(x) - 0.95;
       p.glass([[F(16.4) - 0.5, 16.4, 0.3], [F(21.6) - 0.7, 21.8, 1], [-2.4, top(-2.4), 0.3], [-2.4, 16.5, 0.3]], 0.5, 0.7); p.glass([[-4.2, 16.5, 0.3], [-4.2, top(-4.2), 0.3], [-11, top(-11), 1.6], [-14.4, 21.4, 1], [-18, 16.9, 0.5]], 0.5, 0.7);
       p.tail([[-28.6, 14.6, 0.6], [-36, 14.7], [-36, 11.6], [-29.2, 11.7, 0.6]]);
-      p.fill([[26, 12.5, 0.6], [36, 11.9], [36, 9.35], [28.4, 9.4, 0.8]], '#1b2028', 0.4); p.fill([[26.9, 12.1, 0.5], [36, 11.55], [36, 9.75], [28.7, 9.8, 0.6]], '#98a3ac', 0.3); p.fill([[26.9, 12.1, 0.5], [28.9, 11.9], [29.2, 9.8], [28.7, 9.8, 0.6]], '#e58a1c', 0.2);
+      p.fill([[26, 12.5, 0.6], [36, 11.9], [36, 9.35], [28.4, 9.4, 0.8]], '#1b2028', 0.4); p.lens([[26.9, 12.1, 0.5], [36, 11.55], [36, 9.75], [28.7, 9.8, 0.6]], '#aeb8c0', 0.3); p.lens([[26.9, 12.1, 0.5], [28.9, 11.9], [29.2, 9.8], [28.7, 9.8, 0.6]], '#e58a1c', 0.2);
     });
     c.front.draw(p => {
       base(p, s, 6);
       p.fill([[-9, 2.6], [7.8, 2.6, 1], [7.1, 5.7, 0.8], [-9, 5.7]], '#0d0d0f', 0.6); mesh(p, -1, 2.8, 7.1, 5.5); p.fill([[8.5, 3, 0.8], [12, 3.4, 0.8], [12, 6.2, 0.8], [8.4, 6.2, 0.8]], '#0e0f12', 0.8); p.lamp(10.3, 4.7, 1.2);
       p.fill([[-9, 9.3], [5.8, 9.3, 0.5], [5.4, 11.3, 0.5], [-9, 11.3]], '#0e0f12', 0.4); mesh(p, -1, 9.4, 5.2, 11.1, 0.62); p.edge([[-9, 9.3], [5.8, 9.3], [5.4, 11.3], [-9, 11.3]], '#c8ced4', 0.22, 0.5); p.fill([[-1.4, 9.9], [1.4, 9.9], [1.4, 10.7], [-1.4, 10.7]], '#d4af37', 0.4);
-      p.fill([[6.2, 9.3, 0.6], [6, 11.5, 0.6], [16, 12.1], [16, 9.4]], '#1b2028', 0.4); p.fill([[6.7, 9.7, 0.5], [6.5, 11.2, 0.5], [16, 11.7], [16, 9.8]], '#98a3ac', 0.3); p.lamp(8, 10.4, 0.62); p.lamp(10.5, 10.6, 0.72);
+      p.fill([[6.2, 9.3, 0.6], [6, 11.5, 0.6], [16, 12.1], [16, 9.4]], '#1b2028', 0.4); p.lens([[6.7, 9.7, 0.5], [6.5, 11.2, 0.5], [16, 11.7], [16, 9.8]], '#aeb8c0', 0.3); p.lamp(8, 10.4, 0.62); p.lamp(10.5, 10.6, 0.72);
       p.gap([[-1, 11.55], [6, 11.7], [13, 12.4]]);
       p.rect(-1, 13.4, 16, 16.1, '#0c0d10'); p.glass(screen(s, 16, 22.4, 0.85), 0.8, 0.9); p.line([[-1, 16.1], [6, 16.5], [10, 17]], '#08080a', 0.4);
     });
@@ -266,13 +274,13 @@ export function makeCars(H, ext) {
       const F = y => pillarX(s, y, 0.62);
       p.glass([[F(18.6) - 0.6, 18.6, 0.6], [F(28.6) - 0.7, 28.8, 1.2], [-2, 29.4, 0.8], [-2, 18.6, 0.6]], 0.6, 0.7);
       p.tail([[-32.6, 23.4, 0.4], [-36, 23.4], [-36, 13.6], [-32.6, 13.6, 0.4]], 0.4);
-      p.fill([[26.6, 15.8, 0.6], [36, 14.8], [36, 10.8], [30.4, 11.2, 1.2]], '#17191c', 0.5); p.fill([[27.8, 15.2, 0.5], [36, 14.2], [36, 11.4], [30.7, 11.8, 1]], '#aab4bc', 0.4); p.fill([[27.4, 15.2, 0.4], [29.8, 14.9], [30.6, 13], [29.4, 13, 0.4]], '#e58a1c', 0.2);
+      p.fill([[26.6, 15.8, 0.6], [36, 14.8], [36, 10.8], [30.4, 11.2, 1.2]], '#17191c', 0.5); p.lens([[27.8, 15.2, 0.5], [36, 14.2], [36, 11.4], [30.7, 11.8, 1]], '#aeb8c0', 0.4); p.lens([[27.4, 15.2, 0.4], [29.8, 14.9], [30.6, 13], [29.4, 13, 0.4]], '#e58a1c', 0.2);
     });
     c.front.draw(p => {
       base(p, s, 7);
       p.fill([[-9, 2], [16, 2], [16, 7.8], [12, 8.2, 1], [-9, 8.2]], '#1a1b1d', 0.6); p.fill([[-9, 3.6], [8.4, 3.6, 0.6], [8, 6.2, 0.6], [-9, 6.2]], '#0a0a0b', 0.4); mesh(p, -1, 3.8, 7.8, 6); p.lamp(11.4, 5.4, 0.95);
       p.fill([[-9, 11.4], [6.8, 11.4, 0.6], [6.2, 14, 0.8], [-9, 14]], '#101113', 0.5); mesh(p, -1, 11.6, 6, 13.8, 0.7); p.oval(0, 12.8, 1, 1, '#ffd400');
-      p.fill([[7.6, 11, 0.8], [7.4, 14.3, 0.9], [16, 15.6], [16, 10.7]], '#17191c', 0.5); p.fill([[8.1, 11.4, 0.6], [8, 13.9, 0.6], [16, 15.1], [16, 11.2]], '#98a3ac', 0.4); p.lamp(9.8, 12.7, 1); p.lamp(12.4, 13, 0.85);
+      p.fill([[7.6, 11, 0.8], [7.4, 14.3, 0.9], [16, 15.6], [16, 10.7]], '#17191c', 0.5); p.lens([[8.1, 11.4, 0.6], [8, 13.9, 0.6], [16, 15.1], [16, 11.2]], '#aeb8c0', 0.4); p.lamp(9.8, 12.7, 1); p.lamp(12.4, 13, 0.85);
       p.gap([[-1, 14.6], [7, 14.7], [13, 16]]);
       p.rect(-1, 15.6, 16, 18.6, '#0e0e10'); p.glass(screen(s, 18.5, 30.2, 0.86), 1.2, 1); p.line([[-1, 18.8], [6, 19.2], [11.4, 20.4]], '#08080a', 0.45);
     });
@@ -299,11 +307,12 @@ export function makeCars(H, ext) {
   P.pane = px(770, 536, 80, 80); P.pane.raw((c, w, h) => { c.fillStyle = '#0c0c0e'; c.fillRect(0, 0, w, h); c.clearRect(5, 5, w - 10, h - 10); c.fillStyle = 'rgba(11,17,21,.5)'; c.fillRect(5, 5, w - 10, h - 10); });
   P.bug = px(856, 536, 80, 80); P.bug.raw((c, w) => { // the Micra's round-eyed headlamp
     c.fillStyle = '#c3ccd3'; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); const o = (x, y, r, f) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = f; c.fill(); };
-    o(0, 0, 40, '#3a3a40'); o(0, 0, 36, '#dfe6ea'); o(14, 0, 16, '#565f66'); o(14, 0, 13, '#f6fafc'); o(14, 0, 6, '#a9b4bb'); o(-12, 5, 13, '#565f66'); o(-12, 5, 10.5, '#eef4f7'); o(-12, 5, 5, '#a9b4bb'); o(-17, -19, 8, '#e58a1c'); });
+    o(0, 0, 40, '#3a3a40'); o(0, 0, 36, '#dfe6ea'); o(14, 0, 16, '#565f66'); o(14, 0, 13, '#f6fafc'); o(14, 0, 6, '#a9b4bb'); o(-12, 5, 13, '#565f66'); o(-12, 5, 10.5, '#eef4f7'); o(-12, 5, 5, '#a9b4bb'); o(-17, -19, 8, '#e58a1c'); punch(() => o(0, 0, 60, 'rgba(0,0,0,.75)')); });
   P.white = px(940, 540, 16, 16);
+  P.lens = px(960, 540, 16, 16); P.lens.raw((c, w) => { c.clearRect(0, 0, w, w); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(0, 0, w, w); });
   P.lid = px(880, 236, 120, 120); P.lid.raw((c, w) => { // bonnet and boot lid lines: across = back to front, up = middle to edge. Multiplies the paint
     c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); const L = (a, b) => { c.lineCap = 'round'; c.strokeStyle = a; c.lineWidth = b; c.beginPath(); c.moveTo(-5, 17); c.quadraticCurveTo(60, 15, 84, 17); c.stroke(); };
-    c.save(); c.translate(0, 2.5); L('rgba(120,120,120,.35)', 4); c.restore(); L('#1a1a1c', 2.4);
+    c.save(); c.translate(0, 2.5); L('rgba(120,120,120,.35)', 4); c.restore(); L('#1a1a1c', 2.6); punch(() => L('rgba(0,0,0,.2)', 5));
     const g = c.createLinearGradient(0, 62, 0, 86); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,.13)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 62, w, 24); });
   // wheels, each 128 px across
   const rim = (n, i, fn) => { P[n] = px(i * 132, 862, 128, 128); P[n].raw((c, w) => { c.fillStyle = '#0c0c0d'; c.fillRect(0, 0, w, w); c.translate(64, 64); fn(c); }); };
@@ -324,7 +333,7 @@ export function makeCars(H, ext) {
     c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 2; c.strokeRect(1, 3, w - 2, h - 5); });
   cx.fillStyle = '#b00c26'; cx.fillRect(656, 947, 146, 55); P.trName = px(664, 950, 130, 44); P.trName.raw((c, w, h) => { c.fillStyle = '#b00c26'; c.fillRect(0, 0, w, h); c.font = 'italic bold 40px Impact, "Arial Black", sans-serif'; c.fillStyle = '#f1f1ec'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BIG P', w / 2, h / 2 + 2); });
   P.trNose = px(868, 862, 100, 100); P.trNose.raw((c, w, h) => { c.fillStyle = '#b00c26'; c.fillRect(0, 0, w, h); c.fillStyle = '#121314'; c.beginPath(); c.roundRect(12, 14, 76, 80, 8); c.fill(); c.fillStyle = '#44474a'; for (let y = 44; y < 90; y += 6) c.fillRect(16, y, 68, 2.4);
-    for (const x of [31, 69]) { c.beginPath(); c.arc(x, 29, 13, 0, 7); c.fillStyle = '#30343a'; c.fill(); c.beginPath(); c.arc(x, 29, 11, 0, 7); c.fillStyle = '#d9e0e5'; c.fill(); c.beginPath(); c.arc(x - 2, 27, 5, 0, 7); c.fillStyle = '#fff'; c.fill(); } });
+    for (const x of [31, 69]) { c.beginPath(); c.arc(x, 29, 13, 0, 7); c.fillStyle = '#30343a'; c.fill(); c.beginPath(); c.arc(x, 29, 11, 0, 7); c.fillStyle = '#d9e0e5'; c.fill(); c.beginPath(); c.arc(x - 2, 27, 5, 0, 7); c.fillStyle = '#fff'; c.fill(); punch(() => { c.beginPath(); c.arc(x, 29, 11, 0, 7); c.fillStyle = 'rgba(0,0,0,.75)'; c.fill(); }); } });
   P.trLamp = px(972, 862, 40, 40); P.trLamp.raw((c, w) => { c.fillStyle = '#b30a0c'; c.fillRect(0, 0, w, w); c.fillStyle = 'rgba(255,90,70,.6)'; for (let y = 5; y < w; y += 8) c.fillRect(0, y, w, 3); c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(0, 0, w, w); });
 
   // what a garage car is made with (the second half is added below, once it exists)
@@ -340,62 +349,10 @@ export function makeCars(H, ext) {
   const AIR = !!THREE.ShaderLib.lambert.uniforms.uAir, SKY = AIR ? ['uAir[2].rgb', 'uAir[3].rgb', 'uAir[4].rgb'] : (H.sky || ['#dfe8ee', '#8fb6dd', '#3f78c2']).map(lin);
   const sunDir = H.sunDir || new V3(-0.45, 0.62, -0.35).normalize();
   // from, to: traffic comes in other colours than the racers. Whatever on the sheet is the paint `from` is drawn as `to`
-  function carMat(from, to) {   // one per car: each has its own brake-light uniform; they share one compiled program
-    const m = new THREE.MeshLambertMaterial({ map: sheet, vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaToCoverage: true,
-      // plain overwrite, but keep the canvas's own alpha at 1 (the page would show through otherwise)
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
-    const uTail = { value: 0.4 }, uFrom = { value: new THREE.Color(from || '#000') }, uTo = { value: new THREE.Color(to || '#000') };
-    m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { uTail, uFrom, uTo });
-      sh.vertexShader = 'attribute vec3 aM; varying vec3 vM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vM = aM;');
-      sh.fragmentShader = `varying vec3 vM; uniform float uTail; uniform vec3 uFrom, uTo;
-        ${AIR ? `uniform vec4 uAir[6];\n#define SUN uAir[5].xyz\n#define DAY uAir[1].w` : `const vec3 SUN = vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)});\n#define DAY 1.0`}
-        vec3 carSky(vec3 d) {   // what a panel mirrors: the game's sky, soft cloud, a line of hedges and houses, the road
-          float y = d.y, az = atan(d.z, d.x);
-          vec3 c = mix(${SKY[0]}, ${SKY[1]}, smoothstep(0.0, 0.2, y)); c = mix(c, ${SKY[2]}, smoothstep(0.18, 0.9, y));
-          vec2 q = d.xz / (max(y, 0.0) + 0.35);
-          float cl = sin(q.x * 3.1 + sin(q.y * 2.3) * 1.3) * sin(q.y * 2.7 + sin(q.x * 1.9)); c = mix(c, vec3(1.0, 0.98, 0.95) * DAY, smoothstep(0.0, 0.7, cl) * 0.6 * smoothstep(0.05, 0.3, y));
-          float hedge = 0.07 + 0.05 * sin(az * 5.0) + 0.03 * sin(az * 13.0 + 1.0);
-          vec3 g = mix(vec3(0.035, 0.05, 0.03), vec3(0.13, 0.125, 0.12), smoothstep(-0.02, -0.3, y));
-          return mix(g * DAY, c, smoothstep(hedge - 0.05, hedge + 0.05, y));
-        }\n` + sh.fragmentShader.replace('#include <common>', AIR ? THREE.ShaderChunk.common.replace('uniform vec4 uAir[6];', '') : '#include <common>')
-        .replace('#include <color_fragment>', `
-          float tA = diffuseColor.a, lampK = 1.0 - smoothstep(0.32, 0.4, tA), glassK = (1.0 - lampK) * (1.0 - smoothstep(0.58, 0.66, tA));
-          #include <color_fragment>
-          diffuseColor.a = 1.0; float gloss = vM.x, metalK = vM.y;
-          if (!gl_FrontFacing) { if (glassK > 0.5) discard; diffuseColor.rgb = vec3(0.022, 0.022, 0.025); gloss = 0.0; metalK = 0.0; }
-          gloss *= mix(0.3, 1.0, smoothstep(0.004, 0.03, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));
-          if (glassK > 0.5) { diffuseColor.a = vM.z > 0.5 ? 1.0 : 0.5 + min(vM.z, 0.0); diffuseColor.rgb = vec3(0.012, 0.017, 0.02); gloss = 2.4; metalK = 0.0;
-            if (vM.z > 1.9) {   // hit (see game/craft.js): crazed all over, or not there any more
-              if (vM.z > 2.75) discard; vec2 cp = vMapUv * 90.0, ci = floor(cp), cf = fract(cp); float d1 = 9.0, d2 = 9.0;
-              for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), h = fract(sin(vec2(dot(ci + o, vec2(127.1, 311.7)), dot(ci + o, vec2(269.5, 183.3)))) * 43758.5); float d = length(o + h - cf); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
-              float ck = 1.0 - smoothstep(0.03, 0.11, d2 - d1); diffuseColor.rgb = mix(vec3(0.05, 0.06, 0.065), vec3(0.75, 0.8, 0.82), ck); diffuseColor.a = 0.6 + 0.4 * ck; gloss = 1.0 - 0.8 * ck; } }
-          else if (vM.z > 1.9 && lampK > 0.5) { diffuseColor.rgb *= 0.12; lampK = 0.0; }
-          float fromL = uFrom.r + uFrom.g + uFrom.b;
-          if (fromL > 0.0) {
-            float dL = diffuseColor.r + diffuseColor.g + diffuseColor.b, same = (1.0 - smoothstep(0.08, 0.17, distance(diffuseColor.rgb / max(dL, 0.001), uFrom / fromL))) * smoothstep(0.0, 0.02, dL) * (1.0 - lampK);
-            diffuseColor.rgb = mix(diffuseColor.rgb, uTo * min(dL / fromL, 1.6), same);
-          }
-          diffuseColor.rgb *= 1.0 - 0.8 * metalK;
-          vec3 lampC = diffuseColor.rgb * lampK * uTail; gloss = mix(gloss, 1.2, lampK);`)
-        .replace('#include <opaque_fragment>', `
-          outgoingLight += lampC;
-          if (gloss > 0.01) {
-            vec3 cV = normalize(vViewPosition), cR = inverseTransformDirection(reflect(-cV, normal), viewMatrix), env = carSky(cR);
-            float fr = min(1.0, (0.05 + 0.95 * pow(1.0 - clamp(dot(normal, cV), 0.0, 1.0), 4.0)) * gloss), sd = max(dot(cR, SUN), 0.0);
-            float chromeK = smoothstep(0.92, 1.0, metalK);   // (bumpers and hubcaps of 1975: nearly a mirror)
-            outgoingLight = outgoingLight * (1.0 - 0.7 * fr) * (1.0 - 0.6 * chromeK) + env * (fr * 0.9 + diffuseColor.rgb * metalK * 0.8 + 0.62 * chromeK)
-              + directLight.color * gloss * (pow(sd, 350.0) * 0.9 + pow(sd, 24.0) * (0.02 + metalK * diffuseColor.rgb * 0.25));
-          }
-          #include <opaque_fragment>`);
-    };
-    m.customProgramCacheKey = () => 'dezzie-car';
-    m.userData.tail = { get emissiveIntensity() { return uTail.value; }, set emissiveIntensity(v) { uTail.value = v * 0.9 + 0.05; } };   // same handle the game already uses for brake lights
-    return m;
-  }
+  const paintMat = makePaint(THREE, { AIR, SKY, sunDir }), carMat = (from, to) => paintMat(sheet, from, to);   // one per car, all one compiled program
 
   // ================================================================ geometry
-  const WHITE = P.white.uv(8, 8);
+  const WHITE = P.white.uv(8, 8), LENS = P.lens.uv(8, 8);
   class Kit {
     constructor() { this.p = []; this.n = []; this.t = []; this.c = []; this.m = []; this.solid = 0; }   // solid: 1 = windows drawn solid (nothing inside), below 0 = clearer glass, to show off what's behind it
     vert(p, n, uv, c, g, m) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.t.push(uv[0], uv[1]); this.c.push(c.r, c.g, c.b); this.m.push(g, m, this.solid); }
@@ -406,14 +363,14 @@ export function makeCars(H, ext) {
         this.t.push(this.t[i * 2], this.t[i * 2 + 1]); for (const a of ['c', 'm']) this[a].push(this[a][i * 3], this[a][i * 3 + 1], this[a][i * 3 + 2]); }
     }
     get at() { return this.p.length / 3; }
-    // a three.js geometry. o: g gloss, m metal, uv(position, normal) for the sheet, keep(centre) to drop hidden triangles, both = on each side
+    // a three.js geometry. o: g gloss, m metal, uv(position, normal) for the sheet, keep(centre) to drop hidden triangles, lens: a lamp of that colour, both = on each side
     put(geo, colour, o = {}) {
       const g = geo.index ? geo.toNonIndexed() : geo, P0 = g.attributes.position, N0 = g.attributes.normal, c = new THREE.Color(colour), from = this.at, v = [0, 1, 2].map(() => new V3()), n = [0, 1, 2].map(() => new V3());
       for (let i = 0; i < P0.count; i += 3) {
         for (let k = 0; k < 3; k++) { v[k].fromBufferAttribute(P0, i + k); n[k].fromBufferAttribute(N0, i + k); }
         if (o.keep && !o.keep((v[0].x + v[1].x + v[2].x) / 3, (v[0].y + v[1].y + v[2].y) / 3, (v[0].z + v[1].z + v[2].z) / 3)) continue;
         const mid = o.uv && n[0].clone().add(n[1]).add(n[2]).normalize();
-        for (let k = 0; k < 3; k++) this.vert(v[k], n[k], o.uv ? o.uv(v[k], mid) : WHITE, c, o.g ?? 0.12, o.m ?? 0);
+        for (let k = 0; k < 3; k++) this.vert(v[k], n[k], o.uv ? o.uv(v[k], mid) : o.lens ? LENS : WHITE, c, o.g ?? 0.12, o.m ?? 0);
       }
       if (o.both) this.mirror(from); return this;
     }
@@ -512,8 +469,9 @@ export function makeCars(H, ext) {
 
   // ---------------------------------------------------------------- wheels
   function wheel(R, w, cellR, o = {}) {   // outer face towards +z
-    const K = new Kit(), n = o.n || 26, rr = R * (o.rim || 0.72), h = w / 2, lathe = p => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), n).rotateX(PI / 2);
-    K.put(lathe([[rr * 0.9, -h], [R * 0.94, -h], [R, -h * 0.72], [R, h * 0.72], [R * 0.965, h * 0.94], [R * 0.86, h * 1.04], [rr, h * 0.96]]), '#17171a', { g: 0.1 });
+    const K = new Kit(), n = o.n || 28, rr = R * (o.rim || 0.72), h = w / 2, lathe = p => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), n).rotateX(PI / 2);
+    K.solid = TYRE; K.put(lathe([[rr * 0.9, -h], [R * 0.94, -h], [R, -h * 0.72], [R, h * 0.72], [R * 0.965, h * 0.94], [R * 0.86, h * 1.04], [rr, h * 0.96]]), '#17171a', { g: 0.1 }); K.solid = WHEEL;
+    if (o.spokes && !o.lo) { spokedRim(THREE, K, rr, h, o.spokes, lathe, place); K.put(place(new THREE.CircleGeometry(R * 0.92, 12), 0, 0, -h * 0.98, 0, PI), '#0b0b0c', { g: 0 }); return K; }
     if (!o.lo) K.put(lathe([[rr, h * 0.96], [rr * 0.93, h * 0.6]]), o.lip || '#6d7277', { g: 0.8 });
     const d = lathe([[rr * (o.lo ? 1 : 0.95), h * (o.lo ? 0.9 : 0.62)], [rr * 0.55, h * (o.dish ?? 0.7)], [0.001, h * (o.dish2 ?? 0.82)]]);
     K.put(d, '#fff', { g: 0.75, m: 0.35, uv: v => cellR.uv(64 + v.x / rr * 60, 64 + v.y / rr * 60) });
@@ -522,7 +480,7 @@ export function makeCars(H, ext) {
   }
 
   // ---------------------------------------------------------------- people: heads a touch big, as in the old cars, so they read from behind
-  function person(K, x, y, z, o) {
+  function person(K, x, y, z, o) { if (o.none) return;
     const SKIN = o.skin || H.skinC || '#f0c4a0', S = (g, c) => K.put(g, c, { g: 0.05 }), r = 2.35, h = y + 7.2;     // y = seat; h = middle of the head
     if (o.none) { if (o.nowheel) return; K.put(place(new THREE.TorusGeometry(2.7, 0.3, 5, 18), o.wheel[0], o.wheel[1], z, 0, PI / 2), '#0d0d0f', { g: 0.3 }); return; }   // (parked: nobody in it)
     S(place(ball(10, 7), x - 1.2, y + 1.6, z, 0, 0, -0.12, 2.3, 4.6, 3.4), o.top); S(place(ball(10, 6), x - 1, y + 4, z, 0, 0, 0, 2, 1.7, 3.9), o.top); S(bar([x - 0.5, y + 4.6, z], [x - 0.1, h - 1, z], 0.95), SKIN);
@@ -538,6 +496,7 @@ export function makeCars(H, ext) {
   }
   const flatCap = c => (S, x, h, z, r) => { S(place(ball(14, 6, 0, 2 * PI, 0, PI * 0.5), x - 0.25, h + r * 0.5, z, 0, 0, -0.1, r * 1.22, r * 0.78, r * 1.16), c); S(place(ball(12, 4), x + r * 0.95, h + r * 0.55, z, 0, 0, -0.18, r * 0.62, 0.22, r * 0.85), c); S(place(ball(12, 5), x - 0.3, h + r * 0.3, z, 0, 0, 0, r * 1.0, r * 0.5, r * 0.98), '#cfcac2'); };
   const people = {
+    nobody: { none: true, top: '#333' },   // (an empty car)
     nobody: { none: true, top: '#222' }, garda: { top: '#c8d432', collar: '#1b2a4a', hat: flatCap('#18223c') },
     local0: { top: '#5a5f3c', hat: flatCap('#3a3f45') }, local1: { top: '#8a3f4a', collar: '#e9e4d6', hat: flatCap('#5a4a3a') },
     dezzie: { top: '#4a3d5e', collar: '#e9e4d6', specs: '#1a1a1c', hat: flatCap('#6b5a45') },
@@ -631,7 +590,7 @@ export function makeCars(H, ext) {
   function trWheel(R, w, lo) {
     const K = wheel(R, w, P.rtr, { rim: 0.6, n: lo ? 12 : 26, lo, lip: '#b8960f', dish: 0.1, dish2: 0.2 }); if (lo) return K;
     const n = R > 10 ? 18 : 15;   // chevron lugs
-    for (let k = 0; k < n; k++) for (const sd of [-1, 1]) { const a = (k + (sd > 0 ? 0.5 : 0)) / n * 2 * PI, l = place(box(R * 0.105, R * 0.085, w * 0.56), 0, R * 1.0, sd * w * 0.24, 0, sd * 0.62, 0); K.put(l.rotateZ(a), '#1b1b1e', { g: 0.08 }); }
+    for (let k = 0; k < n; k++) for (const sd of [-1, 1]) { const a = (k + (sd > 0 ? 0.5 : 0)) / n * 2 * PI, l = place(box(R * 0.105, R * 0.085, w * 0.56), 0, R * 1.0, sd * w * 0.24, 0, sd * 0.62, 0); K.solid = TYRE; K.put(l.rotateZ(a), '#1b1b1e', { g: 0.08 }); }
     return K;
   }
   function tractor(K, lo) {
@@ -671,6 +630,8 @@ export function makeCars(H, ext) {
 
   // ---------------------------------------------------------------- traffic (Mamore Gap): the school bus, and a tractor drawing bales
   const HAIR = c => (S, x, h, z, r) => { S(place(ball(12, 7, 0, 2 * PI, 0, PI * 0.55), x - 0.35, h + 0.35, z, 0, 0, 0.3, r * 1.1, r * 1.05, r * 1.08), c); };
+  if (ext && ext.folk) Object.assign(people, {   // whoever's driving the rest of the traffic
+    wife: { top: '#7a4a6a', collar: '#efe6d6', hat: HAIR('#7a4a26') }, medic: { top: '#1c5a3a', collar: '#e8f01c', hat: HAIR('#5a3a22') }, fireman: { top: '#2a2c26', collar: '#e8f01c', hat: (S, x, h, z, r) => { S(place(ball(14, 6, 0, 2 * PI, 0, PI * 0.5), x, h + r * 0.2, z, 0, 0, 0, r * 1.16, r * 1.15, r * 1.12), '#e8d21c'); S(place(tube(r * 1.3, r * 1.34, 0.35, 16), x, h + r * 0.22, z), '#d0ba10'); } }, guard: { top: '#e2ee1c', collar: '#16243c', hat: (S, x, h, z, r) => { S(place(tube(r * 1.02, r * 1.16, 1.5, 14), x - 0.2, h + r * 0.55, z, 0, 0, -0.06), '#16243c'); S(place(tube(r * 1.02, r * 1.02, 0.5, 14), x - 0.2, h + r * 0.28, z), '#0b1220'); S(place(box(2, 0.3, r * 1.5), x + r, h + r * 0.2, z, 0, 0, -0.2), '#0b1220'); S(place(ball(6, 4), x + r * 0.98, h + r * 0.62, z, 0, 0, 0, 0.3, 0.45, 0.4), '#e8c84a'); } }, fella: { top: '#33506a', hat: HAIR('#2c221a') }, farmer: { top: '#4f5a34', collar: '#b8a07a', hat: flatCap('#5a4c38') }, oulfella: { top: '#6a6258', collar: '#e9e4d6', specs: '#2a2420', hat: HAIR('#cfcac2') } });
   const LOCALS = { micra: { top: '#7a3d3a', hat: HAIR('#4a3220') }, polo: { top: '#2f4254', specs: '#1a1a1c', hat: HAIR('#8c8780') } };
   const arch = (K, x, r, z) => K.put(place(new THREE.CircleGeometry(r, 18), x, r * 0.86, z, 0, z > 0 ? 0 : PI), '#060607', { g: 0 });
   function bus(K, lo) {
@@ -714,6 +675,7 @@ export function makeCars(H, ext) {
   if (ext) { Object.assign(T, { Kit, place, box, ball, tube, rbox, bar, card, tub, house, wheel, person, flatCap, people, cabin, mirrorPod, handle, SKIN, lamp: P.trLamp }); MAKE[ext.name] = (K, lo) => ext.make(K, lo, T); }
 
   // ================================================================ build
+  const SPOKES = { polo: { spokes: { n: 5, twin: 0.24, w0: 0.075, w1: 0.07, col: '#c3c8cd', dish: 0.45 } }, subaru: { spokes: { n: 6, twin: 0.2, w0: 0.06, w1: 0.05, col: '#c39c38', lip: '#e0c060', dish: 0.7, cal: '#b3122a' } } };
   const cache = {};
   function geo(n) {
     if (cache[n]) return cache[n];
@@ -749,19 +711,19 @@ export function makeCars(H, ext) {
     }
     const s = SHAPES[n], w = s.wheel, rc = CAST ? P[s.rim] : { polo: P.rpolo, micra: P.rmic, subaru: P.rsub, van: P.rvan }[n] || P[ext.rim], ww = s.ww || { polo: 4, van: 4, micra: 3.6, subaru: 4.6 }[n] || ext.tyre;
     for (const [k, lo] of [[K, false], [L, true]]) if (!MAKE[n](k, lo)) k.mirror();
-    const deep = n === 'polo' || n === 'subaru', g = wheel(w.R, ww, rc, s.wheelOpt || (ext && ext.wheel) || { lip: n === 'subaru' ? '#c9a13a' : n === 'polo' ? '#c3c8cd' : '#7b8086', dish: deep ? 0.45 : 0.85, dish2: deep ? 0.55 : 1 }).geo();
+    const g = wheel(w.R, ww, rc, s.wheelOpt || (ext && ext.wheel) || SPOKES[n] || { lip: '#7b8086', dish: 0.85, dish2: 1 }).geo();
     for (const x of [w.f, w.r]) for (const z of [1, -1]) addTo(L, wheel(w.R, ww, rc, { lo: true, n: 10 }), x, w.R, w.z * z, z);
     return cache[n] = { body: K.geo(), far: L.geo(), wheels: [[w.f, w.R, w.z, g], [w.r, w.R, w.z, g]] };
   }
   function addTo(L, k, x, y, z, sgn) { // merge a wheel into the far version
     for (let v = 0; v < k.at; v += 3) for (const j of sgn > 0 ? [0, 1, 2] : [0, 2, 1]) { const i = v + j; L.p.push(k.p[i * 3] + x, k.p[i * 3 + 1] + y, k.p[i * 3 + 2] * sgn + z); L.n.push(k.n[i * 3], k.n[i * 3 + 1], k.n[i * 3 + 2] * sgn); L.t.push(k.t[i * 2], k.t[i * 2 + 1]); for (const a of ['c', 'm']) L[a].push(k[a][i * 3], k[a][i * 3 + 1], k[a][i * 3 + 2]); }
   }
-  const mats = {};
+  const mats = {}, mine = (c, m) => { (c.looks ||= []).push(m.userData.look); return m; }, skin = (c, k, from, to) => c ? (c.skins ||= {})[k] ||= mine(c, carMat(from, to)) : mats[k] ||= carMat(from, to);   // (a car's own, so its lamps and its muck are too; kept when its model's made again)
   const ARMS = { polo: ['#4a3d5e', null, [-4.2, 16.6, 13.6]], van: ['#1d6b35', K => K.put(place(box(5.4, 3.6, 4.4), 0, 15.2, 0), '#b98a52', { g: 0.05 }), [3, 18.4, 15]] };
   if (CAST) Object.assign(ARMS, CAST.arms({ THREE, place, bar, box }));
   function build(n, from) {   // from: the paint to swap for the car's own (traffic); each of those has its own material
-    return (B, addWheelObj, paint) => {
-      const G = geo(n), mat = from && paint ? carMat(from, paint) : mats[n] ||= carMat(), near = new THREE.Mesh(G.body, mat), far = new THREE.Mesh(G.far, mat), wheels = [];
+    return (B, addWheelObj, paint, c) => {
+      const G = geo(n), mat = from && paint ? skin(c, n + paint, from, paint) : skin(c, n), near = new THREE.Mesh(G.body, mat), far = new THREE.Mesh(G.far, mat), wheels = [];
       near.receiveShadow = far.receiveShadow = true;
       // near and far versions; the wheels belong to the near one but hang off B (the game steers them), so they're switched here too
       const lod = new THREE.LOD(); lod.position.y = LIFT; lod.addLevel(near, 0); lod.addLevel(far, H.far || FAR, 0.08);
@@ -769,24 +731,24 @@ export function makeCars(H, ext) {
       B.add(lod);   // (first, so it's updated before the wheels are looked at)
       G.wheels.forEach(([x, y, z, g], i) => { for (const k of [-1, 1]) { const w = new THREE.Mesh(g, mat); w.receiveShadow = true; w.position.set(x, y + LIFT, z * k); if (k < 0) w.scale.z = -1; wheels.push(w); addWheelObj(w, i === 0); } });
       const A = ARMS[n.split('~')[0]]; let arm = null; if (A) { arm = armGroup(mat, ...A); arm.visible = false; B.add(arm); }
-      return { arm, tail: mat.userData.tail };
+      return { arm, tail: mat.userData.tail, look: mat.userData.look };
     };
   }
   if (ext) {   // (its own material each time, so two of them in one race don't share brake lights)
-    const make = (n, who) => { ARMS[n] ||= [who.top, null, ext.armAt]; return build(n); };
-    return { [ext.name]: (B, add, c) => { const d = people[c?.driver] ? c.driver : 'dezzie', n = ext.name + '@' + d; delete mats[n]; return make(n, people[d])(B, add); }, sheet: cv, geo };
+    const make = (n, who) => { ARMS[n] ||= [who.top, null, ext.armAt]; return build(n, ext.from); };
+    return { [ext.name]: (B, add, c) => { const d = people[c?.driver] ? c.driver : ext.folk ? ext.folk[(c?.look || 0) % ext.folk.length] : 'dezzie', n = ext.name + '@' + d; return make(n, people[d])(B, add, ext.from && c?.paint, c); }, sheet: cv, geo };
   }
-  if (CAST) { const o = { sheet: cv, stats: () => Object.fromEntries(CAST.order.map(n => { const g = geo(n), t = x => x.attributes.position.count / 3; return [n, { body: t(g.body), wheels: g.wheels.reduce((a, w) => a + 2 * t(w[3]), 0), far: t(g.far) }]; })) }; for (const n of CAST.order) o[n] = build(n); return o; }
+  if (CAST) { const o = { sheet: cv, stats: () => Object.fromEntries(CAST.order.map(n => { const g = geo(n), t = x => x.attributes.position.count / 3; return [n, { body: t(g.body), wheels: g.wheels.reduce((a, w) => a + 2 * t(w[3]), 0), far: t(g.far) }]; })) }; for (const n of CAST.order) { const b = build(n); o[n] = (B, add, c) => b(B, add, 0, c); } return o; }
   const out = {}; for (const n of ['polo', 'van', 'micra', 'subaru', 'tractor']) out[n] = build(n);
   // traffic: other people's cars (two shapes, any colour), the school bus, a tractor and bales
   const hm = build('+micra', SHAPES.micra.paint), hp = build('+polo', SHAPES.polo.paint);
-  out.hatch = (B, add, c) => { return (c.look % 2 ? hm : hp)(B, add, c.paint); };
-  out.bus = build('bus'); const rig = build('silage', TR.red); out.silage = (B, add, c) => rig(B, add, c.look % 2 ? '#1d5fa8' : '#1c6b2c');
+  const h0 = { m: build('micra~nobody', SHAPES.micra.paint), p: build('polo~nobody', SHAPES.polo.paint) }; out.hatch = (B, add, c) => (c.driver === 'nobody' ? c.look % 2 ? h0.m : h0.p : c.look % 2 ? hm : hp)(B, add, c.paint, c);
+  const bs = build('bus'); out.bus = (B, add, c) => bs(B, add, 0, c); const rig = build('silage', TR.red); out.silage = (B, add, c) => rig(B, add, c.look % 2 ? '#1d5fa8' : '#1c6b2c', c);
   // as they come, unless whoever's driving (c.driver) isn't the owner or it's been painted (c.paint): only for cars picked in game/pick.js
   for (const [n, owner, from] of [['polo', 'dezzie', SHAPES.polo.paint], ['van', 'nuala', SHAPES.van.paint], ['micra', '', SHAPES.micra.paint], ['subaru', '', SHAPES.subaru.paint], ['tractor', '', TR.red]]) {
-    const own = out[n]; out[n] = (B, add, c) => { const who = c && c.driver && c.driver !== owner ? '~' + c.driver : ''; return who || (c && c.paint) ? build(n + who, from)(B, add, c.paint) : own(B, add); };
+    const own = out[n]; out[n] = (B, add, c) => { const who = c && c.driver && c.driver !== owner ? '~' + c.driver : ''; return who || (c && c.paint) ? build(n + who, from)(B, add, c.paint, c) : own(B, add, 0, c); };
   }
-  out.tools = { Kit, place, box, ball, tube, rbox, bar, person, people, wheel, carMat, rim: P.rvan };   // (for real/craft-models.js: things that aren't cars, made of the same stuff)
+  out.tools = { Kit, card, place, box, ball, tube, rbox, bar, person, people, wheel, carMat, skin, mine, paintMat, V3, rim: P.rvan, pic: P, LENS, more: e => makeCars(H, e) };   // (for real/craft-models.js: things that aren't cars, made of the same stuff)
   out.sheet = cv; out.stats = () => Object.fromEntries(['polo', 'van', 'micra', 'subaru', 'tractor'].map(n => { const g = geo(n), t = x => x.attributes.position.count / 3; return [n, { body: t(g.body), wheels: g.wheels.reduce((a, w) => a + 2 * t(w[3]), 0), far: t(g.far) }]; }));
   return out;
 }

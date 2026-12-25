@@ -6,10 +6,13 @@
 //   thump(c, dvx, dvy, dv)  it's been hit that hard    fitted(c, v)  its model's been made again: put the dents back
 // Heights: c.zz above the sea (y = 0 is the Foyle), c.alt above whatever's under it, c.vz how fast it's rising.
 import { makeCraft as makeModels } from '../real/craft-models.js';
+import { makeCarLook } from './carlook.js';
+import { makeDoors } from './car-doors.js';
+import { trafficLooks, shapeOf, TRAFFIC_PARTS } from './traffic-looks.js';
 
 export function makeCraft(R) {
   const { E, G, S, THREE, scene, clamp, lerp, rand, pick, wrapA, groundH, inRiver, sfx, puff, addText, SPEC } = R, { cos, sin, abs, hypot, min, max, atan2, sign, PI } = Math, NONE = [];
-  const CTB = E.CTB, tools = CTB.tools; if (tools) Object.assign(CTB, makeModels(THREE, tools));
+  const CTB = E.CTB, tools = CTB.tools; if (tools) Object.assign(CTB, makeModels(THREE, tools)); if (tools && CTB.hatch) trafficLooks(R); const LOOK = makeCarLook(R);
 
   // ================================================================ what there is
   // hill: how much more than a car it runs away downhill. eng: a key of ENG in sound/sound.js. horn: see horn() below
@@ -97,9 +100,9 @@ export function makeCraft(R) {
   // A hit is kept on the car as { x, y (up), z, nx, nz (the way in), d deep, r wide, s seed } in its own frame, so it can be done again when
   // the model's made again. The first one gives the car its own copy of its geometry; an undented car shares everybody's.
   const PARTS = {   // where the bonnet starts, how far the nose goes, half its width, and where the front doors are
-    polo: { n: 34, c: 14, w: 14.7, d: [-8, 11] }, van: { n: 35, c: 19.4, w: 15.1, d: [1, 17] }, micra: { n: 30, c: 14.6, w: 14, d: [-7, 11] }, subaru: { n: 34, c: 13.8, w: 14.5, d: [-7, 11] }, corolla: { n: 33, c: 13, w: 13.9, d: [-10, 11] }, hearse: { n: 43, c: 18.6, w: 14.7, d: [1, 17] }, hiace: { n: 37, w: 14.9, d: [12, 29] }, landy: { n: 30.5, w: 13.9, d: [-8, 7] },
+    polo: { n: 34, c: 14, w: 14.7, d: [-8, 11] }, ambulance: { n: 40, c: 30.4, w: 16.8, d: [4.6, 16.2], low: 9.3 }, fireengine: { n: 53.5, w: 18.2, d: [35, 48.4], low: 9.2 }, van: { n: 35, c: 19.4, w: 15.1, d: [1, 17] }, micra: { n: 30, c: 14.6, w: 14, d: [-7, 11] }, subaru: { n: 34, c: 13.8, w: 14.5, d: [-7, 11] }, corolla: { n: 33, c: 13, w: 13.9, d: [-10, 11] }, hearse: { n: 43, c: 18.6, w: 14.7, d: [1, 17] }, hiace: { n: 37, w: 14.9, d: [12, 29] }, landy: { n: 30.5, w: 13.9, d: [-8, 7] },
   };
-  const partsOf = c => PARTS[c.type === 'hatch' ? c.look % 2 ? 'micra' : 'polo' : c.type];
+  Object.assign(PARTS, TRAFFIC_PARTS); const partsOf = c => PARTS[c.type === 'hatch' ? shapeOf(c) : c.garda && c.type === 'polo' && CTB.gardacar ? 'estate' : c.type];
   function thump(c, dvx, dvy, dv) { const l = hypot(dvx, dvy); if (l < 40) return; const nx = dvx / l, ny = dvy / l, ca = cos(c.angle), sa = sin(c.angle), lx = -(nx * ca + ny * sa), lz = -(-nx * sa + ny * ca), k = 1 / max(abs(lx) / (c.len / 2), abs(lz) / (c.wid / 2)), X = lx * k, Z = lz * k + (abs(lx) > 0.8 ? rand(-8, 8) : 0); dent(c, c.x + ca * X - sa * Z, c.y + sa * X + ca * Z, dv); if (dv > 330 && abs(lz) > 0.35 && Math.random() < 0.3) burst(c, (X > 0 ? 0 : 2) + (Z > 0 ? 1 : 0)); }
   function dent(c, x, y, force = 150, h) {
     if (!c || c.dead || c.bike || c.sunk > 0) return; const ca = cos(c.angle), sa = sin(c.angle), dx = x - c.x, dy = y - c.y; let X = clamp(dx * ca + dy * sa, -c.len / 2, c.len / 2), Z = clamp(-dx * sa + dy * ca, -c.wid / 2, c.wid / 2);
@@ -120,10 +123,10 @@ export function makeCraft(R) {
       for (let t = 0; t < P.length; t += 9) {
         const cx = (P[t] + P[t + 3] + P[t + 6]) / 3 - o.x, cy = (P[t + 1] + P[t + 4] + P[t + 7]) / 3 - o.y, cz = (P[t + 2] + P[t + 5] + P[t + 8]) / 3 - o.z, q = cx * cx + cy * cy * 0.8 + cz * cz; if (q > big) continue; let moved = 0;
         if (abs(cz + o.z) > mir - 1 && cy + o.y > 14) { if (q < r2 * 1.6 && o.d > 3) { for (let i = t + 3; i < t + 9; i++) P[i] = P[t + (i - t) % 3]; any = true; } continue; }
-        for (let i = t; i < t + 9; i += 3) { const x = P[i] - o.x, y = P[i + 1] - o.y, z = P[i + 2] - o.z, k = 1 - (x * x + y * y * 0.8 + z * z) / r2; if (k <= 0) continue; const n = noise(P[i], P[i + 1], P[i + 2], o.s), w = k * k * (0.8 + n * 0.7) * o.d; P[i] += o.nx * w + n * k * 0.7; P[i + 1] += -w * 0.14 + n * k * o.d * 0.16; P[i + 2] += o.nz * w + n * k * 0.5; moved = max(moved, k); const dk = 1 - k * 0.42 * (0.55 + abs(n)); C[i] *= dk; C[i + 1] *= dk; C[i + 2] *= dk; A[i] *= 1 - k * 0.55; }
+        for (let i = t; i < t + 9; i += 3) { const x = P[i] - o.x, y = P[i + 1] - o.y, z = P[i + 2] - o.z, k = 1 - (x * x + y * y * 0.8 + z * z) / r2; if (k <= 0) continue; const n = noise(P[i], P[i + 1], P[i + 2], o.s), w = k * k * (0.8 + n * 0.7) * o.d; P[i] += o.nx * w + n * k * 0.7; P[i + 1] += -w * 0.14 + n * k * o.d * 0.16; P[i + 2] += o.nz * w + n * k * 0.5; moved = max(moved, k); const dk = 1 - k * 0.24 * (0.55 + abs(n)); C[i] *= dk; C[i + 1] *= dk; C[i + 2] *= dk; if (A[i] > 1.99 || A[i] > 0.88 && A[i] < 1.16) A[i] = max(A[i], 2 + 3 * min(1, k * o.d / 5)); else A[i] *= 1 - k * 0.55; }
         if (A[t + 2] !== 1 && q < r2 * 2.2 && o.d > 2.6) { const b = o.d > 5.6 && q < r2 * 1.1 ? 3 : 2.3; for (const i of [t + 2, t + 5, t + 8]) A[i] = max(A[i], b); }   // (glass and lamps: real/cars.js's shader sees to it)
         if (moved > 0.02) { any = true; let ax = P[t + 3] - P[t], ay = P[t + 4] - P[t + 1], az = P[t + 5] - P[t + 2], bx = P[t + 6] - P[t], by = P[t + 7] - P[t + 1], bz = P[t + 8] - P[t + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = hypot(x, y, z) || 1; if (x * N[t] + y * N[t + 1] + z * N[t + 2] < 0) l = -l; x /= l; y /= l; z /= l; const f = min(0.75, moved * 1.3); for (let i = t; i < t + 9; i += 3) { N[i] += (x - N[i]) * f; N[i + 1] += (y - N[i + 1]) * f; N[i + 2] += (z - N[i + 2]) * f; } }
-        else if (q < r2 * 1.7 && Math.abs(noise(cx, cy, cz, o.s)) > 0.33) for (let i = t; i < t + 9; i++) C[i] *= 0.7;   // (a scrape round the edge of it)
+        else if (q < r2 * 1.7 && Math.abs(noise(cx, cy, cz, o.s)) > 0.33) for (let i = t; i < t + 9; i += 3) { if (A[i] > 0.88 && A[i] < 1.16) A[i] = 2.9; }   // (a scrape round the edge of it)
       }
       if (any) for (const k of ['position', 'normal', 'color', 'aM']) g.attributes[k].needsUpdate = true; else { g.attributes.aM.needsUpdate = g.attributes.color.needsUpdate = true; }
     }
@@ -155,9 +158,13 @@ export function makeCraft(R) {
   function litter(dt) { for (let i = junk.length - 1; i >= 0; i--) { const j = junk[i], p = j.m.position; j.t -= dt; if (j.t <= 0) { bin(j); junk.splice(i, 1); continue; } if (j.done) continue; j.vz -= 620 * dt; p.x += j.vx * dt; p.z += j.vy * dt; p.y += j.vz * dt; j.m.rotation.x += j.sx * dt; j.m.rotation.z += j.sz * dt; const g = groundH(p.x, p.z) + 2; if (p.y < g) { p.y = g; if (j.vz < -80) { sfx('bin', { x: p.x, y: p.z, g: 0.35, gap: 0.1 }); j.vz *= -0.35; j.vx *= 0.6; j.vy *= 0.6; j.sx *= 0.5; j.sz *= 0.5; } else { j.done = true; j.m.rotation.set(j.m.geometry.boundingSphere && Math.random() < 0.5 ? 0.06 : PI + 0.06, rand(0, 6), 0.05); } } } }
   function hang(c, v, fresh) { v.hung ||= {}; for (const k in c.loose) { const st = c.loose[k]; if (v.hung[k] === undefined && st) { const w = unhook(c, v, k); v.hung[k] = w; if (w) { v.L.add(w); if (st > 1) { v.L.remove(w); if (fresh) fling(c, v, w); else w.geometry.dispose(); v.hung[k] = null; } } } else if (v.hung[k] && st > 1) { const w = v.hung[k]; v.L.remove(w); fling(c, v, w); v.hung[k] = null; } } }
   function free(v) { if (v.own) for (const m of v.own) m.geometry.dispose(); if (v.hung) for (const k in v.hung) v.hung[k]?.geometry.dispose(); }
+  R.on('bang', c => { if (c.bike || c.boat || c.air) return; const v = G.R.cars.get(c); for (let k = 0; k < 5; k++) dent(c, c.x + rand(-1, 1) * c.len / 2, c.y + rand(-1, 1) * c.wid / 2, 330); if (v && v.G.visible && partsOf(c)) { c.loose = Object.assign(c.loose || {}, { bon: partsOf(c).c ? 2 : 0, [Math.random() < 0.5 ? 'dl' : 'dr']: 2, fb: Math.random() < 0.5 ? 2 : 1 }); hang(c, v, true); } });   // (it blows its bonnet and a door off)
+  // some of what's on the road has been in the wars already: a knock or two, never deep enough to break the glass or a lamp (it's his own shape from then on, so not many)
+  function knocks(c) { c.knocks = Math.random() < (shapeOf(c) === 'saloon' ? 0.34 : 0.13) ? 1 + Math.floor(rand(0, 1.99)) : 0; if (!c.knocks) return; c.hp = 88; c.dents = []; for (let i = 0; i < c.knocks; i++) { const e = Math.random() < 0.7, X = e ? pick([-1, 1, 1]) * c.len / 2 : rand(-0.3, 0.3) * c.len, Z = e ? pick([-1, 1]) * c.wid * 0.3 : pick([-1, 1]) * c.wid / 2; c.dents.push({ x: X * 0.98, y: rand(8, 13), z: Z * 0.92, nx: e ? -sign(X) : 0, nz: e ? -sign(Z) * 0.3 : -sign(Z), d: rand(1.6, 2.55), r: rand(8, 12), s: rand(0, 99) }); } }
   const drawn = new Map();   // car -> the model we last saw it have, so its own geometry can be let go
-  function fitted(c, v) { v.car = c; const old = drawn.get(c); if (old && old !== v) free(old); drawn.set(c, v); if (c.dents && c.dents.length && !c.bike) { for (const o of c.dents) press(v, o); hang(c, v); v.pressed = c.dents.length; } c.dentNew = c.partsNew = false; }
-  function mend(c) { c.dents = null; c.hits = null; c.loose = null; c.flat = null; c.leanR = c.leanP = 0; c.dentNew = false; }
+  function fitted(c, v) { v.car = c; if (c.type === 'hatch' && c.knocks === undefined) knocks(c); LOOK.fit(c, v); const old = drawn.get(c); if (old && old !== v) free(old); drawn.set(c, v); if (c.dents && c.dents.length && !c.bike) { for (const o of c.dents) press(v, o); hang(c, v); v.pressed = c.dents.length; } c.dentNew = c.partsNew = false; }
+  function mend(c) { if (c.dents) LOOK.clean(c); c.dents = null; c.hits = null; c.loose = null; c.flat = null; c.leanR = c.leanP = 0; c.dentNew = false; }
+  const DOORS = makeDoors(R, { own, partsOf });
   const repair = c => { c.hp = 100; c.fuse = undefined; c.warned = false; mend(c); R.fit(c); };
 
   // ================================================================ boats
@@ -304,12 +311,13 @@ export function makeCraft(R) {
   }
   let clear = 0;
   function draw(dt) {
-    const c = R.car; air(c && c.alt > 60 && !R.inside ? 1 + min(1.25, (c.alt - 60) / 900) : 1); foamDraw(G.paused ? 0 : dt); rope.visible = false;
+    LOOK.frame(dt); DOORS.step(G.paused ? 0 : dt); const c = R.car; air(c && c.alt > 60 && !R.inside ? 1 + min(1.25, (c.alt - 60) / 900) : 1); foamDraw(G.paused ? 0 : dt); rope.visible = false;
     for (const o of G.cars) { if (o.dentNew || o.partsNew) { const v = G.R.cars.get(o); if (v && v.G.visible) { v.car = o; const n = v.pressed || 0; if (o.dents) { for (let i = min(n, o.dents.length - 1); i < o.dents.length; i++) press(v, o.dents[i]); v.pressed = o.dents.length; hang(o, v, true); } drawn.set(o, v); o.dentNew = o.partsNew = false; } }
       if (o.boat && o !== c && o.zz !== undefined && !(abs(o.vx) + abs(o.vy) > 3) && !(o.sunk > 0)) { o.trim = o.heel = o.lift = 0; bob(o); }
       if (o.towing && G.R.cars.has(o)) { const q = o.towing, fr = q.towRear ? -1 : 1, x = o.x - cos(o.angle) * o.len * 0.5, y = o.y - sin(o.angle) * o.len * 0.5, X = q.x + cos(q.angle) * q.len * 0.48 * fr, Y = q.y + sin(q.angle) * q.len * 0.48 * fr; V.set(x, groundH(x, y) + 9, y); Vb.set(X, groundH(X, Y) + 8, Y); rope.visible = true; rope.position.copy(V).add(Vb).multiplyScalar(0.5); rope.scale.set(1, 1, V.distanceTo(Vb)); rope.lookAt(Vb); } }
-    if ((clear -= dt) < 0) { clear = 3; for (const [o, v] of drawn) if (o.scrapped || !G.cars.includes(o)) { free(v); drawn.delete(o); } }
+    if ((clear -= dt) < 0) { clear = 3; for (const [o, v] of drawn) if (o.scrapped || !G.cars.includes(o)) { free(v); drawn.delete(o); if (o.skins && !G.cars.includes(o)) { for (const k in o.skins) o.skins[k].dispose(); o.skins = o.looks = null; } } }
   }
+  R.on('enterCar', c => { c.camBack = c.trail ? c.trail.len * 0.8 : !c.boat && !c.air && c.len > 95 ? 42 : 0; });
   // from sync3D, for each car that's near enough to be drawn
   function show(c, v, vf, st) {
     zRef = 1e9; const h = v.hung; if (h) for (const k in h) { const w = h[k]; if (!w) continue; const u = w.userData, s = abs(vf), t = G.now * 0.001;
@@ -320,6 +328,7 @@ export function makeCraft(R) {
     const P = c.parts; if (P && c.air && P.prop) { const r = c.dead ? 0 : c.spin || 0, fast = r > 0.5; P.prop.rotation.x += st * (4 + 34 * r) * (r > 0.02 ? 1 : 0); if (P.disc) P.disc.visible = fast; P.prop.visible = !fast || Math.floor(G.now / 17) % 2 === 0 || c.dead; if (P.rotor) { P.rotor.rotation.y += st * 21 * r; P.rdisc.visible = r > 0.7; } }
     if (P && P.blue) { const on = c.siren && !c.dead, f = Math.floor(G.now / 130); for (const b of P.blue) { const lit = on && (f + b.userData.k) % 2 === 0; b.material.color.set(on ? lit ? '#6fb4ff' : '#0b1a4a' : '#2450a0'); b.scale.setScalar(lit ? 1.7 : 1.35); } }
     if (c.air) { v.sh.visible = c.alt > 3; if (v.sh.visible) { v.G.updateMatrixWorld(); const s = surf(c.x, c.y, c.zz) + 1.2, k = clamp(1 - c.alt / 900, 0.35, 1); V.set(c.x, s, c.y); v.G.worldToLocal(V); v.sh.position.copy(V); v.sh.quaternion.copy(v.G.quaternion).invert(); v.sh.rotation.setFromQuaternion(v.sh.quaternion); v.sh.scale.set(c.len * (2 - k), 1, c.wid * 1.6 * (2 - k)); } else v.sh.position.set(0, 0.5, 0); }
+    LOOK.sync(c, v, vf, st);
   }
 
   // the camera, flying: behind and above, swinging round after it, looking further down the higher it is
@@ -365,6 +374,7 @@ export function makeCraft(R) {
     for (const r of TEST) { const g = new THREE.BufferGeometry(), c = cos(r.a), s = sin(r.a), q = (u, v, t) => { const x = r.x + c * u - s * v, y = r.y + s * u + c * v; return [x, groundH(x, y) + (t ? (u / r.l + 0.5) * r.h + 0.6 : -2), y]; }, L = r.l / 2, W = r.w / 2, A = q(-L, -W, 1), B = q(L, -W, 1), C1 = q(L, W, 1), D = q(-L, W, 1), b = q(L, -W, 0), c1 = q(L, W, 0), a0 = q(-L, -W, 0), d0 = q(-L, W, 0); g.setAttribute('position', new THREE.Float32BufferAttribute([A, C1, B, A, D, C1, B, C1, c1, B, c1, b, A, B, b, A, b, a0, D, c1, C1, D, d0, c1].flat(), 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#a9824a', side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; scene.add(m); }
   }
 
-  const api = { spawn: make, dent, thump, burst, repair, mend, fitted, rise, over, under, fly, show, view, horn, noExit, ashore, update, draw, hud, hint, use, surf, settle, unhitch, hookable, findSpots, TEST, reset() { tip = 0; fog.k = 1; } };
+  const doorX = c => { const P = partsOf(c); return P && c.len > 69 ? (P.d[0] + P.d[1]) / 2 - 3 : undefined; };   // (how far up the side ye get in, where that isn't the middle)
+  const api = { doorX, solid: LOOK.solid, giveTrailer: LOOK.giveTrailer, door: DOORS.swing, opens: DOORS.opens, spawn: make, dent, thump, burst, repair, mend, fitted, rise, over, under, fly, show, view, horn, noExit, ashore, update, draw, hud, hint, use, surf, settle, unhitch, hookable, findSpots, TEST, reset() { tip = 0; fog.k = 1; } };
   return api;
 }
