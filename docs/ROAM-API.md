@@ -84,6 +84,8 @@ About 11 x 18 km, 11,700 buildings and 50,000 road points: **never go through al
 - A building's `front` (when it has one) says where its street side is: ox, oz corner, tx, tz along, nx, nz out, L, D, base.
 - At start-up `gradeRoads` (stream.js) shapes the ground to the roads: no steeper than 0.3, up to each bridge's ends, out of the water. `makeHouses` moves or trims houses that stood on a road or in the river. A bridge over a road is left out (one height anywhere), so those are crossroads.
 - `c.flat` is null or four numbers, one a tyre (1 is burst): never a plain number.
+- Light (game/atmos.js, `WX.ATM`): lamp light, window light, corners and far shade come from a window 10,240 across that follows him, drawn tile by tile on the graphics chip. What a chunk brings goes in with `WX.lay(own, { hedges, trees, blds, decks, lamps, wins })` and out with `WX.lift(own)`; lamps with `WX.addLamps(own, list)`. In a shader read it with `gxWin(tMap, p)` or `gxWin(tTop, p)` (p: world x, z), never through uGx[0], which is for `tLand` alone.
+- Street lamps are one set: the loop's (index.html), then stream.js fills in the rest of the map round them. `WX.lamps` has those loaded now.
 
 ## Blood and dying (game/gore.js, `R.gore`)
 Files: `game/gore.js` (life, dying, who does what about it), `gore-rag.js` (limp bodies: 13 points, boxes for walls and cars), `gore-blood.js` (stains, drops, bits), `gore-guns.js` (straight shots, flashes, loading, scope, chainsaw, armed guards, Hughie's back room), `gore-fire.js` (people on fire), `gore-gear.js` (the weapons and their models), `people/gore-skin.js` (wounds painted on a body, from its own row of the bone texture), `people/gore-pose.js` (clutching, crawling, begging).

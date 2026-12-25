@@ -145,7 +145,7 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
     gxSun = sh; reflectedLight.indirectDiffuse *= a3; reflectedLight.directDiffuse *= sh * (1.0 - ao * 0.4); reflectedLight.directSpecular *= sh; reflectedLight.indirectSpecular *= 1.0 - ao;
   }`;
   const LAMPS = `
-  if (uGx[1].y > 0.0) { float dk = gxWin(tTop, wxP.xz).g * 306.0, lh = dk > 0.0 && gxH > dk - 6.0 ? abs(gxH - dk) : gxH, up = 0.36 + 0.64 * max(wxNw.y, 0.0), wl = 1.0 - max(wxNw.y, 0.0), lr = (gxM.r * gxM.r * 2.9 + gxM.r * 0.45) * uGx[1].y * up * (1.0 - smoothstep(34.0, 104.0, lh)); lr /= 1.0 + 1.1 * wl * lr;   // (lh: up from the road, on a bridge too. A wall right beside one keeps its own colour)
+  if (uGx[1].y > 0.0) { float dk = gxWin(tTop, wxP.xz).g * 306.0, lh = dk > 0.0 ? mix(gxH, abs(gxH - dk), smoothstep(-26.0, -4.0, gxH - dk)) : gxH, up = 0.36 + 0.64 * max(wxNw.y, 0.0), wl = 1.0 - max(wxNw.y, 0.0), lr = (gxM.r * gxM.r * 2.9 + gxM.r * 0.45) * uGx[1].y * up * (1.0 - smoothstep(34.0, 104.0, lh)); lr /= 1.0 + 1.1 * wl * lr;   // (lh: up from the road, on a bridge too. A wall right beside one keeps its own colour)
     reflectedLight.directDiffuse += diffuseColor.rgb * (mix(vec3(1.0, 0.53, 0.19), vec3(0.95, 0.57, 0.27), wl) * lr
     + vec3(1.0, 0.6, 0.27) * gxM.g * uGx[3].z * up * (1.0 - smoothstep(6.0, 64.0, lh)) + vec3(1.0, 0.74, 0.45) * gxM.b * uGx[3].w * up * (1.0 - smoothstep(14.0, 84.0, lh))); }
   if (uGx[5].w > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * gxFx(uGx[4], uGx[5].rgb, wxP, wxNw);

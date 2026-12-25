@@ -374,7 +374,7 @@ export function makeStream(c) {
     if (x > INSIDE) return; const t0 = performance.now(); R1 = up > 500 ? 3400 : 4300;
     const under = chunks.get(key(x, y)), jump = Math.hypot(x - lastX, y - lastY) > 3000 && !(under && under.ready);
     if (jump) { fill(x, y, up > 900 ? 300 : 1500); }
-    if (Math.hypot(x - lastX, y - lastY) > 240 || !queue.length && !now && (treeT -= 1) < 0) { lastX = x; lastY = y; treeT = 90; plan(x, y); trees(x, y); for (const [k, C] of chunks) if (C.ready && gap(k, x, y) > R1 + 1200) { drop(k, C); break; } }
+    if (Math.hypot(x - lastX, y - lastY) > 240 || !queue.length && !now && (treeT -= 1) < 0) { lastX = x; lastY = y; treeT = 90; plan(x, y); trees(x, y); let n = 0; for (const [k, C] of chunks) if (C.ready && gap(k, x, y) > R1 + 1200) { drop(k, C); treeT = 8; if (++n > 1) break; } }
     do {
       if (!now && queue.length) { const [, k] = queue.pop(); if (chunks.get(k)?.ready) continue; now = start(k); }
       else if (!now && sown.length) sow(); else if (!now) break;
@@ -431,10 +431,10 @@ export function makeStream(c) {
     x.strokeStyle = '#77787b'; x.lineJoin = x.lineCap = 'round'; for (const r of [...SIDE, STATIC.loop]) if (r.code < 5 && !(r.fl & 16)) { x.lineWidth = Math.max(80, r.hw * 2); x.beginPath(); for (const p of r.pts) x.lineTo(p.x, p.y); x.stroke(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; return { tex, cv };
   }
-  // the shaders of every layer there is, got ready one after another behind the scenes: the first bit of lane or tarmacked yard he came to used to stop the game for a second
+  // the shaders of every layer there is, got ready one after another behind the scenes: the first bit of lane or tarmacked yard he came to used to stop the game for a second, and so did the first drop of blood (hidden till it's wanted)
   function warm(renderer, cam) {
-    const l = Object.values(mats).map(q => q.m), g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n));
-    const next = () => { const m = l.shift(); if (!m) return g.dispose(); const q = new THREE.Mesh(g, m); q.receiveShadow = true; renderer.compileAsync(q, cam, scene).then(() => setTimeout(next, 40), () => {}); }; setTimeout(next, 800);
+    const l = [...Object.values(mats).map(q => q.m), ...scene.children.filter(o => o.isInstancedMesh && !o.visible)], g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n));
+    const next = () => { const m = l.shift(); if (!m) return g.dispose(); const q = m.isMaterial ? new THREE.Mesh(g, m) : m; if (m.isMaterial) q.receiveShadow = true; renderer.compileAsync(q, cam, scene).then(() => setTimeout(next, 40), () => {}); }; setTimeout(next, 800);
   }
   return { warm, update, fill, marks: KEPT, treesBy, lod: cam => c.lod(cam), lowsAt: (x, y) => LOW.get(Math.floor(x / LC) * 8192 + Math.floor(y / LC)) || NONE, addLow: q => lowPut(q, null), chunks, mats: Object.values(mats).map(q => q.m), picture: over.cv, box: [TX0, TY0, NX * CHUNK, NY * CHUNK], get busy() { return queue.length + (now ? 1 : 0); }, get count() { return done; }, far, root: ROOT, cell };
 }
