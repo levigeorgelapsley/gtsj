@@ -18,7 +18,7 @@ import { makeInteriors } from './interiors.js';
 import { makeEconomy } from './economy.js';
 import { makeGarda } from './garda.js';
 import { makeWorld } from './world.js';
-import { makeActivities } from './activities.js';
+import { makeActivities } from './activities.js'; import { ringMat } from './glow.js';
 import { makeGore } from './gore.js';
 
 const SAVE = 'gtsj.save', HIDE = 2700, GONE = 1e6;
@@ -283,9 +283,10 @@ export function makeRoam(E) {
     const dv = Math.hypot(c.vx - (c.pvx ?? c.vx), c.vy - (c.pvy ?? c.vy)); c.pvx = c.vx; c.pvy = c.vy;
     if (dv > 85 && !c.dead) R.craft?.thump?.(c, c.vx - (c.wvx ?? c.vx), c.vy - (c.wvy ?? c.vy), dv); c.wvx = c.vx; c.wvy = c.vy;
     if (dv > 150 && !c.dead) { const k = (dv - 135) * (c.type === 'tractor' ? 0.02 : 0.05); c.hp -= k; if (c === car) { hp -= Math.max(0, dv - 210) * (c.bike ? 0.07 : 0.035); if (hp <= 0) flattened(); } }
-    if (c.dead) { c.burn -= dt; if (c.burn > 0 && Math.random() < 0.4 && !far(c)) puff(c.x, c.y, 1, Math.random() < 0.5 ? '#ff7a10' : 'rgba(30,30,30,.6)', 40, 12, 1, -60, 'puff', 22); return; }
+    if (c.dead && c.burn > 0 && R.fx && !far(c)) R.fx.fire(c.x, c.y, (c.z ?? groundH(c.x, c.y)) + 12, Math.min(1.15, 0.35 + c.burn / 11), dt, c);
+    if (c.dead) { c.burn -= dt; if (c.burn > 0 && !R.fx && Math.random() < 0.4 && !far(c)) puff(c.x, c.y, 1, Math.random() < 0.5 ? '#ff7a10' : 'rgba(30,30,30,.6)', 40, 12, 1, -60, 'puff', 22); return; }
     if (c.hp < 45 && !far(c) && Math.random() < (c.hp < 20 ? 0.45 : 0.16)) puff(c.x + Math.cos(c.angle) * c.len * 0.4, c.y + Math.sin(c.angle) * c.len * 0.4, 1, c.hp < 20 ? 'rgba(25,25,25,.7)' : 'rgba(170,170,170,.5)', 22, 9, 1.1, -40, 'puff', 24);
-    if (c.hp <= 0) { c.fuse = (c.fuse ?? 3.2) - dt; if (Math.random() < 0.6) puff(c.x + Math.cos(c.angle) * 20, c.y + Math.sin(c.angle) * 20, 1, '#ff8a10', 30, 9, 0.5, -50, 'flame', 22); if (c === car && !c.warned) { c.warned = true; HUD.note('SHE\'S GOIN\' UP! GET OUT!', '#ff8a5a'); } if (c.fuse <= 0) bang(c); }
+    if (c.hp <= 0) { c.fuse = (c.fuse ?? 3.2) - dt; if (R.fx && !far(c)) R.fx.fire(c.x + Math.cos(c.angle) * c.len * 0.3, c.y + Math.sin(c.angle) * c.len * 0.3, (c.z ?? groundH(c.x, c.y)) + 20, 0.55, dt, c); else if (Math.random() < 0.6) puff(c.x + Math.cos(c.angle) * 20, c.y + Math.sin(c.angle) * 20, 1, '#ff8a10', 30, 9, 0.5, -50, 'flame', 22); if (c === car && !c.warned) { c.warned = true; HUD.note('SHE\'S GOIN\' UP! GET OUT!', '#ff8a5a'); } if (c.fuse <= 0) bang(c); }
   }
   function bang(c) {
     c.dead = true; emit('bang', c); c.ai = null; c.copOn = false; c.siren = false; c.burn = 14; c.deadT = 0; const mine = c === car, near = dist(c, human()) + (car ? car.alt || 0 : 0);
@@ -309,7 +310,7 @@ export function makeRoam(E) {
   const TAPES = (() => { const out = []; let k = 0; while (out.length < 20 && k++ < 900) { const i = graph.all[Math.floor(E.hash(k, 71) * graph.all.length)], n = ND[i], a = E.hash(k, 72) * 6.28, d = n.hw + 40 + E.hash(k, 73) * 150, x = n.x + Math.cos(a) * d, y = n.y + Math.sin(a) * d; if (inB(x, y) && (!E.STR || VILLAGES.some(v => Math.hypot(x - v.x, y - v.y) < v.r * 1.5)) && !inBuilding(x, y, 14) && !inRiver(x, y, 20) && roadEdge(x, y) > 20 && !out.some(o => Math.hypot(o.x - x, o.y - y) < 900)) out.push({ x, y, id: out.length }); } return out; })();
   const tapeGeo = new THREE.CylinderGeometry(4, 4, 13, 12), tapeMat = new THREE.MeshStandardMaterial({ color: '#ff3fa0', emissive: '#c01060', emissiveIntensity: 0.9 }), tape3 = TAPES.map(p => { const m = new THREE.Mesh(tapeGeo, tapeMat); m.position.set(p.x, groundH(p.x, p.y) + 18, p.y); m.rotation.z = 0.5; m.visible = false; scene.add(m); return m; });
   // the glowing rings: where the story wants him
-  const ringGeo = new THREE.CylinderGeometry(1, 1, 46, 28, 1, true), rings = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, fog: true })); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
+  const ringGeo = new THREE.CylinderGeometry(1, 1, 46, 28, 1, true), rings = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(ringGeo, ringMat(THREE)); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
 
   // ---------------------------------------------------------------- a fresh start (or back to the title)
   let fresh = false;
@@ -479,6 +480,7 @@ export function makeRoam(E) {
     get car() { return car; }, get foot() { return foot; }, get me() { return me; }, get officers() { return officers; }, human, onFoot, nearestCar, get hp() { return hp; }, set hp(v) { hp = v; }, get wind() { return wind; }, get stars() { return stars; }, get heat() { return heat; }, get unseen() { return unseen; }, get down() { return down; }, get getting() { return gettingT; }, headStart(s) { copT = s; }, get map() { return map; }, set map(v) { map = v; }, get t() { return t; },
     get HUD() { return HUD; }, get story() { return story; }, wipe() { Object.assign(save, blank()); keep(); }, flattened, lifted, unlock, grab, hud: () => HUD.draw() };
   HUD = makeRoamHUD(R); story = makeStory(R); menu = makeRoamMenu(R);
+  R.fx = E.WX?.FX?.attach(R); if (R.fx) on('start', R.fx.clear);   // (smoke, fire, sparks, bangs: game/fx.js)
   for (const [k, make] of Object.entries({ places: makePlaces, clock2: makeClock, moves: makeMoves, combat: makeCombat, craft: makeCraft, interiors: makeInteriors, economy: makeEconomy, garda: makeGarda, world: makeWorld, activities: makeActivities, gore: makeGore })) { const m = make(R) || {}; R[k] = named[k] = m; mods.push(m); }   // (so R.combat, R.interiors... are what those hand back)
   return R;
 }

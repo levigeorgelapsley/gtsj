@@ -26,7 +26,8 @@ export function makeClock(R) {
   let id = 'dry', left = 200, picked = null, saveT = 0, told = 0, played = false, carried = false;
 
   // how many of the windows are lit: most of them after tea, a few till all hours, some up early
-  const windows = h => ss(16, 18, h) * 0.62 - ss(22.2, 24, h) * 0.34 + (h < 12 ? 0.28 - ss(0, 2.5, h) * 0.18 + ss(4.8, 6.8, h) * 0.3 - ss(7.2, 9, h) * 0.4 : 0);
+  const windows = h => ss(16, 18, h) * 0.72 - ss(22.4, 24, h) * 0.38 + (h < 12 ? 0.34 - ss(0, 2.5, h) * 0.16 + ss(4.8, 6.8, h) * 0.3 - ss(7.2, 9, h) * 0.48 : 0);
+  const shops = h => 1 - 0.55 * ss(23.2, 24, h) - (h < 6.5 ? 0.55 : 0);   // (the pub and the shop fronts: turned down after closing, never out)
   // what everybody else goes by
   function tell() {
     lookAt(clock.h, sky.cover, sky.fog, sky.storm, L); sunAt(clock.h, sun); moonAt(clock.h, moon);
@@ -66,7 +67,7 @@ export function makeClock(R) {
   function draw(dt) {   // once a frame, whatever's going on
     if (R.inside) { E.airNow(ROOM, dt); return; }
     const h = clock.h, a = air; a.night = clamp(ss(-0.02, 0.24, -sun.y) * 1.05, 0, 1); a.dark = clock.dark; a.wet = clock.wet; a.rain = sky.rain; a.storm = sky.storm; a.wind = sky.wind; a.cover = sky.cover; a.over = ss(0.45, 1, sky.cover); a.fog = sky.fog;
-    a.win = windows(h) * ss(0.12, 0.45, a.dark); a.drift += dt * (0.005 + 0.012 * sky.wind + 0.003 * sky.cover); E.airNow(a, dt);
+    a.h = h; a.night01 = ss(0.1, 0.8, a.dark); a.lamps = ss(0.24, 0.55, a.dark); a.shops = shops(h); a.win = windows(h) * ss(0.12, 0.45, a.dark); a.drift += dt * (0.009 + 0.016 * sky.wind + 0.004 * sky.cover); E.airNow(a, dt);
   }
 
   // ---- the wee clock: under the money, or beside it when there are stars there

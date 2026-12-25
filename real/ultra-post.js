@@ -10,6 +10,8 @@
 //
 // Alpha in the scene's target is spare, so reflective surfaces write MINUS their reflectivity there (everything else is >= 0).
 
+import { NG, GRADE } from '../game/atmos.js';
+
 // the sky's colour in a direction, without clouds: the same sums as the sky dome, from the same uniforms
 export const SKY_GLSL = `
 uniform vec3 zTop, zMid, zHor, zGlow, zSunDir, zGlowDir;
@@ -26,7 +28,7 @@ float lin(float d) { return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
 float zAt(vec2 uv) { return lin(textureLod(tDepth, uv, 0.0).x); }
 vec3 posAt(vec2 uv, float z) { return vec3((uv * 2.0 - 1.0) * uProj.xy * z, -z); }`;
 
-export function createPost({ THREE, renderer, samples = 4, U, calm = false }) {
+export function createPost({ THREE, renderer, samples = 4, U, calm = false, gx = null }) {   // (gx: the parish's own grade by the hour, game/atmos.js)
   const gl = renderer.getContext();
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no half-float targets');
   const V2 = () => new THREE.Vector2(), quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)));
@@ -109,7 +111,7 @@ export function createPost({ THREE, renderer, samples = 4, U, calm = false }) {
       for (int i = 0; i < 28; i++) { float f = (float(i) + j) / 28.0; vec2 uv = vUv + d * f; float k = 1.0 - f * 0.55; w += k; if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) { vec2 q = (uv - uSunP) * vec2(uAsp, 1.0); s += step(1.0, textureLod(tDepth, uv, 0.0).x) * k * exp(-dot(q, q) * 9.0); } }
       vec2 e = (vUv - uSunP) * vec2(uAsp, 1.0); gl_FragColor = vec4(vec3(s / w * exp(-dot(e, e) * 1.6)), 1.0); }`, { tDepth: S.tDepth, uSunP: T(V2()), uAsp: T(1.7) });
 
-  const final = mat(`${IGN} uniform sampler2D tScene, tAO, tBloom, tShaft, tMirror; uniform vec2 uHalf; uniform float uBloom, uShaft, uNight, uMirror, uVig, uAsp; uniform vec3 uBeam; uniform sampler2D tDepth; uniform vec2 uNF;
+  const final = mat(`${gx ? `uniform vec4 uGx[${NG}]; ${GRADE}` : ''} ${IGN} uniform sampler2D tScene, tAO, tBloom, tShaft, tMirror; uniform vec2 uHalf; uniform float uBloom, uShaft, uNight, uMirror, uVig, uAsp; uniform vec3 uBeam; uniform sampler2D tDepth; uniform vec2 uNF;
     float lin(float d) { return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
     void main() {
       vec4 s = textureLod(tScene, vUv, 0.0); vec3 c = max(s.rgb, 0.0); float z = lin(textureLod(tDepth, vUv, 0.0).x);
@@ -122,11 +124,14 @@ export function createPost({ THREE, renderer, samples = 4, U, calm = false }) {
       vec2 q = (vUv - 0.5) * vec2(mix(1.0, uAsp, 0.35), 1.0); c *= 1.0 - uVig * smoothstep(0.12, 0.75, dot(q, q) * 1.6);
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
+      ${gx ? '#if 0' : '#if 1'}
       c = clamp(gl_FragColor.rgb, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(l), c, 1.05) * mix(vec3(0.985, 1.0, 1.03), vec3(1.012, 1.0, 0.985), smoothstep(0.05, 0.7, l)); gl_FragColor.rgb = max(c, 0.0);   // (cool in the darks, warm in the lights, very slightly)
+      #endif
       #include <colorspace_fragment>
+      ${gx ? 'gl_FragColor.rgb = gxGrade(gl_FragColor.rgb);' : ''}
       gl_FragColor.rgb += (ign(gl_FragCoord.xy) + ign(gl_FragCoord.yx + 37.0) - 1.0) / 255.0;
-    }`, { tScene: T(), tAO: T(), tBloom: T(), tShaft: T(), tMirror: T(), tDepth: S.tDepth, uNF: S.uNF, uHalf: T(V2()), uBloom: T(0.5), uShaft: T(0), uNight: T(0), uMirror: T(0), uVig: T(0.3), uAsp: T(1.7), uBeam: T(new THREE.Color()) }, { toneMapped: true });
+    }`, { ...(gx ? { uGx: gx } : null), tScene: T(), tAO: T(), tBloom: T(), tShaft: T(), tMirror: T(), tDepth: S.tDepth, uNF: S.uNF, uHalf: T(V2()), uBloom: T(0.5), uShaft: T(0), uNight: T(0), uMirror: T(0), uVig: T(0.3), uAsp: T(1.7), uBeam: T(new THREE.Color()) }, { toneMapped: true });
 
   // ---- targets, made for the size of the canvas
   let R = null, W = 0, H = 0;

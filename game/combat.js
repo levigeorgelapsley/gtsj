@@ -36,7 +36,8 @@ const BRAVE = { farmer: 0.75, lad: 0.7, man: 0.42, woman: 0.2, granny: 0.22, pri
 
 export function makeCombat(R) {
   const { E, G, THREE, scene, ctl, clamp, lerp, rand, pick, wrapA, groundH } = R, W = {}; for (const w of WEAPONS) W[w.id] = w;
-  const gear = makeGear({ THREE, scene, groundH }), { smoke, spark } = gear, idOf = id => W[id] ? id : ALIAS[id] || null, hyp = Math.hypot, eye = () => E.VIEWS[0].cam;
+  const gear = makeGear({ THREE, scene, groundH }); R.fx?.takeOver(gear);   // (its smoke and sparks go through game/fx.js)
+  const { smoke, spark } = gear, idOf = id => W[id] ? id : ALIAS[id] || null, hyp = Math.hypot, eye = () => E.VIEWS[0].cam;
   const DEF = { have: { fists: 0 }, cur: 'fists', tips: 0, cartip: 0 }; let SV = R.slot('combat', DEF);
 
   // ---------------------------------------------------------------- what he has
@@ -212,7 +213,7 @@ export function makeCombat(R) {
   const hops = [];   // cars that have been thrown up: the core keeps them on the ground, so they're only drawn in the air
   const FIRE = ['#ff3a4a', '#ffd23a', '#4ae06a', '#5ab4ff', '#ff6ae0', '#ff8a2a'];
   function blast(x, y, h, foe, first) {
-    const c1 = pick(FIRE), c2 = pick(FIRE), g = groundH(x, y), low = h - g < 70; spark.add(x, h, y, 0, 0, 0, 62, 40, 0.13, '#ffe9b0'); spark.add(x, h, y, 0, 0, 0, 34, 90, 0.3, c1, 0.7);
+    const c1 = pick(FIRE), c2 = pick(FIRE), g = groundH(x, y), low = h - g < 70; R.fx?.blast(x, y, h, 0.5, false); spark.add(x, h, y, 0, 0, 0, 62, 40, 0.13, '#ffe9b0'); spark.add(x, h, y, 0, 0, 0, 34, 90, 0.3, c1, 0.7);
     for (let k = 0; k < 96; k++) { const u = rand(-1, 1), a = Math.random() * 6.3, q = Math.sqrt(1 - u * u), v = k % 3 ? rand(210, 270) : rand(80, 210); spark.add(x, h + 3, y, Math.cos(a) * q * v, u * v + 70, Math.sin(a) * q * v, rand(3.2, 6), 0, rand(0.8, 1.6), k % 3 ? c1 : c2, 1, 150, 1.5); } for (let k = 0; k < 18; k++) smoke.add(x + rand(-9, 9), h + rand(0, 12), y + rand(-9, 9), rand(-70, 70), rand(5, 50), rand(-70, 70), rand(8, 15), 18, rand(0.8, 1.7), k % 3 ? '#8a8580' : '#4a4643', 0.6, 0, 2.2);
     R.sfx('crash', { x, y, g: 0.9, rate: 0.75 }); R.synth({ type: 'sine', f0: 130, f1: 32, t: 0.5, g: 0.8 }, x, y); R.synth({ noise: true, f0: 2600, f1: 120, t: 0.5, g: 0.6 }, x, y); NOISE.crackle(x, y); if (low) gear.ground(x, y, 24, '#1c1814', 26); R.addText(x, y, pick(['BANG!', 'WHEEEE-BANG!', 'KABOOM!', 'OOOOH!']), '#ffe27a', 34, 1.1);
     let folk = 0; for (const p of G.peds) { if (p.gone || p.state !== 'walk') continue; const d = hyp(p.x - x, p.y - y, (chest(p) - h) * 0.6); if (d > 105 && p !== first) continue; const k = 1 - Math.min(d, 104) / 105, a = p === first ? Math.atan2(HIT.ny, HIT.nx) + Math.PI : Math.atan2(p.y - y, p.x - x); if (p.me) { if (dash.t <= 0) R.hurtPlayer(12 + 46 * k, { by: foe, kind: 'rocket', a, v: 90 + 200 * k }); } else { folk++; hurt(p, 30 + 75 * k, 'rocket', a, foe, 110 + 200 * k); } }

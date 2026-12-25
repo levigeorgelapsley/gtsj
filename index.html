@@ -2320,6 +2320,7 @@ function resetToRoad(c, msg) {
 // ---------------------------------------------------------------- effects
 function addText(x, y, txt, col = '#fff', size = 30, life = 1.4) { texts.push({ x, y, h: 70, txt, col, size, life, max: life }); }
 function puff(x, y, n, col, spd = 80, size = 6, life = 0.8, grav = 0, type = 'puff', z0 = 12) {
+  if (WX?.FX?.puff(x, y, n, col, spd, size, life, grav, type, z0)) return;   // (game/fx.js: real smoke, fire, sparks and water)
   for (let k = 0; k < n; k++) {
     const a = Math.random() * 7, s = Math.random() * spd;
     particles.push({ x, y, z: z0, vz: grav ? rand(120, 340) : (type === 'puff' ? rand(8, 30) : rand(-20, 60)),
@@ -3276,7 +3277,7 @@ const ultraBare = (x, z) => { if (CAPE) return SHORE.level(x, z) !== null || SHO
 function setUltra(on) {
   if (!on || !ultraReady) { if (ultra && ultra.on) ultra.setOn(false); return; }
   if (ultra) { if (!ultra.on) try { ultra.setOn(true); } catch (e) { ultraFail(e); } return; }
-  ultraLoad = ultraLoad || import('./real/ultra.js').then(m => m.createUltra({ THREE, renderer, scene, sun, sky, hills, water: CAPE || MD.ISLAND ? null : water, bare: ultraBare, glints: glintGeo ? scene.children.find(o => o.geometry === glintGeo) : null, calm: CALM, THEME, REAL, T, hash, photo, paved, groundH, groundN, roadEdge, roadNear, sideClear, inRiver, buildings, landAt, terrainCol, TH, TNX, TNY, TX0, TY0, TG }))
+  ultraLoad = ultraLoad || import('./real/ultra.js').then(m => m.createUltra({ THREE, renderer, scene, atm: WX.ATM, sun, sky, hills, water: CAPE || MD.ISLAND ? null : water, bare: ultraBare, glints: glintGeo ? scene.children.find(o => o.geometry === glintGeo) : null, calm: CALM, THEME, REAL, T, hash, photo, paved, groundH, groundN, roadEdge, roadNear, sideClear, inRiver, buildings, landAt, terrainCol, TH, TNX, TNY, TX0, TY0, TG }))
     .then(u => { ultra = u; u.set({ wet: WET, night: NIGHT }); if (QL === 3) setQuality(3); }).catch(e => { ultraLoad = null; ultraFail(e); });
 }
 function ultraFail(e) {
@@ -3360,7 +3361,7 @@ if (REAL) {
   C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', `mix(fogColor, uAir[1].rgb, pow(max(vFogSun, 0.0), 3.0) * 0.75), fogFactor`);
 }
 // the hour and the weather: game/weather.js relights the world as they change
-const WX = WX_MOD.makeWeather({ THREE, scene, renderer, SUN_DIR, HORIZON, hemi, sun, groundH, hash, CALM: matchMedia('(prefers-reduced-motion: reduce)').matches });
+const WX = WX_MOD.makeWeather({ world: MAP_ID === 'donegal' && REAL ? { TH, TNX, TNY, TX0, TY0, TG, buildings, trees, hedges: hedgeSegs, small: TOUCH, inRiver, decks: PLX.DECKS } : null, tier: () => QL, THREE, scene, renderer, SUN_DIR, HORIZON, hemi, sun, groundH, hash, CALM: matchMedia('(prefers-reduced-motion: reduce)').matches });
 function airNow(a, dt) {   // from game/clock.js, once a frame: a is how things are now (see air() in game/weather.js)
   a.ultra = !!(ultra && ultra.on); WX.air(a, dt); NIGHT = a.dark; if (ultra) ultra.set({ wet: a.wet, night: a.dark });
   if (WET !== a.wet) { WET = a.wet; Object.assign(RULES, wetRules(WET)); } GUST = a.wind;
@@ -3556,11 +3557,11 @@ const SKY_FRAG = `
 let skyU = null;   // (both skies, the one overhead and the one that's mirrored, go by the same numbers)
 function skyMaterial(clouds) {
   const m = new THREE.ShaderMaterial({
-    vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: SKY_VERT, fragmentShader: WX.ATM?.SKY || SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: skyU ? Object.assign({}, skyU, { uClouds: { value: 0 } }) : skyU = { uTop: { value: col(REAL ? EVE.top : '#3f78c2') }, uMid: { value: col(REAL ? EVE.mid : '#8fb6dd') }, uHor: { value: HORIZON.clone() }, uGlow: { value: REAL ? col(EVE.glow).multiplyScalar(EVE.glowK) : HORIZON.clone() },
       uCl0: { value: REAL ? col(EVE.cloud[0]) : new THREE.Color(1, 0.99, 0.97) }, uCl1: { value: REAL ? col(EVE.cloud[1]) : new THREE.Color(1, 0.99, 0.97) }, uGround: { value: col(MD.ISLAND ? '#8fb3c6' : '#56683f') },
       uSun: { value: col(REAL ? '#ffd9a0' : '#fff3d6') }, uSunDir: { value: SUN_DIR }, uTime: { value: 0 }, uClouds: { value: 1 },
-      uSunAt: { value: SUN_DIR.clone() }, uMoonAt: { value: new THREE.Vector3(0, -1, 0) }, uMoon: { value: new THREE.Color(0, 0, 0) }, uStars: { value: 0 }, uMist: { value: 0 }, uFlash: WX.uFlash, uCover: { value: new THREE.Vector2(0.48, 0.78) }, uDrift: { value: new THREE.Vector2() } },
+      uSunAt: { value: SUN_DIR.clone() }, uMoonAt: { value: new THREE.Vector3(0, -1, 0) }, uMoon: { value: new THREE.Color(0, 0, 0) }, uStars: { value: 0 }, uMist: { value: 0 }, uFlash: WX.uFlash, uCover: { value: new THREE.Vector2(0.48, 0.78) }, uDrift: { value: new THREE.Vector2() }, ...(WX.ATM ? { tNoise: WX.ATM.uniforms.tNoise, uGx: WX.ATM.gx } : null) },
   });
   return m;
 }
@@ -3951,6 +3952,7 @@ if (!MD.ISLAND) {
       run -= L;
     }
   }
+  if (WX?.ATM) WX.moreLamps(lamps, { T, SIDE, buildings, free, roadEdge, onSide, clear: (x, y) => !inBuilding(x, y, 9) && !signs.some(g => Math.abs(g.x - x) < 30 && Math.abs(g.y - y) < 30) });
   const lm = new Mesher(), grey = col('#6d7277'), head = col('#f3f0d8');
   if (REAL) lampInto(lm, col('#8b9094'), col('#5b6064'), head); else { lm.box(0, 2, 0, 7, 4, 7, grey); lm.box(0, 40, 0, 3, 80, 3, grey); lm.box(9, 80, 0, 20, 2.5, 2.5, grey); lm.box(19, 78, 0, 11, 3.5, 6, head); }
   const lampsIM = new THREE.InstancedMesh(lm.geo(), vcMat({ side: THREE.FrontSide }), Math.max(1, lamps.length));
@@ -4871,7 +4873,7 @@ function sync3D() {
   }
   skidGeo.setDrawRange(0, n * 6); skidGeo.attributes.position.needsUpdate = true;
   if (STR && camera.position.x < INSIDE) { const c = camera.position, h = ROAM && state !== 'title' ? ROAM.here() : null, x = h ? h.x : c.x, y = h ? h.y : c.z; STR.update(x, y, c.y - meshH(c.x, c.z), state === 'title' ? 9 : 3.2); STR.lod(c); }
-  if (CAPE) water.userData.tick(now / 1000); else updateGlints(); flashBarricades(); if (isleTick) isleTick(now / 1000, ISLE.tide, QL);
+  if (CAPE) water.userData.tick(now / 1000); else if (!WX.ATM) updateGlints(); flashBarricades(); if (isleTick) isleTick(now / 1000, ISLE.tide, QL);
 }
 
 // ---- chase camera: always behind its driver, so left on the keys is left on the screen. One view per human
@@ -5007,6 +5009,7 @@ function render(dt) {
   if (foliage) foliage.update(camera, now / 1000); if (CAPE) flats.update([camera]);
   if (WX) WX.view(camera, player, all, humans, Math.min(QL, 2), H);
   if (ultra && ultra.on) drawUltra(dt); else renderer.render(scene, camera);
+  WX?.FX?.lens(camera, player, dt);
   projCam = camera;
   drawView(v);
 }
@@ -5158,7 +5161,7 @@ ROAM = (await import('./game/roam.js')).makeRoam({ gfxNow: () => QL, blood: (x, 
   bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], foliageFar: v => foliage && foliage.setFogEnd(v), sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
   G: { get P() { return particles; }, get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
     clear() { traffic = []; bales = []; potholes = []; particles = []; texts = []; skids = []; raceTime = 0; finishDelay = lateT = 0; TRIAL = null; } } });
-showModeInfo(); WX.link({ sky: skyU, hills: hillU, glint: glintMat.color, bake: bakeSky }); WX.built(); newRace(); state = 'title'; showModeInfo(); ultraReady = true; if (QL === 3) setQuality(3);
+showModeInfo(); WX.link({ sky: skyU, hills: hillU, glint: glintMat.color, bake: bakeSky, water }); WX.built(); newRace(); state = 'title'; showModeInfo(); ultraReady = true; if (QL === 3) setQuality(3);
 // the page was reloaded on the way to somewhere (another map for the next round of the cup, the default weather for an online race): carry on
 { let go = null; try { go = sessionStorage.getItem('dezzie.open'); sessionStorage.removeItem('dezzie.open'); } catch (_) {}
   if (go === 'online') openOnline(); else if (go === 'cuprace') { const n = CUP.next(); if (n && n.map === MAP_ID && n.cond === COND.id) startMode('cup'); else openCup(); } }
