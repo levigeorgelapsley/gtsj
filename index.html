@@ -898,6 +898,7 @@ const rectOK = (b, minRoad) => !rectClash(b, minRoad);
     }
   }
 }
+(await import('./game/interiors.js')).addPremises({ buildings, T, N, S, SIDE, rectClash });   // (the places Dezzie can walk into that have no real building beside them)
 function inBuilding(x, y, pad) {
   for (const b of buildings) {
     const dx = x - b.x, dy = y - b.y; if (Math.abs(dx) > 450 || Math.abs(dy) > 450) continue;

@@ -34,6 +34,7 @@ export function makeRoam(E) {
   const B = E.bounds, INSIDE = 50000, inB = (x, y) => x > INSIDE || x > B[0] && x < B[2] && y > B[1] && y < B[3];
   const graph = makeGraph({ T, N, SIDE: E.SIDE, inBounds: inB }), ND = graph.nodes;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const outdoors = scene.children.slice();   // (all the scenery: not drawn while he's in a building)
 
   // ---------------------------------------------------------------- places: metres on the map, moved to clear ground at the roadside nearest to them
   const taken = [];
@@ -178,7 +179,7 @@ export function makeRoam(E) {
   const wantedCars = () => [0, 1, 2, 3, 4, 5][stars];
   const cops = () => G.cars.filter(c => c.garda && !c.dead && c.copOn);
   function crime(h, note) {
-    if (down || story.immune) return; heat = Math.min(18, heat + h); unseen = 0; seenAt = { x: human().x, y: human().y };
+    if (down || story.immune) return; heat = Math.min(18, heat + h); unseen = 0; seenAt = { x: here().x, y: here().y };
     const s = STARS.filter(v => heat >= v).length; if (s > stars) { stars = s; copT = Math.min(copT, 1.2); if (note) HUD.note(note, '#8fb8ff'); emit('stars', stars); } emit('crime', h, note);
   }
   function clearHeat(msg) { if (msg && stars) HUD.note(msg, '#9fe8a0'); const had = stars; heat = stars = 0; if (had) emit('stars', 0); unseen = 0; for (const c of G.cars) if (c.copOn) c.copOn = false; for (const o of officers) sendHome(o); }
@@ -205,11 +206,11 @@ export function makeRoam(E) {
     let on = cops(); if (stars && !down) {
       copT -= dt; if (on.length < Math.min(4, wantedCars()) && copT <= 0) {
         copT = 3.2; let c = G.cars.find(c => c.garda && !c.dead && !c.copOn && c !== car && !c.story && !c.stolen && !seenByCam(c.x, c.y)); if (!c && G.cars.filter(c => c.garda).length < 6) c = spawnGarda();
-        if (c) { if (dist(c, human()) > 900) { const i = offstage(1000, 2100, 90); if (i >= 0) putOnRoad(c, i); } c.copOn = true; c.parked = false; c.driver = 'garda'; c.pathT = 0; c.outT = 0; fit(c); }
+        if (c) { if (dist(c, here()) > 900) { const i = offstage(1000, 2100, 90); if (i >= 0) putOnRoad(c, i); } c.copOn = true; c.parked = false; c.driver = 'garda'; c.pathT = 0; c.outT = 0; fit(c); }
       }
     }
     for (const c of on) {   // too far off to matter: they turn up somewhere nearer
-      if (dist(c, human()) > 3000 && !seenByCam(c.x, c.y)) { const i = offstage(1000, 2000, 60); if (i >= 0) { putOnRoad(c, i); c.pathT = 0; } }
+      if (dist(c, here()) > 3000 && !seenByCam(c.x, c.y)) { const i = offstage(1000, 2000, 60); if (i >= 0) { putOnRoad(c, i); c.pathT = 0; } }
       // out they get, if he's on foot or stopped
       const h = here(), d = dist(c, h); if (onFoot() && !inside && d < 260 && Math.abs(c.speed) < 60 && !c.out && !down) { const o = officers.find(o => o.gone); if (o) { c.out = o; o.from = c; o.gone = false; o.state = 'walk'; o.z = 0; const s = Math.sin(c.angle), k = Math.cos(c.angle); o.x = c.x - s * 30; o.y = c.y + k * 30; o.say = { text: pick(LINES.garda), t: 2 }; } }
       if (c.out && (c.out.gone || c.out.from !== c)) c.out = null;
@@ -479,7 +480,7 @@ export function makeRoam(E) {
     if (G.state === 'title') { if (k === 'enter' || k === '1') { if (!document.querySelector('#title button.sel') || k === '1') { E.startRace(false); return true; } return false; } return ['t', 'p', 'z', '2', 'o', 'c', 'g', 'k'].includes(k); }
     if (G.state !== 'race') return false;
     if (G.paused) { map = false; if (k === 'escape') { E.onPress('p'); return true; } return false; }
-    if (k === 'escape') { if (map) map = false; else E.onPress('p'); return true; }
+    if (k === 'escape') { if (map) map = false; else if (menu.open) menu.close(); else E.onPress('p'); return true; }
     if (k === 'p') { map = false; unlock(); quietSiren(); return false; }
     if (menu.open) return menu.key(k);
     if (k === 'tab' || k === 'm') { map = !map; return true; }
@@ -527,7 +528,7 @@ export function makeRoam(E) {
     else { s = AC.createOscillator(); s.type = o.type || 'square'; s.frequency.setValueAtTime(o.f0 || 440, t0); s.frequency.exponentialRampToValueAtTime(o.f1 || o.f0 || 440, t0 + T); s.connect(a); } s.start(t0); s.stop(t0 + T + 0.03);
   }
 
-  const R = { INSIDE, on, emit, slot, ctl, clock, here, busy, use, marks, first, hurtPlayer, hurtPed, hurtCar, moveTo, synth, step, pushOut, knock, bang, locate, inB, sendHome, scare, floor: (x, y) => first('floor', x, y) || 0, get inside() { return inside; }, set inside(v) { inside = v; }, get armour() { return armour; }, set armour(v) { armour = clamp(v, 0, 100); }, set wind(v) { wind = v; }, get menu() { return menu; }, get mods() { return mods; }, get spares() { return spares; }, inBuilding, inRiver, roadEdge, onSide, pick, rand, clamp, lerp, wrapA, groundH, THREE, scene, sfx, puff, addText,
+  const R = { INSIDE, outdoors, on, emit, slot, ctl, clock, here, busy, use, marks, first, hurtPlayer, hurtPed, hurtCar, moveTo, synth, step, pushOut, knock, bang, locate, inB, sendHome, scare, floor: (x, y) => first('floor', x, y) || 0, get inside() { return inside; }, set inside(v) { inside = v; }, get armour() { return armour; }, set armour(v) { armour = clamp(v, 0, 100); }, set wind(v) { wind = v; }, get menu() { return menu; }, get mods() { return mods; }, get spares() { return spares; }, inBuilding, inRiver, roadEdge, onSide, pick, rand, clamp, lerp, wrapA, groundH, THREE, scene, sfx, puff, addText,
     E, G, S, KMH: 0.19, T, N, ND, graph, PLACES, TAPES, save, keep, dist, SPEC, spawn, scrap, fit, putOnRoad, follow, ahead, enter, leave, toRoad, kerb, at, earn, crime, clearHeat, inOut, dig, start, update, draw, camera, far, live, hit, key, pad, trafficDrive, offstage, seenByCam, cam, laneOf,
     get car() { return car; }, get foot() { return foot; }, get me() { return me; }, get officers() { return officers; }, human, onFoot, nearestCar, get hp() { return hp; }, set hp(v) { hp = v; }, get wind() { return wind; }, get stars() { return stars; }, get heat() { return heat; }, get unseen() { return unseen; }, get down() { return down; }, get getting() { return gettingT; }, headStart(s) { copT = s; }, get map() { return map; }, set map(v) { map = v; }, get t() { return t; },
     get HUD() { return HUD; }, get story() { return story; }, wipe() { Object.assign(save, blank()); keep(); }, flattened, lifted, unlock, hud: () => HUD.draw() };
