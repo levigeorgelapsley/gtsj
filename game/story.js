@@ -1,11 +1,11 @@
-// The story: who's got a job for Dezzie, and each job a step at a time. Also the chipper (food) and Wee Hughie's garage (a respray).
+// The story: who's got a job for Dezzie, and each job a step at a time. (The chipper and Wee Hughie's are in game/economy.js.)
 // A job: { id, name, place, after: [jobs to do first], pay, again (pay for doing it over), intro: [[who, line]..], outro, steps }
 // A step: { text, to: d => { x, y }, r, car (has to be in one), is: d => car (has to be in that one), foot, slow, time (seconds: starts the clock),
 //           on(d) as it starts, tick(d, dt) => true when it's done (otherwise it's done on reaching `to`), say: [[who, line]..] as it starts }
 export function makeStory(R) {
   const { E, G, PLACES: P, S, save, ND, graph } = R, { pick, rand, clamp, sfx } = E;
   const road = f => { const [x, y] = R.at(f); return { x: x * S, y: y * S }; }, spot = id => () => P[id];
-  let cur = null, armed = {}, talk = [], card = null, cast = {}, grannies = [], svcT = 0, hintTxt = '';
+  let cur = null, armed = {}, talk = [], card = null, cast = {}, grannies = [], hintTxt = '';
   const say = l => { talk.push(...l.map(([who, text]) => ({ who, text, t: Math.max(2.4, 1.1 + text.length * 0.058) }))); };
 
   const parcels = d => { d.left = ['bingo', 'school', 'pub', 'chapel', 'station', 'foyle', 'bridie', 'packie'].filter(k => P[k]).sort(() => Math.random() - 0.5).slice(0, 4); };
@@ -109,17 +109,8 @@ export function makeStory(R) {
       }
       if (cur && s === cur.j.steps[cur.k] && s.hint) hintTxt = s.hint;
     }
-    // the chipper and the garage
-    svcT -= dt; if (!hintTxt) {
-      if (R.onFoot() && P.chipper && dist(P.chipper, h) < 60 && R.hp < 99) hintTxt = 'Press {press} for a bag of chips (€6)';
-      const c = R.car; if (c && P.garage && dist(P.garage, c) < 62 && svcT <= 0) {
-        const need = c.hp < 92 || R.stars; if (!need) { /* nothing doing */ } else if (v > 30) hintTxt = 'Pull in for a respray (€50)'; else if (R.officers.some(o => !o.gone) || G.cars.some(o => o.copOn && !o.dead && dist(o, c) < 260)) hintTxt = 'Not with the guards lookin\' at me!';
-        else if (save.money < 50) hintTxt = 'Fifty euro, Dezzie. Cash.'; else spray(c);
-      }
-    }
   }
-  function spray(c) { svcT = 6; R.earn(-50); c.hp = 100; c.fuse = undefined; c.warned = false; c.stolen = true; const PAINTS = ['#2b6fc0', '#c02b4a', '#2f8f55', '#e0b020', '#7a4ab0', '#f0f0ea', '#20242a']; if (!c.garda) { c.paint = pick(PAINTS.filter(p => p !== c.paint)); R.fit(c); } sfx('ok'); E.puff(c.x, c.y, 26, c.paint || '#fff', 90, 12, 1.2, -30, 'puff', 20); R.clearHeat(); R.HUD.note('Wee Hughie: "Never seen ye."', '#9fe8a0'); }
-  function press() { if (R.onFoot() && P.chipper && dist(P.chipper, R.foot) < 60 && R.hp < 99 && !R.down) { if (save.money < 6) { R.HUD.note('No money, no chips', '#ff9a8a'); return true; } R.earn(-6); R.hp = 100; sfx('ok'); R.HUD.note('Salt and vinegar? Of course.', '#9fe8a0'); return true; } return false; }
+  const press = () => false;   // (nothing of the story's own needs the button: the counters are game/economy.js's)
 
   function marks() {
     const out = [], h = R.human();
@@ -128,8 +119,6 @@ export function makeStory(R) {
       if (q) out.push({ x: q.x, y: q.y, r: s.r || 50, ring: !need && s.ring !== false, col: need || s.ring === false ? '#5ad0ff' : '#ffd400', main: true, car: !!need || s.ring === false, name: '' });
       if (d.c && d.c.driver === 'ciaran' && !d.c.dead) out.push({ x: d.c.x, y: d.c.y, col: '#ff5a4a', label: 'C', name: 'CIARÁN' });
     } else for (const j of open()) out.push({ x: P[j.place].x, y: P[j.place].y, r: 50, ring: true, col: done(j.id) ? '#c9a94a' : '#ffd400', label: LETTER[j.id], name: j.name, job: true, fresh: !done(j.id) });
-    if (P.garage) out.push({ x: P.garage.x, y: P.garage.y, r: 50, ring: true, col: '#5ad08a', label: 'H', name: 'RESPRAY €50' });
-    if (P.chipper) out.push({ x: P.chipper.x, y: P.chipper.y, r: 40, ring: true, col: '#ff9a4a', label: 'F', name: 'THE CHIPPER €6' });
     return out.sort((a, b) => !!b.main - !!a.main || dist(a, h) - dist(b, h));
   }
   return {
@@ -139,7 +128,7 @@ export function makeStory(R) {
       cast = {}; for (const [k, kind] of [['post', 'woman'], ['packie', 'farmer'], ['bridie', 'granny'], ['ciaran', 'lad'], ['chipper', 'woman'], ['pub', 'farmer']]) if (P[k]) { const p = make(kind), q = P[k], a = q.a; R.stand(p, { ...q, x: q.x + Math.cos(a) * 34, y: q.y + Math.sin(a) * 34 }); cast[k] = p; }
       grannies = [0, 1, 2].map(() => { const p = make('granny'); R.hide(p); return p; }); const all = [...Object.values(cast), ...grannies]; for (const p of all) p.cast = true; return all;
     },
-    reset() { cur = null; talk = []; card = null; armed = {}; svcT = 0; },
+    reset() { cur = null; talk = []; card = null; armed = {}; },
     got() {}, wrecked(c) { if (cur && cur.d.c === c && c.driver !== 'ciaran') fail(c.garda ? 'The biscuits went up with it.' : 'Ye wrecked it.'); },
     skip() { if (!talk.length) return false; talk.shift(); return true; },
     get talk() { return talk[0]; }, get card() { return card; }, get hint() { return hintTxt; }, get clock() { return cur ? cur.clock : 0; }, get job() { return cur; },

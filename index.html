@@ -2253,6 +2253,7 @@ function updateGranda(dt) {
   }
 }
 function horn(h = player) {
+  if (ROAM && ROAM.first('horn', h)) return;   // (one of Wee Hughie's: game/economy.js)
   if (NET.on && h === player) netSend({ t: 'e', k: 'horn' });
   const big = h.fx && h.fx.horn > 1;   // the big horn from the garage: a five-note fanfare that clears the road further out
   const own = h.veh && (!big || h.veh.joke) ? h.veh.horn : null;   // (a picked vehicle's own horn; the garage's big one goes on top of the rest, but the jokes keep theirs: it's their trick)

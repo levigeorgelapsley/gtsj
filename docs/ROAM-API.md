@@ -16,7 +16,7 @@ Walking 58 units/s, running 122, cars 400-720. `R.KMH`-style: speed * 0.19 = km/
 | combat | combat.js | weapons, aiming, projectiles, pickups, people fighting back (owns `dig` in roam.js) |
 | craft | craft.js | car damage you can see, boats, aircraft, tyres (owns real/cars.js, real/garage-cars.js, `wear`/`bang`/`spawn`/`fit` in roam.js, updateCar and the car sync in index.html) |
 | interiors | interiors.js | insides of buildings, doors, counters, holding up a shop |
-| economy | economy.js | what the counters sell, outfits and weapons for money, the garage that keeps cars, businesses that pay (owns the chipper and garage parts of story.js) |
+| economy | economy.js (and eco*.js) | what the counters sell, outfits and weapons for money, the garage that keeps cars, businesses that pay (owns the chipper and garage parts of story.js) |
 | garda | garda.js | what the guards do at each star (owns the guards section of roam.js) |
 | world | world.js | what people do all day, fights, ambulances, crowds, traffic density (owns `tidy`/`newTraffic`/`trafficDrive` in roam.js, updatePeds in index.html) |
 | activities | activities.js | taxi, ambulance and delivery work, stunt jumps, street races, rampages, collectables |
@@ -58,7 +58,7 @@ Everybody else's files: leave alone, or make the smallest possible edit and say 
 - moves: `OUTFITS` [{ id, name, note, price }], `wear(id)`, `wearing()`, `swimming`, `crouched`. Ped pose fields it adds to people.js: `p.pose` ('sit', 'aim', 'hold', 'swim', 'climb', 'lie', 'carry', 'dance', 'drink', 'cower', 'phone'), `p.poseT` progress 0-1 where it matters, `p.item` (what's in his right hand: a weapon id), `R.moves.hand(p)` → world position {x, y (height), z} of the right hand.
 - interiors: `ROOMS` [{ id, name, place }], ids: home post chipper pub station shop bingo hughies; `enter(id)`, `leave()`; when he uses a counter it emits `counter(roomId, counterId)`; rooms' staff are ordinary peds `staff[roomId]`. Holding up a till is interiors' own business: it needs a weapon out (`R.combat.current() !== 'fists'`) or a few digs.
   counter ids: home: wardrobe, bed (sleep: saves, heals, skips 8 hours through `R.clock2.skip(h)`), stash; post: counter; chipper: counter; pub: bar, darts; station: desk; shop: counter, clothes; bingo: table; hughies: desk (paint, parts), bench.
-- economy: answers `counter` with a menu; `owned(id)` whether he owns a business; `R.economy.garage` the cars he keeps.
+- economy: answers `counter` with a menu; `owned(id)` whether he owns a business; `R.economy.garage` the cars he keeps. Also `R.economy.data.made`, `progress()` (reads `R.activities.percent()` 0-1 if there is one), and `panel({ html, cls, tick, back })`. New hooks any module can answer: `horn(car)`, `back()` (Esc), `book()` (USE with the map open); `pad` is also given dx, dy.
 - clock2: `skip(hours)`, `set(h)`, `weather(id)`, `isNight()`. Events: `hour(h)`.
 - garda: `cars()`, `men()` all the active ones. Peds of kind 'garda' in `R.officers`.
 - world: `ambulanceTo(ped)`, event `brawl(x, y)`; `crowd` peds have `p.gang` 'stj' or 'carr'.
