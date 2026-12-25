@@ -14,8 +14,8 @@ export function ringMat(THREE) {
 // Street lamps where the engine's own rule left the street in the dark: along any road with houses at it, about one every thirty metres, turn about
 // from side to side. lamps: [x, y, which way the arm points], added to
 export function moreLamps(lamps, { T, SIDE, buildings, free, clear, roadEdge, onSide }) {
-  const homes = buildings.filter(b => !b.prop && !b.shed && !b.church), doors = homes.filter(b => b.label && b.front).map(b => b.front), GAP = 320; let side = 1;
-  const town = (x, y) => { let n = 0; for (const b of homes) if (Math.abs(b.x - x) < 330 && Math.abs(b.y - y) < 330 && ++n > 3) return true; return false; };
+  const homes = buildings.filter(b => !b.prop && !b.shed && !b.church), doors = homes.filter(b => b.label && b.front).map(b => b.front), GAP = 320, TC = new Map(), at = (x, y) => Math.floor(x / 330) * 8192 + Math.floor(y / 330); let side = 1; for (const b of homes) { const k = at(b.x, b.y); if (!TC.has(k)) TC.set(k, []); TC.get(k).push(b); }
+  const town = (x, y) => { let n = 0; for (const i of [-330, 0, 330]) for (const j of [-330, 0, 330]) for (const b of TC.get(at(x + i, y + j)) || []) if (Math.abs(b.x - x) < 330 && Math.abs(b.y - y) < 330 && ++n > 3) return true; return false; };
   const spot = (x, y, nx, ny, o, loop) => {
     if (!town(x, y)) return false;
     for (const s of [side, -side]) for (const out of [o, o + 5, o + 12]) { const X = x + nx * s * out, Y = y + ny * s * out; if (loop ? !free(X, Y) || roadEdge(X, Y) < 20 : !clear(X, Y) || onSide(X, Y, 4) || roadEdge(X, Y) < 24) continue; if (lamps.some(l => Math.hypot(l[0] - X, l[1] - Y) < GAP * 0.78) || doors.some(f => Math.hypot(f.x - X, f.y - Y) < 44)) continue; lamps.push([X, Y, Math.atan2(-ny * s, -nx * s)]); side = -s; return true; }

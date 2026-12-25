@@ -92,11 +92,11 @@ export function makeWeather(o) {
     sk *= mix(0.5, 1.0, smoothstep(0.02, 0.16, Rf.y)); sk += uWet.w * vec3(0.5, 0.55, 0.7);
     #endif
     ${ATM ? `if (fr > 0.05 && dist < 1500.0 && uGx[11].x > 0.5) {   // houses, hedges and trees standing in it, dark against the sky, a lit window here and there
-      vec3 rr = reflect(-V, wxNw); rr = normalize(vec3(rr.x, abs(rr.y) + 0.02, rr.z) + (Rf - rr) * 0.25 * pud); float t = 14.0, hit = 0.0; for (int k = 0; k < 9; k++) { vec3 q = wxP + rr * t; vec2 u = (q.xz - uGx[0].xy) * uGx[0].zw; float top = texture2D(tLand, u).r + texture2D(tTop, u).r * 306.0; if (top > q.y) { hit = smoothstep(-2.0, 10.0, top - q.y); break; } t *= 1.55; }
-      vec4 m = texture2D(tMap, (wxP.xz + rr.xz * max(t - 26.0, 8.0) - uGx[0].xy) * uGx[0].zw); sk = mix(sk, sk * 0.3 + vec3(1.0, 0.6, 0.28) * gxCap(m.g * uGx[3].z * 0.6 + m.b * uGx[3].w * 0.5 + m.r * m.r * uGx[1].y * 0.6), hit * (1.0 - smoothstep(900.0, 1500.0, dist))); }` : ''}
+      vec3 rr = reflect(-V, wxNw); rr = normalize(vec3(rr.x, abs(rr.y) + 0.02, rr.z) + (Rf - rr) * 0.25 * pud); float t = 14.0, hit = 0.0; for (int k = 0; k < 9; k++) { vec3 q = wxP + rr * t; vec2 u = (q.xz - uGx[0].xy) * uGx[0].zw; float top = textureLod(tLand, u, 0.0).r + gxWin(tTop, q.xz).r * 306.0; if (top > q.y) { hit = smoothstep(-2.0, 10.0, top - q.y); break; } t *= 1.55; }
+      vec4 m = gxWin(tMap, wxP.xz + rr.xz * max(t - 26.0, 8.0)); sk = mix(sk, sk * 0.3 + vec3(1.0, 0.6, 0.28) * gxCap(m.g * uGx[3].z * 0.6 + m.b * uGx[3].w * 0.5 + m.r * m.r * uGx[1].y * 0.6), hit * (1.0 - smoothstep(900.0, 1500.0, dist))); }` : ''}
     outgoingLight = mix(outgoingLight * mix(1.0, 0.62, pud * uWet.x), sk, min(fr, 0.85));
     // lamps in it: long streaks towards you, as they are on a wet road
-    if (uWet.z > 0.0) { vec3 ws = wxStreaks(wxP, Rf, V) * (0.26 + 1.3 * fr) * uWet.x${ATM ? ' * (0.35 + 1.3 * texture2D(tNoise, wxP.xz / 150.0).a)' : ''}; outgoingLight += ws / (1.0 + 1.3 * ws.r); }   // (never a white-out right under one)
+    if (uWet.z > 0.0) { vec3 ws = wxStreaks(wxP, Rf, V) * (0.26 + 1.3 * fr) * uWet.x; ${ATM ? 'ws *= (0.35 + 1.3 * texture2D(tNoise, wxP.xz / 150.0).a) * mix(0.27, 0.62, pud); outgoingLight += ws / (1.0 + 2.4 * ws.r);' : 'outgoingLight += ws / (1.0 + 1.3 * ws.r);'} }   // (never a white-out right under one)
   }
   #endif
   ` + C.opaque_fragment;
@@ -105,16 +105,16 @@ export function makeWeather(o) {
 
   // ---- which roads shine, and once the world is built, which windows are lit
   function road(m) { { m.defines = Object.assign({}, m.defines, { WETROAD: 1 }); m.needsUpdate = true; } }
-  const wins = [];   // (every window: where it is, which way it looks, how wide, and whether it's a shop's)
+  let wins = [];   // (the windows of whatever's being gone through: where each is, which way it looks, how wide, and whether it's a shop's)
   function built() {
     for (const m of scene.children.slice()) if (m.name === 'real-open' || m.name === 'old-houses') litWindows(m); if (!ATM) return;
     for (const [d, us, v] of (o.world.decks || []).slice(0, 1).map(d => [d, [110, 330, 550], -26])) for (const u of us) { const x = d.x + d.ca * (u - d.l / 2) - d.sa * v, z = d.y + d.sa * (u - d.l / 2) + d.ca * v; lamps.push({ x, y: groundH(x, z) + 73, z, at: 0.3, on: 0 }); }   // (the pier's three)
     for (const s of o.world.bright || []) lamps.push({ x: s[0], y: groundH(s[0], s[1]) + s[2], z: s[1], at: 0.3, on: 0, r: s[3], k: s[4], dim: true }); for (const b of o.world.buildings) if (b.label && b.front && !b.church) { const f = b.front; wins.push([f.x, groundH(f.x, f.y) + 18, f.y, f.nx, f.ny, Math.min(70, f.L * 0.7), true]); }   // (every shop and pub throws a bit out of its door)
-    ATM.bake(lamps, wins); wins.length = 0;
+    ATM.bake(lamps.filter(l => l.own === undefined), wins); wins = [];
   }
   // each flat window is a quad of its own: aLit = 0, or 1 and how early its light goes on (and what colour it is). uAir[4].w: how many are on now
-  const litDone = new Set(); const kindAt = (x, z) => { let k = 4, m = 160; for (const b of o.world?.buildings || []) if (b.label && b.front) { const d = Math.hypot(b.front.x - x, b.front.y - z); if (d < m) { m = d; k = shopKind(b.label); } } return k; };
-  function litWindows(mesh) {
+  const litDone = new Set(); const SHOPS = new Map(), kindAt = (x, z) => { if (!SHOPS.size) { SHOPS.set('', []); for (const b of o.world?.buildings || []) if (b.label && b.front) { const f = b.front; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const q = Math.floor(f.x / 160) + i + ',' + (Math.floor(f.y / 160) + j); if (!SHOPS.has(q)) SHOPS.set(q, []); SHOPS.get(q).push(b); } } } let k = 4, m = 160; for (const b of SHOPS.get(Math.floor(x / 160) + ',' + Math.floor(z / 160)) || []) { const d = Math.hypot(b.front.x - x, b.front.y - z); if (d < m) { m = d; k = shopKind(b.label); } } return k; };
+  function litWindows(mesh, own) {   // own: the chunk of country it belongs to, which takes its light away with it
     const g = mesh.geometry, p = g.attributes.position, u = g.attributes.uv, c = g.attributes.color, sheet = mesh.name === 'real-open', idx = g.index;
     const a = new Float32Array(p.count), n = idx ? idx.count : p.count, at = k => idx ? idx.getX(k) : k, win = lin('#2b3a4a');
     for (let k = 0; k + 5 < n; k += 3) {
@@ -124,7 +124,7 @@ export function makeWeather(o) {
       const shop = sheet && Math.floor(u.getX(v[0]) * 4.001) % 4 + (Math.min(...v.map(i => u.getY(i))) < 0.4 ? 4 : 0) === 4, r = shop ? 0.1 * kindAt(x, z) + 0.09 * o.hash(Math.round(x), Math.round(z)) : o.hash(Math.round(x), Math.round(z) + Math.round(y) * 7), s = 1 + r + (shop ? 1 : 0); for (const i of v) a[i] = s; k += 3;   // (a quad: two triangles)
       if (ATM && g.attributes.normal) { const ng = g.attributes.normal, w = Math.max(...v.map(i => Math.hypot(p.getX(i) - x, p.getZ(i) - z))) * 2; if (mesh.position.lengthSq() < 1 && w > 5 && (shop || r < 0.62)) wins.push([x, y, z, ng.getX(v[0]), ng.getZ(v[0]), w, shop]); }
     }
-    g.setAttribute('aLit', new THREE.BufferAttribute(a, 1));
+    g.setAttribute('aLit', new THREE.BufferAttribute(a, 1)); if (own !== undefined && ATM) { ATM.store('c' + own, { wins }); wins = []; }
     const m = mesh.material; if (litDone.has(m)) return; litDone.add(m);
     const old = m.onBeforeCompile, key = m.customProgramCacheKey?.() || '';
     m.onBeforeCompile = sh => {
@@ -148,7 +148,9 @@ export function makeWeather(o) {
   // ---- lamps you look straight at: a soft glow over each street lamp, headlight and tail lamp (one draw)
   let lamps = [], glow = null, nStatic = 0; const GMAX = 1400, gp = new Float32Array(GMAX * 3), gc = new Float32Array(GMAX * 4), gd = new Float32Array(GMAX * 3);
   // the big map's come and go with the bit of country they're in (own): game/stream.js. list null: put them out
-  let headAt = [18.5, 95.4]; function addLamps(own, list) { if (!list) { lamps = lamps.filter(l => l.own !== own); return; } for (const [x, y, a] of list) lamps.push({ x: x + Math.cos(a) * headAt[0], y: groundH(x, y) + headAt[1], z: y + Math.sin(a) * headAt[0], at: 0.24 + 0.2 * o.hash(Math.round(x), Math.round(y)), on: 0, own }); }
+  let headAt = [18.5, 95.4]; function addLamps(own, list) { if (!list) { lamps = lamps.filter(l => l.own !== own); return; } const L = list.map(([x, y, a]) => ({ x: x + Math.cos(a) * headAt[0], y: groundH(x, y) + headAt[1], z: y + Math.sin(a) * headAt[0], at: 0.24 + 0.2 * o.hash(Math.round(x), Math.round(y)), on: now.dark > 0.45 ? 1 : 0, own })); lamps.push(...L); ATM?.store('c' + own, { lamps: L }); }
+  // what else a chunk brings (hedges, trees), and all of it gone again
+  function lay(own, what) { ATM?.store('c' + own, what); } function lift(own) { if (lamps.some(l => l.own === own)) addLamps(own, null); ATM?.drop('c' + own); }
   function setLamps(list, head) { headAt = head;   // list: [x, y, angle] of the street lamps, head: [out along the arm, up]
     lamps = list.map(([x, y, a]) => ({ x: x + Math.cos(a) * head[0], y: groundH(x, y) + head[1], z: y + Math.sin(a) * head[0], at: 0.24 + 0.2 * o.hash(Math.round(x), Math.round(y)), on: 0 }));   // at: how dark it has to be before this one comes on
   }
@@ -164,6 +166,20 @@ export function makeWeather(o) {
         #include <colorspace_fragment>
       }` }));
     glow.frustumCulled = false; glow.renderOrder = 210; scene.add(glow);
+  }
+
+  // ---- every lamp and lit window in the country beyond the haze, as one lot of points: on a clear night the towns lie out there in the dark. What's
+  // near enough to be the real thing has its own light, and these are gone by then. list: [x, height, z, lamp?]
+  let away = null; function distant(list) {
+    const n = list.length, p = new Float32Array(n * 3), k = new Float32Array(n * 2); list.forEach((l, i) => { p[i * 3] = l[0]; p[i * 3 + 1] = l[1]; p[i * 3 + 2] = l[2]; k[i * 2] = l[3] ? 2 : 0; k[i * 2 + 1] = o.hash(Math.round(l[0]), Math.round(l[2]) + 5); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aK', new THREE.BufferAttribute(k, 2));
+    away = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uView, uAir: { value: airF }, ...fogU },
+      vertexShader: `attribute vec2 aK; varying vec3 vC; uniform vec2 uView, uFogR; uniform vec4 uAir[6];
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = length(mv.xyz), lamp = step(1.0, aK.x), r = aK.y; vC = mix(mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.8, 0.55), fract(r * 7.3)) * step(r * 1.15, uAir[4].w) * 0.8, vec3(1.0, 0.55, 0.22) * smoothstep(0.24, 0.44, uAir[0].w), lamp);
+          vC *= smoothstep(2900.0, 4300.0, d) * exp(-d / 30000.0) * smoothstep(0.2, 0.6, uAir[0].w) * smoothstep(2800.0, 4100.0, uFogR.y) * (0.6 + 0.5 * fract(r * 31.0)); mv.xyz *= 0.985; gl_Position = projectionMatrix * mv; gl_PointSize = vC.r < 0.01 ? 0.0 : clamp((lamp * 5.0 + 9.0) * uView.x / d, 1.3 * uView.y, 5.0 * uView.y); }`,
+      fragmentShader: `varying vec3 vC; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (vC.r < 0.01) discard; gl_FragColor = vec4(vC * (1.0 - 0.75 * r * r), 1.0);
+        #include <colorspace_fragment>
+      }` })); away.frustumCulled = false; away.renderOrder = 209; away.visible = false; away.matrixAutoUpdate = false; scene.add(away);
   }
 
   // ---- rain: streaks and splashes in one instanced draw. The drops fill a box that goes round with the camera
@@ -238,7 +254,7 @@ export function makeWeather(o) {
     let any = 0; for (const l of lamps) { const w = now.dark > l.at && !now.inside ? 1 : 0; if (l.on !== w) l.on += clamp(w - l.on, -dt * 1.4, dt * 1.4) || 0; if (l.on > 0) any = 1; }
     for (const c of cars) { const w = !now.inside && (now.dark > 0.2 + (c.lampAt ??= Math.random() * 0.16) || now.rain > 0.35 + c.lampAt) ? 1 : 0; c.lit = c.lit === undefined ? w : c.lit + clamp(w - c.lit, -dt * 4, dt * 4); if (c.lit > 0) any = 1; }
     lampK = 0.6 + 0.4 * now.dark; if (glow.visible = !!any) {
-      let n = 0; const sz = 34 + 10 * now.rain; for (const l of lamps) if (l.on > 0 && n < GMAX - 200) put(n++, l.x, l.y - 1, l.z, scaled(col3.lamp, l.on * (0.35 + 0.65 * now.dark)), sz);
+      let n = 0; const sz = 34 + 10 * now.rain; for (const l of lamps) if (l.on > 0 && n < GMAX - 200 && Math.abs(l.x - eye.x) < 5200 && Math.abs(l.z - eye.z) < 5200) put(n++, l.x, l.y - 1, l.z, scaled(col3.lamp, l.on * (0.35 + 0.65 * now.dark)), sz);
       for (const c of cars) { if (!(c.lit > 0) || !c.len || c.type === 'foot' || c.boat || c.alt > 4 || c.dead) continue; const gk = c.lit * (0.45 + 0.55 * now.dark); if (c.sunk > 0 || n > GMAX - 8) continue; const ca = Math.cos(c.angle), sn = Math.sin(c.angle), g = c.z ?? groundH(c.x, c.y), tall = c.type === 'tractor' || c.type === 'silage' ? 24 : 14.5, wd = c.wid * 0.31;
         const rise = (groundH(c.x + ca * 22, c.y + sn * 22) - groundH(c.x - ca * 22, c.y - sn * 22)) / 44, br = c.braking ? 1.35 : 0.5;
         for (const s of c.bike ? [0] : [-1, 1]) { const f = c.len * 0.5, x = c.x - sn * s * wd, z = c.y + ca * s * wd;
@@ -249,9 +265,9 @@ export function makeWeather(o) {
     FX?.frame(dt, cars, live); snd?.frame(live, wind ? wind.g : 0, now.rain, now.inside);
   }
   // ---- for each view, just before it is drawn: the lights that matter there, and the rain around that camera
-  const reach = [900, 1250, 1500], nl = Array.from({ length: NP + 1 }, () => [0, null]), beams = [], points = [], tails = [], T3 = [0, 0, 0], scaled = (c, k) => { T3[0] = c[0] * k; T3[1] = c[1] * k; T3[2] = c[2] * k; return T3; }; let lampK = 1;
+  const reach = [900, 1250, 1500], nl = Array.from({ length: NP + 1 }, () => [0, null]), beams = [], points = [], tails = [], T3 = [0, 0, 0], scaled = (c, k) => { T3[0] = c[0] * k; T3[1] = c[1] * k; T3[2] = c[2] * k; return T3; }; let lampK = 1; const eye = new THREE.Vector3();
   function view(cam, car, cars, humans, ql, vh) {
-    uView.value.set(vh / 2 / Math.tan(cam.fov * Math.PI / 360) * renderer.getPixelRatio(), 1); if (ATM && !now.inside && car === humans[0]) { cam.getWorldDirection(V3); ATM.farShade(cam.position.x + V3.x * 1500, cam.position.z + V3.z * 1500, SUN_DIR); }
+    uView.value.set(vh / 2 / Math.tan(cam.fov * Math.PI / 360) * renderer.getPixelRatio(), renderer.getPixelRatio()); eye.copy(cam.position); if (ATM && !now.inside && car === humans[0]) { cam.getWorldDirection(V3); const b = humans[1], near = b && b.type !== 'foot' && Math.hypot(b.x - car.x, b.y - car.y) < 5600, wx = near ? (car.x + b.x) / 2 : eye.x, wz = near ? (car.y + b.y) / 2 : eye.z; ATM.follow(wx, wz); ATM.farShade(eye.x + V3.x * 1500, eye.z + V3.z * 1500, SUN_DIR, wx, wz); }   // (two of them racing: the window lies between them)
     wetF[2] = 0; if (now.dark > 0.12 && glow.visible) {
       beams.length = points.length = tails.length = 0;
       const beam = (c, k) => { const ca = Math.cos(c.angle), sn = Math.sin(c.angle), f = c.len * 0.42, rise = (groundH(c.x + ca * 30, c.y + sn * 30) - groundH(c.x - ca * 30, c.y - sn * 30)) / 60; beams.push([c.x + ca * f, (c.z ?? groundH(c.x, c.y)) + 16 + rise * f, c.y + sn * f, 1 / (c.player ? reach[ql] : 760), ca, rise, sn, k]); };
@@ -272,7 +288,7 @@ export function makeWeather(o) {
       const X = car.x + V3.x * 130, Z = car.y + V3.z * 130, h = groundH(X, Z); uR.uPlC.value.set(X, Z); uR.uPl.value.set(h, (groundH(X + 90, Z) - groundH(X - 90, Z)) / 180, (groundH(X, Z + 90) - groundH(X, Z - 90)) / 180, 0);
       rain.geometry.instanceCount = [1200, 2300, RN][ql] * (0.2 + 0.8 * now.rain) | 0; uR.uK.value = Math.min(1, now.rain * 6) * (0.6 + 0.4 * now.rain); rain.material.uniformsNeedUpdate = true;
     }
-    FX?.view(cam, car, ql); if (spray.visible) spray.material.uniformsNeedUpdate = true; if (glow.visible) glow.material.uniformsNeedUpdate = true;
+    if (away && (away.visible = now.dark > 0.2 && !now.inside && fogU.uFogR.value.y > 2800)) away.material.uniformsNeedUpdate = true; FX?.view(cam, car, ql); if (spray.visible) spray.material.uniformsNeedUpdate = true; if (glow.visible) glow.material.uniformsNeedUpdate = true;
   }
   // how lit a spot is (for the flat drawings of people, which take no light of their own)
   const L3 = [0, 0, 0];
@@ -331,6 +347,6 @@ export function makeWeather(o) {
     // what paint and glass mirror is a picture of the sky: taken again when that's changed enough to notice
     scene.environmentIntensity = 0.4 + 0.15 * a.night; envT -= dt; if (envT <= 0) { let e = 0, t = 0; for (let i = 0; i < 9; i++) { const v = L[AT.haze + (i > 2 ? AT.mid - AT.haze + i - 3 : i)]; e += Math.abs(v - envWas[i]); t += v; } if (e > t * 0.1) { for (let i = 0; i < 9; i++) envWas[i] = L[AT.haze + (i > 2 ? AT.mid - AT.haze + i - 3 : i)]; envT = 2.5; S.bake(); } }
   }
-  const FX = ATM ? makeFx({ THREE, scene, renderer, groundH, inRiver: o.world.inRiver, ATM, now, WL: LU, LIGHT_PARS, uWet: { value: wetF }, fogU, sun, hemi, hash: o.hash, SUN_DIR, tier: () => o.tier?.() ?? 2, CALM }) : null;
-  return { ATM, FX, get lamps() { return lamps; }, moreLamps, road, built, lit: litWindows, addLamps, setLamps, frame, view, at, sound, link, air, now, uFlash, get wet() { return now.wet; }, get night() { return NIGHT; }, get flash() { return flV; }, get lights() { return [beams.length, points.length, tails.length]; }, flashNow() { flT = 0; }, thunder() { snd?.thunder(); } };
+  const FX = ATM ? makeFx({ THREE, scene, renderer, groundH, inRiver: o.world.inRiver, level: o.world.level || (() => 0), ATM, now, WL: LU, LIGHT_PARS, uWet: { value: wetF }, fogU, sun, hemi, hash: o.hash, SUN_DIR, tier: () => o.tier?.() ?? 2, CALM }) : null;
+  return { ATM, FX, get lamps() { return lamps; }, moreLamps, road, built, lit: litWindows, addLamps, setLamps, lay, lift, distant, frame, view, at, sound, link, air, now, uFlash, get wet() { return now.wet; }, get night() { return NIGHT; }, get flash() { return flV; }, get lights() { return [beams.length, points.length, tails.length]; }, flashNow() { flT = 0; }, thunder() { snd?.thunder(); } };
 }

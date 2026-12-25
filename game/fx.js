@@ -10,7 +10,7 @@ import { NG, GRADE, FXLIGHT } from './atmos.js';
 const SMOKE = 0, FLAME = 1, SPARK = 2, DROP = 3, CHIP = 4, GLOW = 5;   // kinds of thing that float
 const MAX = [260, 520, 900, 1500], W = 20;   // most at once, by tier; numbers to each
 
-export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL, LIGHT_PARS, uWet, fogU, sun, hemi, SUN_DIR, tier, CALM }) {
+export function makeFx({ THREE, scene, renderer, groundH, inRiver, level, ATM, now, WL, LIGHT_PARS, uWet, fogU, sun, hemi, SUN_DIR, tier, CALM }) {
   const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v, TL = { tLand: { value: ATM.tLand }, tNoise: { value: ATM.tNoise }, uGx: ATM.gx }, amb = { value: new THREE.Color() }, sunC = { value: new THREE.Color() }, sunD = { value: SUN_DIR };
   const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0; return g; };
   const inst = (g, list, arr, stride) => { const b = new THREE.InstancedInterleavedBuffer(arr, stride).setUsage(THREE.DynamicDrawUsage); let o = 0; for (const [k, n] of list) { g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, n, o)); o += n; } return b; };
@@ -96,7 +96,7 @@ export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL,
         else if (vK.y < 3.5) { vec2 q = max(abs(vU) - vec2(0.62, 0.5), 0.0) / vec2(0.38, 0.5); float a = 1.0 - smoothstep(0.0, 1.0, length(q)); a *= vA * f; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }
         else { float a = pow(max(1.0 - r, 0.0), 1.6) * vA * f; gl_FragColor = vec4(vec3(1.0, 0.05, 0.02) * a, 0.0); } }` });
   const fmesh = new THREE.Mesh(fg, fm); fmesh.frustumCulled = false; fmesh.renderOrder = 1; scene.add(fmesh);
-  function lay(kind, x, y, size, a, life, turn = Math.random() * 6.283) { const i = (kind === SCORCH ? fnext = (fnext + 1) % 40 : 40 + (lay.n = ((lay.n || 0) + 1) % 220)) * FW, wet = inRiver(x, y, 0), e = Math.min(40, size * 0.6); F[i] = x; F[i + 1] = wet ? 1.1 : groundH(x, y) + 0.9; F[i + 2] = y; F[i + 3] = size; F[i + 4] = turn; F[i + 5] = kind; F[i + 6] = 0; F[i + 7] = Math.random(); F[i + 8] = wet ? 0 : (groundH(x - e, y) - groundH(x + e, y)) / 2 / e; F[i + 9] = wet ? 0 : (groundH(x, y - e) - groundH(x, y + e)) / 2 / e; F[i + 10] = a; F[i + 11] = life; return i; }
+  function lay(kind, x, y, size, a, life, turn = Math.random() * 6.283) { const i = (kind === SCORCH ? fnext = (fnext + 1) % 40 : 40 + (lay.n = ((lay.n || 0) + 1) % 220)) * FW, wet = inRiver(x, y, 0), e = Math.min(40, size * 0.6); F[i] = x; F[i + 1] = wet ? 1.1 + level(x, y) : groundH(x, y) + 0.9; F[i + 2] = y; F[i + 3] = size; F[i + 4] = turn; F[i + 5] = kind; F[i + 6] = 0; F[i + 7] = Math.random(); F[i + 8] = wet ? 0 : (groundH(x - e, y) - groundH(x + e, y)) / 2 / e; F[i + 9] = wet ? 0 : (groundH(x, y - e) - groundH(x, y + e)) / 2 / e; F[i + 10] = a; F[i + 11] = life; return i; }
   function shade(x, h, y, len, wid, turn, sx, sy, a, kind = UNDER) { if (fcount >= FN) return; const o = fcount++ * 12; fbuf[o] = x; fbuf[o + 1] = h + 0.6; fbuf[o + 2] = y; fbuf[o + 3] = len; fbuf[o + 4] = turn; fbuf[o + 5] = kind; fbuf[o + 6] = 0; fbuf[o + 7] = wid / len; fbuf[o + 8] = sx; fbuf[o + 9] = sy; fbuf[o + 10] = a; fbuf[o + 11] = 0; }
   function ground(dt, cars, peds, cam) {
     fcount = 0; const cx = cam.position.x, cz = cam.position.z, R = tier() ? 1500 : 700;
@@ -162,7 +162,7 @@ export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL,
     if (type === 'drop' && c.blue && n >= 14) splash(x, y, clamp(n / 26, 0.5, 1.5), h);
     return true;
   }
-  function splash(x, y, s, h = 2) { for (let k = less(12 * s); k > 0; k--) { const q = Math.random() * 6.283, v = rand(20, 80) * s; add(SMOKE, x + Math.cos(q) * 8 * s, h, y + Math.sin(q) * 8 * s, Math.cos(q) * v, rand(60, 170) * s, Math.sin(q) * v, rand(6, 11) * s, 16 * s, rand(0.6, 1.1), FOAMC, 0.5, 240, 0.8); } if (inRiver(x, y, 0)) { lay(FOAM, x, y, 34 * s, 0.9, 5); lay(FOAM, x + rand(-9, 9), y + rand(-9, 9), 55 * s, 0.6, 7); lay(RING, x, y, 70 * s, 0.35, 1.3); } }
+  function splash(x, y, s, h = 2 + level(x, y)) { for (let k = less(12 * s); k > 0; k--) { const q = Math.random() * 6.283, v = rand(20, 80) * s; add(SMOKE, x + Math.cos(q) * 8 * s, h, y + Math.sin(q) * 8 * s, Math.cos(q) * v, rand(60, 170) * s, Math.sin(q) * v, rand(6, 11) * s, 16 * s, rand(0.6, 1.1), FOAMC, 0.5, 240, 0.8); } if (inRiver(x, y, 0)) { lay(FOAM, x, y, 34 * s, 0.9, 5); lay(FOAM, x + rand(-9, 9), y + rand(-9, 9), 55 * s, 0.6, 7); lay(RING, x, y, 70 * s, 0.35, 1.3); } }
   // a proper bang: a white flash, a ball of fire that rolls up and goes black, a ring running out along the ground, sparks, lumps, and a burnt patch
   function blast(x, y, h, s = 1, lumpy = true) {
     const g = Math.max(0, groundH(x, y)), low = h - g < 90, rich = tier(); light(x, h + 30, y, 760 * s, 7 * s, 3.4 * s, 1.2 * s, 0.4); light(x, h + 14, y, 420 * s, 3, 1.15, 0.26, 2); add(GLOW, x, h + 10, y, 0, 0, 0, 260 * s, 0, 0.16, WARM, CALM ? 0.35 : 0.9); add(GLOW, x, h + 10, y, 0, 30, 0, 130 * s, 40, 0.5, ORANGE, 0.55);
@@ -180,7 +180,7 @@ export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL,
   const fireL = {}, roll = (rate, dt) => { const q = rate * dt, k = Math.floor(q); return k + (Math.random() < q - k ? 1 : 0); };
 
   // ---------------------------------------------------------------- the world's own: what cars, boats and chimneys give off without being asked
-  let R = null, peds = null, chims = null, chimT = 0, near = [];
+  const CK = (x, y) => Math.floor(x / 1500) * 8192 + Math.floor(y / 1500); let R = null, peds = null, chims = null, chimT = 0, near = [];
   function frame(dt, cars, on) {
     const x = focus.x, y = focus.y; peds = on && R ? R.G.peds : null; list = cars; if (!on || dt <= 0 || now.inside) return; const cold = now.dark > 0.3 || now.wet > 0.5 ? 1 : 0.45;
     for (const c of cars) {
@@ -190,13 +190,13 @@ export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL,
       if (d < 900 && !c.bike && (c === R?.car || c.ai) && c.type !== 'tractor') for (let k = roll((v < 60 ? 5 : v < 260 ? 7 : 2) * cold * (tier() ? 1 : 0.4), dt); k > 0; k--) add(SMOKE, c.x - ca * c.len * 0.52 + sa * c.wid * 0.28, h + 6, c.y - sa * c.len * 0.52 - ca * c.wid * 0.28, c.vx * 0.35 - ca * 16, 5, c.vy * 0.35 - sa * 16, 2.2, 9, 0.9, GREY, 0.2 * cold + 0.05, -6, 1.6);
       if (v > 170 && now.wet > 0.25 && d < 1300) for (let k = roll(Math.min(1, v / 600) * 26 * now.wet * (tier() ? 1 : 0.4), dt); k > 0; k--) { const s = Math.random() < 0.5 ? -1 : 1; add(DROP, c.x - ca * c.len * 0.4 - sa * s * c.wid * 0.38, h + 3, c.y - sa * c.len * 0.4 + ca * s * c.wid * 0.38, c.vx * 0.4 - sa * s * rand(10, 50), rand(30, 110), c.vy * 0.4 + ca * s * rand(10, 50), rand(0.4, 1), 0, 0.6, WATER, 0.55, 380, 0.5, 1); }
     }
-    if (chims && tier() && (chimT -= dt) < 0) { chimT = 1.5; near.length = 0; for (const c of chims) if (Math.abs(c.x - x) + Math.abs(c.y - y) < 1500 && near.length < 7) near.push(c); }   // turf smoke from a few of the chimneys, mornings and evenings
+    if (chims && tier() && (chimT -= dt) < 0) { chimT = 1.5; near.length = 0; for (const i of [-1500, 0, 1500]) for (const j of [-1500, 0, 1500]) for (const c of chims.get(CK(x + i, y + j)) || []) if (Math.abs(c.x - x) + Math.abs(c.y - y) < 1500 && near.length < 7) near.push(c); }   // turf smoke from a few of the chimneys, mornings and evenings
     if (near.length && tier() && now.chim > 0) for (const c of near) for (let k = roll(1.5 * now.chim, dt); k > 0; k--) add(SMOKE, c.x, c.h, c.y, rand(-3, 3), rand(16, 26), rand(-3, 3), 5, 10, rand(3, 5.5), GREY, 0.26, -2, 0.3);
   }
   let list = [];
   function wake(c, v, ca, sa, dt) {   // froth off the stern and both shoulders, spray off the bow when she's shifting
     if (v < 18) return; c.wakeD = (c.wakeD || 0) + v * dt; const s = clamp(v / 330, 0.25, 1.4), w = c.wid / 34; while (c.wakeD > 13) { c.wakeD -= 13; const i = lay(FOAM, c.x - ca * c.len * 0.5, c.y - sa * c.len * 0.5, 15 * w + 9 * s, 0.85 * Math.min(1, s), 3.4 + 2 * s); F[i + 4] = c.angle; for (const q of BOTH) lay(FOAM, c.x + ca * c.len * 0.1 - sa * q * c.wid * 0.55, c.y + sa * c.len * 0.1 + ca * q * c.wid * 0.55, 9 + 8 * s, 0.55 * Math.min(1, s), 2.6); }
-    if (v > 120) for (let k = roll(30 * s, dt); k > 0; k--) { const q = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.35) add(SMOKE, c.x + ca * c.len * 0.3 - sa * q * c.wid * 0.45, 3, c.y + sa * c.len * 0.3 + ca * q * c.wid * 0.45, c.vx * 0.5 - sa * q * 40 * s, 34 * s, c.vy * 0.5 + ca * q * 40 * s, 4, 20, 0.6, FOAMC, 0.4, 90, 1); else add(DROP, c.x + ca * c.len * 0.34 - sa * q * c.wid * 0.45, 3, c.y + sa * c.len * 0.34 + ca * q * c.wid * 0.45, c.vx * 0.6 - sa * q * rand(30, 90) * s, rand(40, 120) * s, c.vy * 0.6 + ca * q * rand(30, 90) * s, rand(0.25, 0.6), 0, 0.6, WATER, 0.45, 330, 0.4, 1); }
+    const lv = level(c.x, c.y) + 3; if (v > 120) for (let k = roll(30 * s, dt); k > 0; k--) { const q = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.35) add(SMOKE, c.x + ca * c.len * 0.3 - sa * q * c.wid * 0.45, lv, c.y + sa * c.len * 0.3 + ca * q * c.wid * 0.45, c.vx * 0.5 - sa * q * 40 * s, 34 * s, c.vy * 0.5 + ca * q * 40 * s, 4, 20, 0.6, FOAMC, 0.4, 90, 1); else add(DROP, c.x + ca * c.len * 0.34 - sa * q * c.wid * 0.45, lv, c.y + sa * c.len * 0.34 + ca * q * c.wid * 0.45, c.vx * 0.6 - sa * q * rand(30, 90) * s, rand(40, 120) * s, c.vy * 0.6 + ca * q * rand(30, 90) * s, rand(0.25, 0.6), 0, 0.6, WATER, 0.45, 330, 0.4, 1); }
   }
   let last = 0; const dtOf = () => { const t = uWet.value[1], d = t - last; last = t; return d > 0 && d < 0.2 ? d : 0; };
   function view(cam, car) {   // just before it's drawn
@@ -221,7 +221,7 @@ export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL,
 
   // the game: what goes bang and who's shooting (called once by game/roam.js)
   function attach(r) {
-    R = r; const bs = r.E.buildings; chims = []; for (let i = 0; i < bs.length; i++) { const b = bs[i], f = b.front; if (!f || b.shed || b.church || b.label || (i * 7919) % 5) continue; const two = b.levels > 1, hw = two ? 10 + Math.min(3, b.levels) * 34 : 43, dp = f.D > 104 ? 80 : f.D; chims.push({ x: f.x + f.tx * 9 - f.nx * dp / 2, y: f.y + f.ty * 9 - f.ny * dp / 2, h: f.base + hw + Math.min(two ? 34 : 30, dp * 0.37) + 17 }); }
+    R = r; const bs = r.E.buildings; chims = new Map(); for (let i = 0; i < bs.length; i++) { const b = bs[i], f = b.front; if (!f || b.shed || b.church || b.label || (i * 7919) % 5) continue; const two = b.levels > 1, hw = two ? 10 + Math.min(3, b.levels) * 34 : 43, dp = f.D > 104 ? 80 : f.D; { const q = { x: f.x + f.tx * 9 - f.nx * dp / 2, y: f.y + f.ty * 9 - f.ny * dp / 2, h: f.base + hw + Math.min(two ? 34 : 30, dp * 0.37) + 17 }, k = CK(q.x, q.y); if (!chims.has(k)) chims.set(k, []); chims.get(k).push(q); } }
     r.on('shot', (x, y, owner, id) => { if (id === 'fists' || id === 'eggs' || id === 'hurl' || id === 'pan') return; const c = owner && owner.angle !== undefined ? owner.face ?? owner.angle : 0, h = groundH(x, y) + 24; light(x, h, y, 170, 3.4, 2, 0.8, 0.09); add(GLOW, x, h, y, Math.cos(c) * 40, 0, Math.sin(c) * 40, 13, 0, 0.08, WARM, 0.9); smoke(x, h, y, 3, GREY, 0.4, 0.7, 12, 10); });
     return api;
   }
