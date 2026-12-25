@@ -57,8 +57,10 @@ function profiledSheet(THREE) {   // box-profile cladding
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-let MATS = null;   // the materials, shared by every neighbourhood
-export function buildHouses({ THREE, list, groundH, hash, tex, scene }) {
+let MATS = null, CONTACT = null, count = 0;   // the materials, shared by every neighbourhood
+export function buildHouses(o) { const g = housesInTurn(o); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+// the same a few houses at a time (it stops for breath every so often). signW: how wide the name boards are painted
+export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 1024 }) {
   const col = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   const B = { render: new Batch(), stone: new Batch(), slate: new Batch(), trim: new Batch(), open: new Batch(), metal: new Batch() };
   const signs = [], contact = { p: [], a: [] };
@@ -69,6 +71,7 @@ export function buildHouses({ THREE, list, groundH, hash, tex, scene }) {
   const UP = [0, 1, 0], DN = [0, -1, 0], Z = [0, 0], uv0 = [Z, Z, Z, Z];
 
   for (const { b, ox, oz, tx, tz, nx, nz, L, D, base, lo, street } of list) {
+    if (++count % 3 === 0) yield;
     const h = k => hash((b.x | 0) + k * 17, (b.y | 0) - k * 5), pick = (a, k) => a[Math.floor(h(k) * a.length) % a.length];
     // the building's own frame: u along the front, y up from the floor, o out from the front wall (inside is negative)
     const P = (u, y, o) => [ox + tx * u + nx * o, base + y, oz + tz * u + nz * o], Nn = (u, y, o) => [tx * u + nx * o, y, tz * u + nz * o];
@@ -152,10 +155,10 @@ export function buildHouses({ THREE, list, groundH, hash, tex, scene }) {
       continue;
     }
 
-    const two = b.levels > 1, lv1 = Math.min(3, b.levels), hw = two ? 10 + lv1 * 34 : 43, bung = !two && b.roofShape === 1;
-    const depth = D > 104 ? 80 : D, o0 = -depth, rise = Math.min(two ? 34 : 30, depth * 0.37);
-    const stone = b.label === 'HALL' || (two && !b.label && h(2) < 0.13), shop = !!b.label && b.label !== 'HALL' && b.label !== 'SCHOOL';
-    const terr = two && street, n = terr && !stone ? Math.max(1, Math.round(L / 92)) : 1, hip = bung && L > depth * 1.05 ? depth * 0.5 : 0;
+    const two = b.levels > 1, lv1 = Math.min(b.tall ? 6 : 3, b.levels), hw = two ? 10 + lv1 * 34 : 43, bung = !two && b.roofShape === 1;
+    const depth = D > 104 && b.roofShape !== 2 ? 80 : D, o0 = -depth, rise = Math.min(two ? 34 : 30, depth * 0.37);
+    const flat = b.roofShape === 2, stone = b.label === 'HALL' || (two && !b.label && !b.wing && h(2) < 0.13), shop = !!b.label && !b.plain && b.label !== 'HALL' && b.label !== 'SCHOOL';
+    const terr = two && street, n = terr && !stone && !b.plain ? Math.max(1, Math.round(L / 92)) : 1, hip = bung && L > depth * 1.05 ? depth * 0.5 : 0;
     const sl = pick(SLATE, 3), wt = stone ? B.stone : B.render, ws = stone ? 34 : 28;
     for (let k = 0; k < n; k++) {
       const u0 = L * k / n, u1 = L * (k + 1) / n, w = u1 - u0, mid = (u0 + u1) / 2, hk = j => h(j + k * 11 + 20), of = (a, j) => a[Math.floor(hk(j) * a.length) % a.length];
@@ -177,21 +180,24 @@ export function buildHouses({ THREE, list, groundH, hash, tex, scene }) {
         box(B.trim, a + 3, doorAt - 10, 0, 7.6, 0, 0.9, pc); box(B.trim, doorAt + 10, z - 3, 0, 7.6, 0, 0.9, pc);
         box(B.trim, a - 1, z + 1, 31, 41, 0, 2.2, pc); box(B.trim, a - 2, z + 2, 41, 42.6, 0, 3.8, mul(pc, 0.8));
         signs.push({ label: b.label, p: P((a + z) / 2, 36, 2.5), w: Math.min(z - a - 4, 76), h: 8.6, n: F, bg: b.wall });
-      } else {
+      } else if (b.wing) row(two ? 9.5 : 10.5, false);
+      else {
         const d0 = doorAt - dw / 2, d1 = doorAt + dw / 2;
         holes.push({ s0: d0, s1: d1, y0: 0.6, y1: 32, cell: hk(5) < 0.7 ? 5 : 7, c: dc, d: 3 }); box(B.trim, d0 - 3, d1 + 3, lo, 0.7, 0, 6, CONC);
         if (stone || (sash && hk(6) < 0.45)) { const f = stone ? col('#d8d3c4') : wc.map((v, i) => Math.min(1, v * 0.5 + dc[i] * 0.55)); box(B.trim, d0 - 3, d0, 0, 34, 0, 0.8, f); box(B.trim, d1, d1 + 3, 0, 34, 0, 0.8, f); box(B.trim, d0 - 3, d1 + 3, 32, 35, 0, 1, f); }
         row(two ? 9.5 : 10.5, true);
+        if (b.plain && b.label && k === 0) { const s = Math.min(w - 6, 24 + b.label.length * 4.4, 84); box(B.trim, doorAt - s / 2 - 1.5, doorAt + s / 2 + 1.5, 35.4, 43.4, 0, 1.2, mul(col(b.wall), 0.8)); signs.push({ label: b.label, p: P(doorAt, 39.4, 1.5), w: s, h: 7, n: F, bg: b.wall }); }
       }
       for (let lv = 1; lv < lv1; lv++) row(10 + lv * 34, false);
       front(wt, u0, u1, lo, hw, holes, wc, shopU ? null : pl, ws);
       const bh = []; if (D === depth) for (const f of [0.28, 0.72]) for (let lv = 0; lv < lv1; lv++) bh.push({ s0: u0 + w * f - 8, s1: u0 + w * f + 8, y0: 12 + lv * 34, y1: 29 + lv * 34, cell: 2 });
       backW(wt, o0, u0, u1, lo, hw, bh, wc, pl, ws);
-      const gw = depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
-      if (k === 0) { sideW(wt, u0, -1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip) gable(wt, u0, -1, o0, 0, hw, rise, wc, ws); }
-      if (k === n - 1) { sideW(wt, u1, 1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip) gable(wt, u1, 1, o0, 0, hw, rise, wc, ws); }
-      const rc = hip ? col('#8a7a70') : mul(sl, 0.92 + hk(9) * 0.16), rm = roof(u0, u1, o0, 0, hw, rise, rc, hip, [k === 0, k === n - 1]);
-      chimney(hip ? mid + w * 0.12 : u0 + (k ? 0 : 7), rm, hw + rise, wc, two ? 3 : 2); if (k === n - 1 && !hip && w > 62) chimney(u1 - 7, rm, hw + rise, wc, 2);
+      const gn = Math.floor(depth / 62), gw = depth > 100 ? Array.from({ length: gn * lv1 }, (_, i) => { const c = o0 * ((i % gn) + 0.5) / gn, y = 12 + Math.floor(i / gn) * 34; return { s0: c - 8, s1: c + 8, y0: y, y1: y + 18, cell: 2 }; }) : depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
+      if (k === 0) { sideW(wt, u0, -1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u0, -1, o0, 0, hw, rise, wc, ws); }
+      if (k === n - 1) { sideW(wt, u1, 1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u1, 1, o0, 0, hw, rise, wc, ws); }
+      if (flat) { box(B.trim, u0 - 2, u1 + 2, hw, hw + 5, o0 - 2, 2, mul(wc, 0.82)); box(B.trim, u0, u1, hw + 5, hw + 5.2, o0, 0, col('#77787a')); continue; }
+      const rc = b.slate ? col(b.slate) : hip ? col('#8a7a70') : mul(sl, 0.92 + hk(9) * 0.16), rm = roof(u0, u1, o0, 0, hw, rise, rc, hip, [k === 0, k === n - 1]);
+      if (!b.wing) chimney(hip ? mid + w * 0.12 : u0 + (k ? 0 : 7), rm, hw + rise, wc, two ? 3 : 2); if (k === n - 1 && !hip && !b.wing && w > 62) chimney(u1 - 7, rm, hw + rise, wc, 2);
       if (n > 1 || h(9) < 0.6) box(B.trim, u1 - 3.1, u1 - 1.9, lo + 3, hw - 3, 0.1, 1.4, DARK);   // downpipe
       if (stone) for (const u of [u0, u1]) for (let y = 0, j = 0; y < hw - 6; y += 7.5, j++) { const q = j % 2 ? 9 : 5.5; box(B.trim, u === u0 ? u0 - 0.4 : u1 - q, u === u0 ? u0 + q : u1 + 0.4, y, y + 6.6, -4, 0.5, col('#cfc9ba')); }
       if (bung && w > 80) { const s0 = doorAt + dw / 2 + 2, hz = holes.filter(q => q.s0 > s0).sort((a, e) => a.s0 - e.s0)[0], s1 = Math.min(hz ? hz.s0 - 1.5 : u1 - 2, s0 + 20); if (s1 - s0 > 5) box(B.stone, s0, s1, 0, hw - 3, -0.5, 1, col('#cbbfae'), 30); }
@@ -220,14 +226,14 @@ export function buildHouses({ THREE, list, groundH, hash, tex, scene }) {
   {
     const g = new THREE.BufferGeometry(), c = []; for (const a of contact.a) c.push(0.03, 0.035, 0.04, a);
     g.setAttribute('position', new THREE.Float32BufferAttribute(contact.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }));
+    const m = new THREE.Mesh(g, CONTACT ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }));
     m.renderOrder = -8; scene.add(m); out.push(m);
   }
   for (const s of signs) {   // name boards
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 116; const x = c.getContext('2d'); x.fillStyle = s.bg; x.fillRect(0, 0, 1024, 116);
+    const c = document.createElement('canvas'); c.width = signW; c.height = 116 * signW / 1024; const x = c.getContext('2d'); x.scale(signW / 1024, signW / 1024); x.fillStyle = s.bg; x.fillRect(0, 0, 1024, 116);
     x.font = '600 78px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(0,0,0,.45)'; x.fillText(s.label, 515, 65, 980); x.fillStyle = '#efe6c8'; x.fillText(s.label, 512, 61, 980);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), lam({ map: t, vertexColors: false })); m.position.set(...s.p); m.rotation.y = Math.atan2(s.n[0], s.n[2]); m.receiveShadow = true; scene.add(m); out.push(m);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), lam({ map: t, vertexColors: false })); m.position.set(...s.p); m.rotation.y = Math.atan2(s.n[0], s.n[2]); m.userData.sign = true; m.receiveShadow = true; scene.add(m); out.push(m);
   }
   return out;
 }

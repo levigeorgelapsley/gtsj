@@ -114,7 +114,7 @@ export function makeRounds(A) {
   const itemG = { chips: new THREE.BoxGeometry(6, 4, 5), paper: new THREE.CylinderGeometry(1.7, 1.7, 9, 8).rotateX(Math.PI / 2), milk: new THREE.CylinderGeometry(1.4, 1.9, 8, 8) }, itemM = { chips: mat('#d8b27a'), paper: mat('#f0ede2'), milk: mat('#ffffff', 0.15) };
   const shots = Array.from({ length: 8 }, () => { const m = mesh(itemG.chips, itemM.chips); m.visible = false; scene.add(m); return { m, on: false }; }); let shotN = 0;
   // front doors: the side of a house that faces the road it's on, if it's near enough to reach from a van
-  let doors = null; const allDoors = () => doors ||= E.buildings.filter(b => !b.shed && !b.church && !b.prop && b.w < 330 && b.h < 330 && R.graph.nearest(b.x, b.y) >= 0).map(b => { const i = R.graph.nearest(b.x, b.y), n = R.ND[i], d = dist(n, b), a = Math.atan2(n.y - b.y, n.x - b.x), p = { x: b.x, y: b.y }; for (let k = 0; k < d; k += 6) { p.x = b.x + Math.cos(a) * k; p.y = b.y + Math.sin(a) * k; if (!R.inBuilding(p.x, p.y, 9)) break; } return { ...p, a, gap: dist(p, n) - n.hw, ok: !R.inRiver(p.x, p.y, 10) }; }).filter(d => d.ok && d.gap > -4 && d.gap < 210);
+  const doors = new Map(), allDoors = v => { if (!doors.has(v)) doors.set(v, doorsBy(v)); return doors.get(v); }, doorsBy = v => E.buildings.filter(b => dist(b, v) < 2300 && !b.shed && !b.church && !b.prop && b.w < 330 && b.h < 330 && R.graph.nearest(b.x, b.y) >= 0).map(b => { const i = R.graph.nearest(b.x, b.y), n = R.ND[i], d = dist(n, b), a = Math.atan2(n.y - b.y, n.x - b.x), p = { x: b.x, y: b.y }; for (let k = 0; k < d; k += 6) { p.x = b.x + Math.cos(a) * k; p.y = b.y + Math.sin(a) * k; if (!R.inBuilding(p.x, p.y, 9)) break; } return { ...p, a, gap: dist(p, n) - n.hw, ok: !R.inRiver(p.x, p.y, 10) }; }).filter(d => d.ok && d.gap > -4 && d.gap < 210);
   const ROUNDS = {
     chips: { name: 'HOT CHIPS, COMIN\' THROUGH', item: 'chips', what: 'chip', unit: 'dinners', base: 4, per: 9, secs: 13, folk: true, btn: 'CHIPS', got: ['Lovely!', 'Is that the vinegar?', 'I said CURRY!', 'About time!', 'In me hand! IN ME HAND!'] },
     papers: { name: 'THE PAPER ROUND', item: 'paper', what: 'paper', unit: 'papers', base: 6, per: 6, secs: 9.5, btn: 'ROUND', got: ['Special delivery!', 'Thump!', 'On the mat!', 'Read all about it!'] },
@@ -125,7 +125,7 @@ export function makeRounds(A) {
     const act = {
       id: kind, name: D.name, sub: `Round ${L}: ${n} ${D.unit}`, car: c, col: '#ffd400',
       begin() {
-        const v = E.VILLAGES.reduce((a, b) => dist(a, c) < dist(b, c) ? a : b), all = shuffle(allDoors().filter(d => dist(d, v) < 2100)); for (const d of all) if (s.left.length < n && !s.left.some(q => dist(q, d) < 170)) s.left.push({ x: d.x, y: d.y, a: d.a });
+        const v = E.VILLAGES.reduce((a, b) => dist(a, c) < dist(b, c) ? a : b), all = shuffle(allDoors(v).filter(d => dist(d, v) < 2100)); for (const d of all) if (s.left.length < n && !s.left.some(q => dist(q, d) < 170)) s.left.push({ x: d.x, y: d.y, a: d.a });
         s.n = s.left.length; if (!s.n) { A.off('Nobody\'s hungry'); return; }
         // the longest it should take: the nearest door each time, by road
         let at = c, l = 0; const L2 = [...s.left]; while (L2.length) { L2.sort((a, b) => dist(a, at) - dist(b, at)); l += dist(at, L2[0]) * 1.35; at = L2.shift(); } act.clock = Math.max(35, l / 235 + s.n * D.secs * 0.42) * Math.max(0.72, 1.06 - L * 0.035); s.ammo = s.n + 3 + Math.ceil(s.n * 0.3);

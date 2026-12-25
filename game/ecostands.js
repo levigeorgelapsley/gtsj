@@ -22,7 +22,7 @@ export function makeStands(R, own) {   // own: { owned(id), site(id) → does he
     if (apart && Object.values(R.PLACES).some(p => Math.hypot(p.x - x, p.y - y) < apart)) return false;   // (the camera needs elbow room behind whoever's stopped at one)
     for (let k = 0; k < 8; k++) if (R.inBuilding(x + Math.cos(k * Math.PI / 4) * r * 0.55, y + Math.sin(k * Math.PI / 4) * r * 0.55, 14)) return false;   // (a bench, or a wall no bigger than one)
     let lo = 1e9, hi = -1e9; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, h = groundH(X, Y); if (R.inBuilding(X, Y, 12) || R.inRiver(X, Y, 26) || R.roadEdge(X, Y) < 4 || R.onSide(X, Y, 4)) return false; lo = Math.min(lo, h); hi = Math.max(hi, h); }
-    return hi - lo < slope && !E.trees.some(t => Math.hypot(t.x - x, t.y - y) < t.r * 0.5 + r);
+    return hi - lo < slope && !E.treesBy(x, y).some(t => Math.hypot(t.x - x, t.y - y) < t.r * 0.5 + r);
   };
   const space = (xm, ym, gap, r, apart) => { for (const s of [9, 16, 30]) { const q = R.kerb(xm, ym, gap, roomFor(r, s, apart)); if (q) return q; } return null; };
 

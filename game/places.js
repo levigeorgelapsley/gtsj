@@ -79,10 +79,10 @@ function solid(x, y, w, h, a, H, base, o) {
   const g = base ?? gH(x, y), b = Object.assign({ x, y, w, h, a, own: true, prop: true, levels: 0, label: null, top: g + H, base: g, low: H < 34 }, o); blds.push(b); index(b); return b;
 }
 function index(b) { const r = Math.hypot(b.w, b.h) / 2; for (let i = Math.floor((b.x - r) / SG); i <= Math.floor((b.x + r) / SG); i++) for (let j = Math.floor((b.y - r) / SG); j <= Math.floor((b.y + r) / SG); j++) { const k = i * 8192 + j; if (!SOL.has(k)) SOL.set(k, []); SOL.get(k).push(b); } }
-// the buildings that could be touching anything round about x, y (within 120). All of them, till the world's finished being built
-const BG = new Map(), BC = 512; let done = false, count = -1;
+// the buildings that could be touching anything round about x, y (within 120). New ones are taken in as they come
+const BG = new Map(), BC = 512; let count = 0;
 export function nearBlds(l, x, y) {
-  if (!done) return l; if (l.length !== count) { count = l.length; BG.clear(); for (const b of l) { const r = Math.hypot(b.w, b.h) / 2 + 125; for (let i = Math.floor((b.x - r) / BC); i <= Math.floor((b.x + r) / BC); i++) for (let j = Math.floor((b.y - r) / BC); j <= Math.floor((b.y + r) / BC); j++) { const k = i * 8192 + j; let q = BG.get(k); if (!q) BG.set(k, q = []); q.push(b); } } }
+  if (l.length !== count) { if (l.length < count) { BG.clear(); count = 0; } for (; count < l.length; count++) { const b = l[count], r = Math.hypot(b.w, b.h) / 2 + 125; for (let i = Math.floor((b.x - r) / BC); i <= Math.floor((b.x + r) / BC); i++) for (let j = Math.floor((b.y - r) / BC); j <= Math.floor((b.y + r) / BC); j++) { const k = i * 8192 + j; let q = BG.get(k); if (!q) BG.set(k, q = []); q.push(b); } } }
   return BG.get(Math.floor(x / BC) * 8192 + Math.floor(y / BC)) || NONE;
 }
 const NONE = [];
@@ -277,7 +277,7 @@ export function build(ctx) {
   const edges = (b, road, pad) => { const c = Math.cos(b.a), s = Math.sin(b.a); for (let u = -1; u <= 1.001; u += 0.25) for (let v = -1; v <= 1.001; v += 0.5) { const x = b.x + u * b.w / 2 * c - v * b.h / 2 * s, y = b.y + u * b.w / 2 * s + v * b.h / 2 * c; if (roadEdge(x, y) < road || onSide(x, y, pad) || zone(x, y, 10) || landAt(x, y) >= 2 || kept(x, y, 60)) return true; } return false; };
   const made = [0, 0], CAP = [46, 34]; extra = [];
   for (const [cx, cy, a, hw, gap, vil, code] of spots) for (const side of [-1, 1]) {
-    if (made[vil] >= CAP[vil]) continue; const k = cx + side * 31, main = code === 0 || code <= 2, w0 = 92 + hash(k, cy) * 92, d = main ? 72 + hash(k, 5) * 26 : 70 + hash(k, 6) * 30;
+    if (vil > 1 || made[vil] >= CAP[vil]) continue; const k = cx + side * 31, main = code === 0 || code <= 2, w0 = 92 + hash(k, cy) * 92, d = main ? 72 + hash(k, 5) * 26 : 70 + hash(k, 6) * 30;
     for (const w of [w0, 88]) {
       const o = hw + gap + hash(k, 7) * (main ? 5 : 26) + d / 2, b = { x: cx - Math.sin(a) * side * o, y: cy + Math.cos(a) * side * o, w, h: d, a: side > 0 ? a : a + PI }; if (edges(b, 46, 40) || rectClash(b, 46, main ? 30 : 40) || trees.some(t => t.r > 38 && Math.hypot(t.x - b.x, t.y - b.y) < 60)) continue;
       const c = Math.cos(b.a), s = Math.sin(b.a), hs = [-1, 1].flatMap(u => [-1, 1].map(v => gH(b.x + u * w / 2 * c - v * d / 2 * s, b.y + u * w / 2 * s + v * d / 2 * c))); if (Math.max(...hs) - Math.min(...hs) > 34) continue;
@@ -456,7 +456,6 @@ function farm(F, i) {
 // ---------------------------------------------------------------- drawn: called once all the ground is down. ctx has what the engine draws with
 let VIS = [], INST = {};
 export function bake(ctx) {
-  done = true;
   if (OFF) return; Object.assign(C, ctx); const { photo, stdM, scene, FAR_CULL } = ctx;
   const lam = o => new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, o)); C.mats = { vc: lam(), sign: new THREE.MeshLambertMaterial({ map: signSheet(), side: THREE.DoubleSide }), pool: new THREE.MeshStandardMaterial({ color: '#4a5f52', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.86 }) }; for (const n of ['stone', 'render']) C.mats[n] = photo[n] ? lam({ map: photo[n], color: new THREE.Color(1.25, 1.25, 1.25) }) : C.mats.vc;
   // (ground: triangles laid flat on the terrain, in the engine's own order of what lies on what)

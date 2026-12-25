@@ -1,6 +1,7 @@
 // The road network, for anybody who has to find their way about: traffic, the guards and the map's route line.
 // Points every 60 units or so along the circuit (T) and the side roads, joined up where the roads really meet.
-export function makeGraph({ T, N, SIDE, inBounds }) {
+// big: the whole valley (game/stream.js). Far too many roads to go through them all for anything while the game's running, so what's asked for by chance is found near where he is (here)
+export function makeGraph({ T, N, SIDE, inBounds, big = false }) {
   const nodes = [];   // { x, y, hw, to: [node numbers], loop: index on the circuit or -1, code }
   const GR = 300, grid = new Map(), key = (x, y) => Math.floor(x / GR) * 4096 + Math.floor(y / GR);
   const add = (x, y, hw, loop, code) => { const i = nodes.length; nodes.push({ x, y, hw, to: [], loop, code }); const k = key(x, y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); return i; };
@@ -20,7 +21,7 @@ export function makeGraph({ T, N, SIDE, inBounds }) {
   loop.forEach((n, k) => join(n, loop[(k + 1) % loop.length]));
   const ends = [];
   for (const r of SIDE) {
-    if (r.code > 4) continue;
+    if (r.code > 4 || big && r.fl & 16) continue;
     let prev = -1, first = -1, carry = 0;
     for (let i = 0; i < r.pts.length; i++) {
       const p = r.pts[i]; if (!inBounds(p.x, p.y)) { if (prev >= 0) break; continue; }
@@ -33,17 +34,19 @@ export function makeGraph({ T, N, SIDE, inBounds }) {
     if (first >= 0) ends.push([first, r], [prev, r]);
   }
   // where a road ends on another one, they're joined (a road's own points don't count)
-  const own = new Map(); { let k = loop.length; for (let e = 0; e < ends.length; e += 2) { const a = ends[e][0], b = ends[e + 1][0]; for (let i = a; i <= b; i++) own.set(i, e >> 1); } }
+  const own = new Int32Array(nodes.length).fill(-1); { let k = loop.length; for (let e = 0; e < ends.length; e += 2) { const a = ends[e][0], b = ends[e + 1][0]; for (let i = a; i <= b; i++) own[i] = e >> 1; } }
   ends.forEach(([n], e) => {
-    const p = nodes[n]; for (let i = 0; i < nodes.length; i++) if (own.get(i) !== e >> 1 && Math.hypot(nodes[i].x - p.x, nodes[i].y - p.y) < 14) join(n, i);
-    const o = near(p.x, p.y, (q, i) => own.get(i) !== e >> 1, 95); if (o >= 0) join(n, o);
+    const p = nodes[n], gx = Math.floor(p.x / GR), gy = Math.floor(p.y / GR); let met = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const i of grid.get((gx + a) * 4096 + gy + b) || []) if (own[i] !== e >> 1 && Math.hypot(nodes[i].x - p.x, nodes[i].y - p.y) < 14) { join(n, i); met = true; }
+    if (big && met) return; const o = near(p.x, p.y, (q, i) => own[i] !== e >> 1, 95); if (o >= 0) join(n, o);
   });
   // only what can be driven to from the circuit. A road that stops short of the one it belongs to (at a wide junction) is joined to it
   const seen = new Set(), flood = a => { const q = [a]; seen.add(a); while (q.length) for (const j of nodes[q.pop()].to) if (!seen.has(j)) { seen.add(j); q.push(j); } }; flood(loop[0]);
-  for (let go = true; go;) { go = false; let b = null, bd = 330; for (const [n] of ends) if (!seen.has(n)) { const o = near(nodes[n].x, nodes[n].y, (_, i) => seen.has(i), bd), d = o < 0 ? Infinity : Math.hypot(nodes[o].x - nodes[n].x, nodes[o].y - nodes[n].y); if (d < bd) { bd = d; b = [n, o]; } } if (b) { join(...b); flood(b[0]); go = true; } }
+  if (big) for (let k = 0; k < 4; k++) for (const [n] of ends) if (!seen.has(n)) { const o = near(nodes[n].x, nodes[n].y, (_, i) => seen.has(i), 130); if (o >= 0) { join(n, o); flood(n); } }
+  if (!big) for (let go = true; go;) { go = false; let b = null, bd = 330; for (const [n] of ends) if (!seen.has(n)) { const o = near(nodes[n].x, nodes[n].y, (_, i) => seen.has(i), bd), d = o < 0 ? Infinity : Math.hypot(nodes[o].x - nodes[n].x, nodes[o].y - nodes[n].y); if (d < bd) { bd = d; b = [n, o]; } } if (b) { join(...b); flood(b[0]); go = true; } }
   const on = i => seen.has(i), nearest = (x, y, ok) => near(x, y, (n, i) => on(i) && (!ok || ok(n, i)));
   // the quickest way from one point to another: a list of node numbers
   const D = new Float64Array(nodes.length), P = new Int32Array(nodes.length);
+  const SLOW = [1, 1.05, 1.2, 1.3, 1.7];   // (the main road's quicker than up through the fields)
   function path(a, b) {
     if (a < 0 || b < 0) return []; if (a === b) return [a];
     D.fill(Infinity); P.fill(-1); D[a] = 0; const B = nodes[b], h = i => Math.hypot(nodes[i].x - B.x, nodes[i].y - B.y), heap = [[h(a), a]];
@@ -51,7 +54,7 @@ export function makeGraph({ T, N, SIDE, inBounds }) {
     const pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[i] = heap[c]; i = c; } heap[i] = e; } return top; };
     while (heap.length) {
       const [f, i] = pop(); if (i === b) break; if (f > D[i] + h(i) + 1e-6) continue;
-      for (const j of nodes[i].to) { const d = D[i] + Math.hypot(nodes[j].x - nodes[i].x, nodes[j].y - nodes[i].y); if (d < D[j]) { D[j] = d; P[j] = i; push([d + h(j), j]); } }
+      for (const j of nodes[i].to) { const d = D[i] + Math.hypot(nodes[j].x - nodes[i].x, nodes[j].y - nodes[i].y) * (big ? SLOW[nodes[j].code] : 1); if (d < D[j]) { D[j] = d; P[j] = i; push([d + h(j), j]); } }
     }
     if (P[b] < 0) return []; const out = []; for (let i = b; i >= 0; i = P[i]) out.push(i); return out.reverse();
   }
@@ -64,5 +67,8 @@ export function makeGraph({ T, N, SIDE, inBounds }) {
     return c[Math.floor(Math.random() * c.length)];
   }
   const all = [...seen];
-  return { nodes, nearest, path, onward, on, all, any: () => all[Math.floor(Math.random() * all.length)] };
+  // the points within a square 4200 either way of somewhere. (The same list till he's moved on a bit)
+  const box = { l: all, x: 1e9, y: 0 }; let here = null;
+  function about(x, y) { if (!big) return all; if (Math.abs(x - box.x) + Math.abs(y - box.y) < 500) return box.l; const l = [], c = Math.ceil(4200 / GR), gx = Math.floor(x / GR), gy = Math.floor(y / GR); for (let a = -c; a <= c; a++) for (let b = -c; b <= c; b++) for (const i of grid.get((gx + a) * 4096 + gy + b) || []) if (seen.has(i)) l.push(i); box.x = x; box.y = y; return box.l = l; }
+  return { nodes, nearest, path, onward, on, all, about, set here(f) { here = f; }, any: () => { const h = here && here(), l = h ? about(h.x, h.y) : all; return l.length ? l[Math.floor(Math.random() * l.length)] : all[0]; } };
 }

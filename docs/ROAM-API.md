@@ -71,3 +71,15 @@ Everybody else's files: leave alone, or make the smallest possible edit and say 
 ## Tone and rules
 Warm, daft Donegal comedy, a St Johnston pensioner on a crime spree. Nobody dies: people get flattened, huff and get up. No blood on children, and no children in this game at all. Weapons are daft (hurl, spud gun, slurry gun...), nothing that's a real gun. Everybody and every business is made up. No real brands. No swearing beyond "eejit". No sectarian or political jokes, nothing about real gangs or the Troubles.
 Works with keyboard and mouse, controller and touch. Must hold ~50 fps: no per-frame allocation in hot loops, share geometries and materials, hide what's over ~2700 units off, merge static things, no new shadow lights.
+
+## The big map (game/stream.js)
+
+About 11 x 18 km, 11,700 buildings and 50,000 road points: **never go through all of them while the game's running.**
+- `E.bldsBy(x, y)` and `E.treesBy(x, y)`: the buildings and trees that could touch a point. `R.graph.about(x, y)`: the road points within 4200. `R.graph.any()`: a random one near him. `graph.all`, `E.buildings`, `E.SIDE`: at start-up only. (`E.trees` has only those round the loop.)
+- `E.STR` (null on the old map): `chunks` (squares of 2560), `lowsAt(x, y)` walls and hedges, `marks` ground kept clear, `picture` the valley from above.
+- Water: `E.WATER.dist(x, y)` units to the bank, below 0 in the water, under bridges too (`inRiver` is false on a bridge). `groundH` is the top of a bridge, `E.meshH` the land or river bed below it.
+- Rooms are at x > `R.INSIDE` (90,000): never write the number.
+- New `R.PLACES`: lifford, courthouse, bridge, liffordgarda, tinnies, dogs, strabane, ballindrait, porthall, killea, derry, bready, ballymagorry. The first two of `E.VILLAGES` are still Carrigans and St Johnston.
+- A building's `front` (when it has one) says where its street side is: ox, oz corner, tx, tz along, nx, nz out, L, D, base.
+- At start-up `gradeRoads` (stream.js) shapes the ground to the roads: no steeper than 0.3, up to each bridge's ends, out of the water. `makeHouses` moves or trims houses that stood on a road or in the river. A bridge over a road is left out (one height anywhere), so those are crossroads.
+- `c.flat` is null or four numbers, one a tyre (1 is burst): never a plain number.

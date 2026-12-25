@@ -1,6 +1,6 @@
 # Grand Theft St Johnston
 
-An open-world browser game (three.js, no build step) set in St Johnston and Carrigans, Co. Donegal, on their real roads.
+An open-world browser game (three.js, no build step) set in the Foyle valley: St Johnston, Carrigans, Killea, Porthall and Lifford, Co. Donegal, on their real roads.
 They've cut Dezzie Rodgers' pension again, so he's taking it out of the parish one borrowed vehicle at a time.
 
 To play it, open `index.html` through any web server.
@@ -34,6 +34,12 @@ games differ, that file asks `ROAM` first. The rest is in `game/`:
 - `places.js` (the map beyond the villages), `clock.js` + `weather.js`, `moves.js` (on foot), `combat.js`, `craft.js` (damage, tyres, boats, aircraft),
   `interiors.js` + `rooms.js`, `economy.js` + `eco*.js`, `garda.js` + `gardakit.js`, `world.js` + `world*.js` (people, traffic, crews, events),
   `activities.js` + `act-*.js` (odd jobs, races, larks). How they plug into `roam.js` is in `docs/ROAM-API.md`.
+
+`stream.js` builds what's near you out of the big map a few milliseconds at a time (roads, houses, hedges, trees, lamps), throws it away behind you, and
+draws the rest of the valley coarsely as far as the hills. `?map=donegal` still gives the old, small map.
+
+The whole map (Killea to Lifford) is `maps/foyle.js`, baked in a browser by `tools/bake-map.html` from OpenStreetMap and Copernicus data; the comments in it
+say what each list holds. `tools/map-view.html` draws it from above, and with `?check=1&post=1` checks it.
 
 `tools/roam-test.js` has test scripts that play the game faster than real time (needs `?debug=1`).
 
