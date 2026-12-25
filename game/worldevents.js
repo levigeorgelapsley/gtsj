@@ -62,7 +62,7 @@ export function makeEvents(R, W, props) {
   function stop() { if (!ev) return; const e = ev; ev = null; e.k.end?.(e); wait = rand(55, 120); }
   function update(dt) {
     if (ev) { ev.t += dt; if (ev.k.tick(ev, dt)) stop(); return; }
-    if (R.stars || R.down || R.inside || R.story.job || R.busy()) return; wait -= dt; if (wait > 0) return; wait = 6; const h = R.clock.h, L = Object.keys(KINDS).filter(k => k !== last && KINDS[k].on(h)); begin(pick(L));
+    if (R.stars || R.down || R.inside || R.story.job || R.busy()) return; wait -= dt; if (wait > 0) return; wait = 6; const h = R.clock.h, L = Object.keys(KINDS).filter(k => k !== last && KINDS[k].on(h)); if (L.length) begin(pick(L));
   }
   return {
     update, begin, stop, KINDS: Object.keys(KINDS), get now() { return ev; }, marks: () => ev ? ev.k.marks(ev) : [], hint: () => ev && ev.k.hint ? ev.k.hint(ev) : null, use: () => !!(ev && ev.k.use && ev.k.use(ev)), floored() {},

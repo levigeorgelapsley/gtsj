@@ -80,7 +80,7 @@ export function makeGardaKit(R) {
   const stingG = merged([box(74, 0.8, 7, 0, 0.6, 0, '#1a1b1e'), ...Array.from({ length: 19 }, (_, k) => [-2, 2].map(z => paint(new THREE.ConeGeometry(0.7, 4, 5).translate(-36 + k * 4, 2.6, z), '#cfd4da')))]), stings = [0, 1].map(() => { const m = put(scene, stingG); m.visible = false; return { m, on: false, x: 0, y: 0, a: 0, hl: 30 }; });
   const theirs = () => R.craft && Object.keys(R.craft).length > 0;   // (tyres are real/cars.js and craft.js's business, once they're there)
   function burst(c) {
-    if (c.flat) return; c.flat = 4; sfx('valve', { x: c.x, y: c.y, g: 1.2, rate: 0.7 }); R.synth({ noise: true, f0: 2600, f1: 200, t: 0.35, g: 0.5 }, c.x, c.y); puff(c.x, c.y, 14, 'rgba(60,60,60,.7)', 120, 7, 0.8, 0, 'puff', 6); if (c === R.car) { R.HUD.note('A STINGER! There go the tyres', '#ff9a8a'); E.buzz?.(60, c); } R.emit('flat', c);
+    if (c.flat) return; c.flat = [1, 1, 1, 1]; sfx('valve', { x: c.x, y: c.y, g: 1.2, rate: 0.7 }); R.synth({ noise: true, f0: 2600, f1: 200, t: 0.35, g: 0.5 }, c.x, c.y); puff(c.x, c.y, 14, 'rgba(60,60,60,.7)', 120, 7, 0.8, 0, 'puff', 6); if (c === R.car) { R.HUD.note('A STINGER! There go the tyres', '#ff9a8a'); E.buzz?.(60, c); } R.emit('flat', c);
   }
   function tyres(dt, t) {
     for (const s of stings) if (s.on) { const ca = Math.cos(s.a), sa = Math.sin(s.a); for (const c of G.cars) { if (c.flat || c.bike && c.fall > 0 || c.alt > 6 || c.boat || c.garda && c !== R.car) continue; const dx = c.x - s.x, dy = c.y - s.y; if (Math.abs(dx) > 90 || Math.abs(dy) > 90 || Math.hypot(c.vx, c.vy) < 30) continue; if (Math.abs(dx * ca + dy * sa) < c.len / 2 && Math.abs(-dx * sa + dy * ca) < s.hl + c.wid / 2 - 5) burst(c); } }

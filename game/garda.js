@@ -294,7 +294,7 @@ export function makeGarda(R) {
   }
   function nab(o, dt) {
     if (L.stars) { o.mode = 'chase'; return; } o.nabT -= dt; const w = o.perp, over = () => { o.perp = null; o.mode = o.car ? 'back' : 'beat'; o.way = null; };
-    if (o.nabT <= 0 || w && w.gone) { over(); return; } if (o.nabbed > 0) { o.nabbed -= dt; stand(o, w || o.at); if (o.nabbed <= 0) over(); return; }
+    if (o.nabT <= 0 || w && w.gone || !w && !o.at) { over(); return; } if (o.nabbed > 0) { o.nabbed -= dt; stand(o, w || o.at); if (o.nabbed <= 0) over(); return; }
     if (!w) { let b = null, bd = 130; for (const p of G.peds) if (!p.me && !p.gone && p.kind !== 'garda' && (p.swing > 0 || p.gang || p.angry > 0) && dist(p, o.at) < bd) { bd = dist(p, o.at); b = p; } if (b) o.perp = b; }
     const q = o.perp || o.at; if (walkTo(o, q.x, q.y, 118, dt) > 24) return; o.nabbed = 2.6; o.say = { text: SAY.nab[o.perp ? 2 : 1], t: 2.4 }; o.swing = 0.34; sfx('thud', { x: o.x, y: o.y, g: 0.5 });
     if (o.perp) { R.hurtPed(o.perp, 200, { by: o, kind: 'baton', a: o.face, v: 60 }); R.emit('nabbed', o.perp, o); } else R.scare(o.at, 200);

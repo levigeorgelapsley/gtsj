@@ -117,10 +117,11 @@ export function makeRoam(E) {
     x.fillStyle = '#123a8c'; x.font = 'bold 48px Arial'; x.textAlign = 'center'; x.fillText('GARDA', 256, 56); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
     return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.45 });
   })();
+  const sideG = new THREE.PlaneGeometry(27, 5.2), lampG = new THREE.BoxGeometry(3, 2, 8), barG = new THREE.BoxGeometry(4, 1.2, 20);   // (one of each for them all)
   function dressGarda(v, c) { if (c.type !== 'polo') return;   // (their bigger ones come dressed)
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(27, 5.2), livery); m.position.set(-7.5, 12.4, s * 17.35); if (s < 0) m.rotation.y = Math.PI; v.L.add(m);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 8), lampOn[s < 0 ? 0 : 1]); b.position.set(-3, 27.6, s * 5.2); v.L.add(b); }
-    const base = new THREE.Mesh(new THREE.BoxGeometry(4, 1.2, 20), lampBase); base.position.set(-3, 26.2, 0); v.L.add(base);
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(sideG, livery); m.position.set(-7.5, 12.4, s * 17.35); if (s < 0) m.rotation.y = Math.PI; v.L.add(m);
+      const b = new THREE.Mesh(lampG, lampOn[s < 0 ? 0 : 1]); b.position.set(-3, 27.6, s * 5.2); v.L.add(b); }
+    const base = new THREE.Mesh(barG, lampBase); base.position.set(-3, 26.2, 0); v.L.add(base);
   }
   function scrap(c) {
     const v = G.R.cars.get(c); if (v) { scene.remove(v.G); const k = G.R.objs.indexOf(v.G); if (k >= 0) G.R.objs.splice(k, 1); G.R.cars.delete(c); }
