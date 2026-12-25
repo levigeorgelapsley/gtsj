@@ -46,10 +46,12 @@ export function makeMoves(R) {
     for (let i = 0; i < 11; i++) { let h = 0; for (const z of [-0.45, 0, 0.45]) { ray.set(rv.set((i / 10 - 0.5) * c.len * 0.94, 90, z * c.wid * 0.8).applyMatrix4(v.G.matrixWorld), DOWN); ray.far = 120; for (const t of ray.intersectObject(v.L, true)) { let o = t.object, skip = false; while (o) { if (o === rider) skip = true; o = o.parent; } if (!skip) { h = Math.max(h, t.point.y - v.G.position.y); break; } } } q.push(h); }
     v.G.visible = was; SHAPES.set(k, q); return q;
   }
+  // what its wheels are on: a boat's on the water and not the bottom of it, and a car could be on a ramp or a roof
+  const footing = c => c.zz !== undefined && (c.boat || c.air || c.raised || c.alt > 0) ? c.zz : groundH(c.x, c.y);
   const climbable = c => !c.bike && c.len > 45 && !(c.sunk > 0) && !(c.alt > 20) && !c.scrapped;
   function carTop(c, x, y, pad = 0) {   // its top there, in the world; NaN if that's not over it
     const dx = x - c.x, dy = y - c.y, ca = Math.cos(c.angle), sa = Math.sin(c.angle), u = dx * ca + dy * sa, v = -dx * sa + dy * ca; if (Math.abs(u) > c.len / 2 + pad || Math.abs(v) > c.wid / 2 + pad) return NaN;
-    const q = shapeOf(c); if (!q) return NaN; const f = clamp((u / c.len / 0.94 + 0.5) * 10, 0, 10), i = Math.min(9, f | 0); return groundH(c.x, c.y) + lerp(q[i], q[i + 1], f - i);
+    const q = shapeOf(c); if (!q) return NaN; const f = clamp((u / c.len / 0.94 + 0.5) * 10, 0, 10), i = Math.min(9, f | 0); return footing(c) + lerp(q[i], q[i + 1], f - i);
   }
   // whatever the scenery module has built there (its answer may be a height above the ground, or in the world: whichever makes sense)
   function placeTop(x, y) { const f = R.places && R.places.topAt; if (!f) return NaN; let h = f(x, y); if (h && typeof h === 'object') h = h.h ?? h.top ?? h.y; if (!(h > 0)) return NaN; const g = groundH(x, y); return h < g ? g + h : h; }
@@ -66,9 +68,9 @@ export function makeMoves(R) {
   function shift(p, dx, dy, r = 7) {
     const X = p.x + dx, Y = p.y + dy; p.x = X; p.y = Y; const out = p.x > R.INSIDE;
     if (!out) {
-      for (const b of E.buildings) { if (Math.abs(p.x - b.x) > 330 || Math.abs(p.y - b.y) > 330) continue; if (b.front && !b.church) { const q = roofAt(b, p.x, p.y); if (feet > (q === q ? q : b.front.base + (b.shed ? 48 : b.levels > 1 ? 78 : 38)) - 9) continue; } R.pushOut(p, b.x, b.y, b.w / 2, b.h / 2, b.a, r); }
+      for (const b of E.buildings) { if (Math.abs(p.x - b.x) > 330 || Math.abs(p.y - b.y) > 330) continue; if (b.prop) { if (feet > b.top - 9) continue; } else if (b.front && !b.church) { const q = roofAt(b, p.x, p.y); if (feet > (q === q ? q : b.front.base + (b.shed ? 48 : b.levels > 1 ? 78 : 38)) - 9) continue; } R.pushOut(p, b.x, b.y, b.w / 2, b.h / 2, b.a, r); }
       for (const t of E.trees) { const ax = p.x - t.x, ay = p.y - t.y; if (Math.abs(ax) > 40 || Math.abs(ay) > 40) continue; const d = Math.hypot(ax, ay) || 1, m = t.r * 0.22 + r; if (d < m) { p.x = t.x + ax / d * m; p.y = t.y + ay / d * m; } }
-      for (const c of G.cars) if (c !== on && Math.abs(c.x - p.x) < 90 && Math.abs(c.y - p.y) < 90 && !(c.sunk > 0) && !(c.alt > 20)) { if (feet > groundH(c.x, c.y) + 8 && climbable(c)) { const q = carTop(c, p.x, p.y, 8); if (feet > q - 6) continue; } R.pushOut(p, c.x, c.y, c.len / 2, c.wid / 2, c.angle, r - 1); }
+      for (const c of G.cars) if (c !== on && Math.abs(c.x - p.x) < 90 && Math.abs(c.y - p.y) < 90 && !(c.sunk > 0) && !(c.alt > 20)) { if (feet > footing(c) + 8 && climbable(c)) { const q = carTop(c, p.x, p.y, 8); if (feet > q - 6) continue; } R.pushOut(p, c.x, c.y, c.len / 2, c.wid / 2, c.angle, r - 1); }
       const g = groundH(p.x, p.y); for (let k = 0; k < 2; k++) if (lowAt(p.x, p.y, r - 1) && feet < g + near.q.h - 4) { let ax = p.x - near.x, ay = p.y - near.y, d = Math.hypot(ax, ay); if (d < 0.01) { ax = -dx || 1; ay = -dy; d = Math.hypot(ax, ay); } const m = near.q.w / 2 + r - 1; p.x = near.x + ax / d * m; p.y = near.y + ay / d * m; }
     }
     const pt = out ? NaN : placeTop(p.x, p.y); for (const m of others) if (m.solid && !(m === R.places && feet > pt - 7)) m.solid(p, r);
@@ -98,10 +100,15 @@ export function makeMoves(R) {
       if (!what) for (const c of G.cars) if (Math.abs(c.x - x) < 60 && Math.abs(c.y - y) < 60 && climbable(c) && Math.hypot(c.vx, c.vy) < 60) { const q = carTop(c, x, y); if (q > feet + 6 && q < feet + REACH) { h = q; what = c; } }
       if (!what) for (const b of E.buildings) if (Math.abs(b.x - x) < 330 && Math.abs(b.y - y) < 330) { const q = roofAt(b, x, y); if (q > feet + 9 && q < feet + REACH) { h = q; what = b; } }
       if (!what) continue;
-      const x1 = me.x + ca * (d + 9), y1 = me.y + sa * (d + 9), top = floorAt(x1, y1, feet + REACH + 14); if (top < h - 14) continue;   // (nothing to stand on when he gets there)
+      const x1 = me.x + ca * (d + 9), y1 = me.y + sa * (d + 9), top = floorAt(x1, y1, feet + REACH + 14); if (top < h - 14) { const q = what === 'place' && beyond(ca, sa, d, h); if (q) return q; continue; }   // (nothing to stand on when he gets there)
       return Object.assign(plan, { over: false, x0: me.x + ca * Math.max(0, d - 9), y0: me.y + sa * Math.max(0, d - 9), x1, y1, h1: top, top: h, what });
     }
     return null;
+  }
+  // a yard wall or a rail: too thin to stand on, so he goes over it. (Not up a pole: it has to be there on either side of him too)
+  function beyond(ca, sa, d, h) {
+    const me = R.me, X = me.x + ca * d, Y = me.y + sa * d; for (const s of [-7, 7]) if (!(Math.max(placeTop(X - sa * s, Y + ca * s), placeTop(X - sa * s + ca * 4, Y + ca * s + sa * 4)) > h - 6)) return null;
+    for (let k = d + 2; k < d + 22; k += 2) { if (placeTop(me.x + ca * k, me.y + sa * k) > h - 14) continue; const x1 = me.x + ca * (k + 9), y1 = me.y + sa * (k + 9); if (!R.inB(x1, y1) || R.inBuilding(x1, y1, 5) || inRiver(x1, y1, 0)) return null; return Object.assign(plan, { over: true, x0: me.x + ca * Math.max(0, d - 9), y0: me.y + sa * Math.max(0, d - 9), x1, y1, h1: groundH(x1, y1), top: h, what: 'place' }); } return null;
   }
   function climb(q, a) {
     if (R.wind < 0.06) { say('Not a hope. Give us a minute'); return false; }
@@ -151,7 +158,7 @@ export function makeMoves(R) {
       c.sinkT += dt; if (c.sinkT < 1.35) { c.sunk = 1.29; const r = E.riverNear(c.x, c.y), d = Math.max(1, r.d), v = Math.max(45, 150 * (1 - c.sinkT)); if (groundH(c.x, c.y) > -34) { c.x += (r.x - c.x) / d * v * dt; c.y += (r.y - c.y) / d * v * dt; } if (Math.random() < 0.5) puff(c.x + rand(-20, 20), c.y + rand(-20, 20), 1, '#cfe8fa', 26, 5, 0.7, 40, 'puff', 3 - groundH(c.x, c.y)); }
       else if (c === R.car) { R.leave(true); const s = -Math.sin(c.angle), k = Math.cos(c.angle), w = c.wid / 2 + 12, f = R.foot; let x = c.x + s * w, y = c.y + k * w; if (groundH(x, y) > groundH(c.x - s * w, c.y - k * w)) { x = c.x - s * w; y = c.y - k * w; } f.x = R.me.x = lx = x; f.y = R.me.y = ly = y; feet = 0.4; if (deep(x, y)) intoWater(false); else feet = groundH(x, y); R.HUD.note(pick(['She\'s away to the bottom', 'That\'s the no-claims bonus gone', 'Swim, Dezzie!']), '#8fd0ff'); }
       if (c.sunk < 0.1) { c.sinkT = undefined; if (c === R.car || c.story || c.keep) continue; if (c.home) { Object.assign(c, { x: c.home.x, y: c.home.y, angle: c.home.a, speed: 0, vx: 0, vy: 0, pvx: 0, pvy: 0, sunk: 0, hp: 100, stolen: false, fuse: undefined, warned: false }); R.locate(c, true); } else R.scrap(c); }
-    } else if (c.sunk > 0 && c === R.car && !c.boat && !c.air) c.sinkT = 0;
+    } else if (c.sunk > 0 && c === R.car && !c.boat) c.sinkT = 0;
   }
 
   // ---------------------------------------------------------------- in and out of things
@@ -183,23 +190,24 @@ export function makeMoves(R) {
   function getIn(c) {
     const me = R.me; if (mode === 'climb' || mode === 'roll' || mode === 'out') return; const v = Math.hypot(c.vx, c.vy); if (v > 170) { say('Slow DOWN, would ye!'); return; }
     if (mode === 'swim' && !c.boat) return; const side = (me.x - c.x) * -Math.sin(c.angle) + (me.y - c.y) * Math.cos(c.angle) < 0 ? -1 : 1, who = !!(c.ai || c.copOn);
-    get = { c, side, who, ai: c.ai, x: me.x, y: me.y, f: feet, k: 0, walk: 0, open: 0.16, haul: who ? 0.34 : 0, sit: hasDoor(c) ? 0.22 : 0.3, bolt: who && !c.story && !c.copOn && !R.combat?.current && Math.random() < 0.08 }; const [x, y] = doorway(c, side); get.walk = clamp(Math.hypot(x - me.x, y - me.y) / 150, 0.04, 0.3); if (c.ai) { c.ai = halt; } mode = 'in'; T = 0; crouched = false; on = null; me.air = false; vx = vy = 0; me.jump = 0;
+    get = { c, side, who, ai: c.ai, x: me.x, y: me.y, f: feet, k: 0, walk: 0, open: 0.16, haul: who ? 0.34 : 0, sit: hasDoor(c) ? 0.22 : 0.3, bolt: who && !c.story && !c.copOn && !R.combat?.current && Math.random() < 0.08 }; const [x, y] = doorway(c, side, c.boat ? -5 : 10); get.walk = clamp(Math.hypot(x - me.x, y - me.y) / 150, 0.04, 0.3); if (c.ai) { c.ai = halt; } mode = 'in'; T = 0; crouched = false; on = null; me.air = false; vx = vy = 0; me.jump = 0;
   }
   function letGo(text) { const q = get; get = null; mode = 'foot'; set(null); doorW = 0; if (q && q.c.ai === halt) { q.c.ai = q.ai; q.c.scared = 4; q.c.jam = 5; } else if (q && q.c.turfed) { q.c.stolen = true; } if (text) say(text); feet = floorAt(R.me.x, R.me.y, feet + 6); }
   function gettingIn(dt) {
-    const q = get, c = q.c, me = R.me; T += dt; const [x, y] = doorway(c, q.side), a = c.angle, fx = Math.atan2(c.y - y, c.x - x); me.wait = 1;
+    const q = get, c = q.c, me = R.me; T += dt; const [x, y] = doorway(c, q.side, c.boat ? -5 : 10), h = c.boat ? footing(c) + 6 : floorAt(x, y, footing(c) + 8), a = c.angle, fx = Math.atan2(c.y - y, c.x - x); me.wait = 1;
     if (c.dead || c.scrapped || c.sunk > 0 || R.down || Math.hypot(c.x - me.x, c.y - me.y) > c.len / 2 + 42) { letGo(R.down ? '' : 'Come back here!'); return; }
     let t = T; const face = b => { me.face += wrapA(b - me.face) * Math.min(1, dt * 16); };
-    if (t < q.walk) { const k = t / q.walk; me.x = lerp(q.x, x, k); me.y = lerp(q.y, y, k); me.wait = 0; feet = lerp(q.f, groundH(me.x, me.y), k); face(Math.atan2(y - q.y, x - q.x)); return; } t -= q.walk;
+    if (t < q.walk) { const k = t / q.walk; me.x = lerp(q.x, x, k); me.y = lerp(q.y, y, k); me.wait = 0; feet = c.boat ? lerp(q.f, h, k) + Math.sin(k * Math.PI) * 9 : floorAt(me.x, me.y, lerp(q.f, h, k) + 6); face(Math.atan2(y - q.y, x - q.x)); return; } t -= q.walk;
     if (q.k < 1) { q.k = 1; if (q.bolt) { letGo('He\'s locked the door!'); return; } openDoor(c, q.side); }
-    if (t < q.open + q.haul) { me.x = x; me.y = y; feet = groundH(x, y); face(fx); set(q.who && t > q.open * 0.5 ? 'haul' : 'door', t / q.open); if (q.who && q.k < 2 && t > q.open + q.haul * 0.55) { q.k = 2; R.turf(c, q.side); grunt(0.5); } return; } t -= q.open + q.haul; if (q.who && q.k < 2) { q.k = 2; R.turf(c, q.side); }
-    if (t < q.sit) { const k = t / q.sit, e = k * k * (3 - 2 * k), [ix, iy] = doorway(c, q.side * 0.25, 0); me.x = lerp(x, ix, e); me.y = lerp(y, iy, e); feet = groundH(c.x, c.y) + (c.bike || !hasDoor(c) ? Math.sin(k * Math.PI) * 8 + 5 * e : 3 * e); face(a + (hasDoor(c) ? 0 : 0)); set('sit', Math.min(1, k * 1.4)); return; }
+    if (t < q.open + q.haul) { me.x = x; me.y = y; feet = h; face(fx); set(q.who && t > q.open * 0.5 ? 'haul' : 'door', t / q.open); if (q.who && q.k < 2 && t > q.open + q.haul * 0.55) { q.k = 2; R.turf(c, q.side); grunt(0.5); } return; } t -= q.open + q.haul; if (q.who && q.k < 2) { q.k = 2; R.turf(c, q.side); }
+    if (t < q.sit) { const k = t / q.sit, e = k * k * (3 - 2 * k), [ix, iy] = doorway(c, q.side * 0.25, 0); me.x = lerp(x, ix, e); me.y = lerp(y, iy, e); feet = footing(c) + (c.bike || !hasDoor(c) ? Math.sin(k * Math.PI) * 8 + 5 * e : 3 * e); face(a + (hasDoor(c) ? 0 : 0)); set('sit', Math.min(1, k * 1.4)); return; }
     finish();
   }
   function finish() { const q = get; if (!q) return; if (q.who && !q.c.turfed && (q.c.ai || q.c.copOn)) R.turf(q.c, q.side); get = null; mode = 'foot'; set(null); R.me.air = false; doorW = 0; R.enter(q.c); if (hasDoor(q.c)) synth({ noise: true, f0: 500, f1: 120, t: 0.12, g: 0.16, at: 0.1 }); }
   function gotOut(c) {   // (he's already standing beside it as far as anything else knows: this is him climbing out)
     const me = R.me, f = R.foot; lx = f.x; ly = f.y; vx = vy = 0; on = null; if (c.alt > 12) { feet = groundH(f.x, f.y) + c.alt; vz = 0; vx = c.vx * 0.8; vy = c.vy * 0.8; mode = 'air'; return; }
-    feet = floorAt(f.x, f.y, groundH(f.x, f.y) + 6); if (deep(f.x, f.y)) { intoWater(false); return; } mode = 'out'; T = 0; const side = (f.x - c.x) * -Math.sin(c.angle) + (f.y - c.y) * Math.cos(c.angle) < 0 ? -1 : 1, [x, y] = doorway(c, side * 0.25, 0); from = { x, y }; me.x = x; me.y = y; set('sit', 1); openDoor(c, side); doorK = 0.7;
+    feet = floorAt(f.x, f.y, Math.max(groundH(f.x, f.y), footing(c)) + 6); if (!c.boat && feet < footing(c) - 24) { feet = footing(c); mode = 'air'; return; }   // (she's on the edge of a roof, and there's nothing out this side)
+    if (deep(f.x, f.y) && feet < 1) { intoWater(false); return; } mode = 'out'; T = 0; const side = (f.x - c.x) * -Math.sin(c.angle) + (f.y - c.y) * Math.cos(c.angle) < 0 ? -1 : 1, [x, y] = doorway(c, side * 0.25, 0); from = { x, y }; me.x = x; me.y = y; set('sit', 1); openDoor(c, side); doorK = 0.7;
   }
   function gettingOut(dt) { const me = R.me, f = R.foot; T += dt / 0.3; const k = clamp(T, 0, 1), e = k * k * (3 - 2 * k); me.x = lerp(from.x, f.x, e); me.y = lerp(from.y, f.y, e); me.wait = 1; set('sit', 1 - e); if (k >= 1) { mode = 'foot'; set(null); doorW = 0; synth({ noise: true, f0: 420, f1: 110, t: 0.12, g: 0.13, at: 0.12 }); if (R.hp < 35) say('Oh me back'); } }
   // out of something that's still going
