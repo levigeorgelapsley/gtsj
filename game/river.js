@@ -9,7 +9,7 @@ export function makeRiver({ THREE, water, ATM }) {   // water: the sheets of it
     sh.uniforms.tWave = { value: ATM.tWave };
     sh.vertexShader = 'varying vec3 vWW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWW = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = 'varying vec3 vWW; uniform sampler2D tWave;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `
-      vec2 p = vWW.xz; float zD = length(vViewPosition), T = uWet.y, bed = texture2D(tLand, (p - uGx[0].xy) * uGx[0].zw).r, dep = max(vWW.y - bed, 0.0), fine = 1.0 - smoothstep(300.0, 1500.0, zD);
+      vec2 p = vWW.xz; float zD = length(vViewPosition), T = uWet.y, bed = textureLod(tLand, (p - uGx[0].xy) * uGx[0].zw, 0.0).r, dep = max(vWW.y - bed, 0.0), fine = 1.0 - smoothstep(300.0, 1500.0, zD);
       vec3 w0 = texture2D(tWave, p / 1310.0 + T * vec2(0.004, 0.012)).xyz, w1 = texture2D(tWave, p.yx / 417.0 - T * vec2(0.021, 0.013)).xyz, w2 = texture2D(tWave, p / 139.0 + T * vec2(-0.045, 0.05)).xyz, w3 = uGx[11].x > 0.5 ? texture2D(tWave, p.yx / 47.0 + T * vec2(0.1, 0.07)).xyz : vec3(0.5);
       float gust = 0.55 + 0.9 * smoothstep(0.35, 0.65, texture2D(tNoise, p / 2600.0 + T * 0.004).r);   // cat's paws: rougher here, glassy there
       vec2 sl = ((w0.xy - 0.5) * 0.24 + (w1.yx - 0.5) * 0.36 + (w2.xy - 0.5) * 0.5 * (1.0 - smoothstep(900.0, 3600.0, zD)) + (w3.yx - 0.5) * 0.55 * fine) * gust * (0.55 + 0.5 * uAir[5].w + 0.3 * smoothstep(0.0, 18.0, dep));
@@ -23,7 +23,7 @@ export function makeRiver({ THREE, water, ATM }) {   // water: the sheets of it
       .replace('#include <opaque_fragment>', `
       vec3 V = normalize(cameraPosition - wxP), R = reflect(-V, nW); R.y = abs(R.y) + 0.01; R = normalize(R); float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(nW, V), 0.0, 1.0), 5.0); fr = mix(fr, fr * 0.72, smoothstep(500.0, 3500.0, zD)) * (1.0 - foam * 0.9);
       vec3 sky = gxSky(R);
-      if (uGx[11].x > 0.5 && fr > 0.05) { float t = 26.0; vec3 r = normalize(vec3(R.x, max(R.y, 0.02), R.z)); for (int k = 0; k < 11; k++) { vec3 q = wxP + r * t; vec2 u = (q.xz - uGx[0].xy) * uGx[0].zw; vec2 ob = gxWin(tTop, q.xz).rg * 306.0; float ld = texture2D(tLand, u).r, top = ld + ob.r; if (ob.g > 0.0 && q.y > ld + ob.g - 26.0 && q.y < ld + ob.g + 9.0) top = q.y + 15.0; if (top > q.y + 1.0) {   // (ob.g: a bridge, with the air under it)
+      if (uGx[11].x > 0.5 && fr > 0.05) { float t = 26.0; vec3 r = normalize(vec3(R.x, max(R.y, 0.02), R.z)); for (int k = 0; k < 11; k++) { vec3 q = wxP + r * t; vec2 u = (q.xz - uGx[0].xy) * uGx[0].zw; vec2 ob = gxWin(tTop, q.xz).rg * 306.0; float ld = textureLod(tLand, u, 0.0).r, top = ld + ob.r; if (ob.g > 0.0 && q.y > ld + ob.g - 26.0 && q.y < ld + ob.g + 9.0) top = q.y + 15.0; if (top > q.y + 1.0) {   // (ob.g: a bridge, with the air under it)
           vec4 b = gxWin(tMap, q.xz); float g = smoothstep(1.0, 14.0, top - q.y); vec3 c = mix(vec3(0.075, 0.1, 0.045), vec3(0.34, 0.32, 0.29), smoothstep(0.55, 0.9, b.a)) * (0.2 + 1.1 * uAir[1].w) * (0.35 + 0.65 * uAir[2].rgb) + vec3(1.0, 0.6, 0.3) * (b.g * uGx[3].z + b.b * uGx[3].w + b.r * b.r * uGx[1].y); sky = mix(sky, mix(c, uWSky[0], smoothstep(600.0, 3800.0, t)), g); break; } t *= 1.5; } }
       #if NUM_DIR_LIGHTS > 0
       vec3 sunC = directionalLights[0].color * gxSun; float sd = max(dot(R, uAir[5].xyz), 0.0), sp = smoothstep(0.52, 0.8, texture2D(tNoise, p / 33.0 + T * vec2(0.05, -0.04)).b * 0.6 + texture2D(tNoise, p.yx / 13.0 - T * 0.06).b * 0.4), rough = smoothstep(200.0, 2600.0, zD);

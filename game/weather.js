@@ -92,7 +92,7 @@ export function makeWeather(o) {
     sk *= mix(0.5, 1.0, smoothstep(0.02, 0.16, Rf.y)); sk += uWet.w * vec3(0.5, 0.55, 0.7);
     #endif
     ${ATM ? `if (fr > 0.05 && dist < 1500.0 && uGx[11].x > 0.5) {   // houses, hedges and trees standing in it, dark against the sky, a lit window here and there
-      vec3 rr = reflect(-V, wxNw); rr = normalize(vec3(rr.x, abs(rr.y) + 0.02, rr.z) + (Rf - rr) * 0.25 * pud); float t = 14.0, hit = 0.0; for (int k = 0; k < 9; k++) { vec3 q = wxP + rr * t; vec2 u = (q.xz - uGx[0].xy) * uGx[0].zw; float top = texture2D(tLand, u).r + gxWin(tTop, q.xz).r * 306.0; if (top > q.y) { hit = smoothstep(-2.0, 10.0, top - q.y); break; } t *= 1.55; }
+      vec3 rr = reflect(-V, wxNw); rr = normalize(vec3(rr.x, abs(rr.y) + 0.02, rr.z) + (Rf - rr) * 0.25 * pud); float t = 14.0, hit = 0.0; for (int k = 0; k < 9; k++) { vec3 q = wxP + rr * t; vec2 u = (q.xz - uGx[0].xy) * uGx[0].zw; float top = textureLod(tLand, u, 0.0).r + gxWin(tTop, q.xz).r * 306.0; if (top > q.y) { hit = smoothstep(-2.0, 10.0, top - q.y); break; } t *= 1.55; }
       vec4 m = gxWin(tMap, wxP.xz + rr.xz * max(t - 26.0, 8.0)); sk = mix(sk, sk * 0.3 + vec3(1.0, 0.6, 0.28) * gxCap(m.g * uGx[3].z * 0.6 + m.b * uGx[3].w * 0.5 + m.r * m.r * uGx[1].y * 0.6), hit * (1.0 - smoothstep(900.0, 1500.0, dist))); }` : ''}
     outgoingLight = mix(outgoingLight * mix(1.0, 0.62, pud * uWet.x), sk, min(fr, 0.85));
     // lamps in it: long streaks towards you, as they are on a wet road

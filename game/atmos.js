@@ -124,14 +124,14 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
   }
 
   // ---------------------------------------------------------------- the shaders' part
-  const PARS = `uniform sampler2D tLand, tMap, tFar, tNoise, tTop;\n#define gxWin(t, p) (texture2D(t, (p) * 9.765625e-5) * gxNear(p))\nfloat gxNear(vec2 p) { vec2 d = abs(p - uGx[12].xy); return 1.0 - smoothstep(3500.0, 4200.0, max(d.x, d.y)); }\n${FXLIGHT}\nfloat gxSun = 1.0; float gxCap(float v) { return 0.5 * v / (0.5 + v); }\n`;
+  const PARS = `uniform sampler2D tLand, tMap, tFar, tNoise, tTop;\n#define gxWin(t, p) (textureLod(t, (p) * 9.765625e-5, 0.0) * gxNear(p))\nfloat gxNear(vec2 p) { vec2 d = abs(p - uGx[12].xy); return 1.0 - smoothstep(3500.0, 4200.0, max(d.x, d.y)); }\n${FXLIGHT}\nfloat gxSun = 1.0; float gxCap(float v) { return 0.5 * v / (0.5 + v); }\n`;
   // the sky as water mirrors it, clouds and all (goes after the wet's own numbers)
   const MIRROR = `
   vec3 gxSky(vec3 d) { float y = max(d.y, 0.0); vec3 c = mix(mix(uWSky[0], uWSky[1], smoothstep(0.0, 0.16, y)), uAir[4].rgb, smoothstep(0.12, 0.85, y)); vec2 p = d.xz / (y + 0.11) * 1.75 + vec2(1.0, 0.4) * uGx[11].w * 2.0;
     float n = texture2D(tNoise, p * 0.052, 1.0).r * 0.62 + texture2D(tNoise, p * 0.171 + 0.37, 1.0).r * 0.29 + 0.045, cl = smoothstep(uGx[11].y, uGx[11].y + mix(0.13, 0.26, uGx[11].z), n) * smoothstep(0.0, 0.1, y); return mix(c, uWSky[2] * (0.78 - 0.3 * uGx[11].z), cl * 0.9) + uWet.w * vec3(0.5, 0.55, 0.7); }`;
   // after the sun and the sky have been added up, before any lamps. wxP: where it is, wxNw: which way it faces
   const LIGHT = `
-  vec2 gxU = (wxP.xz - uGx[0].xy) * uGx[0].zw; float gxH = wxP.y - texture2D(tLand, gxU).r; vec4 gxM = gxWin(tMap, wxP.xz + wxNw.xz * 24.0);
+  vec2 gxU = (wxP.xz - uGx[0].xy) * uGx[0].zw; float gxH = wxP.y - textureLod(tLand, gxU, 0.0).r; vec4 gxM = gxWin(tMap, wxP.xz + wxNw.xz * 24.0);
   { float up = max(wxNw.y, 0.0), h = max(gxH, 0.0), ao = gxM.a * 0.8 * exp(-h / 38.0) + (1.0 - up) * 0.34 * exp(-h / 8.0) + max(-wxNw.y, 0.0) * 0.34; ao = min(ao * uGx[1].x, 0.78);
     vec3 a3 = pow(vec3(1.0 - ao), vec3(1.0, 1.05, 1.12)); float sh = 1.0;
     if (uGx[1].w > 0.0) {   // the far shade, where the shadow map doesn't reach
@@ -139,7 +139,7 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
         vec3 q = abs(vDirectionalShadowCoord[0].xyz - 0.5); w = receiveShadow ? smoothstep(0.44, 0.495, max(q.x, max(q.y, q.z - 0.02))) : 1.0;
       #endif
-      vec2 f = (wxP.xz - uGx[10].xy) * uGx[10].z; vec2 e = abs(f - 0.5); if (w > 0.0 && max(e.x, e.y) < 0.5) { vec2 s = texture2D(tFar, f).rg; sh = 1.0 - w * uGx[1].w * (1.0 - smoothstep(-3.0 - s.y * 0.02, 4.0 + s.y * 0.05, wxP.y - s.x)) * (1.0 - smoothstep(0.44, 0.5, max(e.x, e.y))); }
+      vec2 f = (wxP.xz - uGx[10].xy) * uGx[10].z; vec2 e = abs(f - 0.5); if (w > 0.0 && max(e.x, e.y) < 0.5) { vec2 s = textureLod(tFar, f, 0.0).rg; sh = 1.0 - w * uGx[1].w * (1.0 - smoothstep(-3.0 - s.y * 0.02, 4.0 + s.y * 0.05, wxP.y - s.x)) * (1.0 - smoothstep(0.44, 0.5, max(e.x, e.y))); }
     }
     if (uGx[1].z > 0.0) { vec2 c = (wxP.xz + uGx[2].xy) / 7200.0; sh *= 1.0 - uGx[1].z * smoothstep(uGx[2].z, uGx[2].w, texture2D(tNoise, c).r * 0.75 + texture2D(tNoise, c * 3.7).r * 0.25); }
     gxSun = sh; reflectedLight.indirectDiffuse *= a3; reflectedLight.directDiffuse *= sh * (1.0 - ao * 0.4); reflectedLight.directSpecular *= sh; reflectedLight.indirectSpecular *= 1.0 - ao;
