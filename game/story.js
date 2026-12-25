@@ -77,7 +77,7 @@ export function makeStory(R) {
     };
   }
 
-  const done = id => save.done.includes(id), open = () => cur ? [] : JOBS.filter(j => P[j.place] && (!done(j.id) || j.again) && (j.after || []).every(done));
+  const done = id => save.done.includes(id), open = () => cur || R.activities?.on ? [] : JOBS.filter(j => P[j.place] && (!done(j.id) || j.again) && (j.after || []).every(done));
   const LETTER = { pension: '€', parcels: 'N', tractor: 'P', bingo: 'B', race: 'C', chips: 'M', biscuits: 'D' };
   function begin(j) { cur = { j, k: -1, d: {}, clock: 0 }; talk = []; card = { t: 3.2, big: j.name, sub: '', col: '#ffd400' }; say(j.intro || []); sfx('go'); next(); }
   function next() {
