@@ -364,7 +364,12 @@ export function makeCars(H, ext) {
           diffuseColor.a = 1.0; float gloss = vM.x, metalK = vM.y;
           if (!gl_FrontFacing) { if (glassK > 0.5) discard; diffuseColor.rgb = vec3(0.022, 0.022, 0.025); gloss = 0.0; metalK = 0.0; }
           gloss *= mix(0.3, 1.0, smoothstep(0.004, 0.03, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));
-          if (glassK > 0.5) { diffuseColor.a = vM.z > 0.5 ? 1.0 : 0.5 + min(vM.z, 0.0); diffuseColor.rgb = vec3(0.012, 0.017, 0.02); gloss = 2.4; metalK = 0.0; }
+          if (glassK > 0.5) { diffuseColor.a = vM.z > 0.5 ? 1.0 : 0.5 + min(vM.z, 0.0); diffuseColor.rgb = vec3(0.012, 0.017, 0.02); gloss = 2.4; metalK = 0.0;
+            if (vM.z > 1.9) {   // hit (see game/craft.js): crazed all over, or not there any more
+              if (vM.z > 2.75) discard; vec2 cp = vMapUv * 90.0, ci = floor(cp), cf = fract(cp); float d1 = 9.0, d2 = 9.0;
+              for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), h = fract(sin(vec2(dot(ci + o, vec2(127.1, 311.7)), dot(ci + o, vec2(269.5, 183.3)))) * 43758.5); float d = length(o + h - cf); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+              float ck = 1.0 - smoothstep(0.03, 0.11, d2 - d1); diffuseColor.rgb = mix(vec3(0.05, 0.06, 0.065), vec3(0.75, 0.8, 0.82), ck); diffuseColor.a = 0.6 + 0.4 * ck; gloss = 1.0 - 0.8 * ck; } }
+          else if (vM.z > 1.9 && lampK > 0.5) { diffuseColor.rgb *= 0.12; lampK = 0.0; }
           float fromL = uFrom.r + uFrom.g + uFrom.b;
           if (fromL > 0.0) {
             float dL = diffuseColor.r + diffuseColor.g + diffuseColor.b, same = (1.0 - smoothstep(0.08, 0.17, distance(diffuseColor.rgb / max(dL, 0.001), uFrom / fromL))) * smoothstep(0.0, 0.02, dL) * (1.0 - lampK);
@@ -518,7 +523,7 @@ export function makeCars(H, ext) {
   // ---------------------------------------------------------------- people: heads a touch big, as in the old cars, so they read from behind
   function person(K, x, y, z, o) {
     const SKIN = o.skin || H.skinC || '#f0c4a0', S = (g, c) => K.put(g, c, { g: 0.05 }), r = 2.35, h = y + 7.2;     // y = seat; h = middle of the head
-    if (o.none) { K.put(place(new THREE.TorusGeometry(2.7, 0.3, 5, 18), o.wheel[0], o.wheel[1], z, 0, PI / 2), '#0d0d0f', { g: 0.3 }); return; }   // (parked: nobody in it)
+    if (o.none) { if (o.nowheel) return; K.put(place(new THREE.TorusGeometry(2.7, 0.3, 5, 18), o.wheel[0], o.wheel[1], z, 0, PI / 2), '#0d0d0f', { g: 0.3 }); return; }   // (parked: nobody in it)
     S(place(ball(10, 7), x - 1.2, y + 1.6, z, 0, 0, -0.12, 2.3, 4.6, 3.4), o.top); S(place(ball(10, 6), x - 1, y + 4, z, 0, 0, 0, 2, 1.7, 3.9), o.top); S(bar([x - 0.5, y + 4.6, z], [x - 0.1, h - 1, z], 0.95), SKIN);
     if (o.collar) S(place(ball(7, 5), x + 0.7, y + 4.1, z, 0, 0, 0, 0.9, 1.4, 1.1), o.collar);
     for (const k of [-1, 1]) { const el = [x + 2.4, y + 1.4, z + k * 3.7], hd = [o.wheel[0] - 0.4, o.wheel[1] + 0.6, z + k * 1.9];
@@ -527,7 +532,7 @@ export function makeCars(H, ext) {
     S(place(ball(6, 4), x + r * 0.95, h - 0.25, z, 0, 0, 0, 0.42, 0.5, 0.38), '#e8b08e'); for (const k of [-1, 1]) { S(place(ball(5, 4), x - 0.1, h - 0.1, z + k * r * 0.93, 0, 0, 0, 0.45, 0.6, 0.25), '#e8b08e'); S(place(ball(5, 3), x + r * 0.86, h + 0.35, z + k * 0.85, 0, 0, 0, 0.2, 0.26, 0.24), '#231c1a'); }
     S(place(box(0.2, 0.18, 1.1), x + r * 0.86, h - 1.25, z), '#a8584e');
     if (o.specs) for (const k of [-1, 1]) { K.put(place(new THREE.TorusGeometry(0.72, 0.13, 4, 10), x + r * 0.95, h + 0.35, z + k * 0.88, 0, PI / 2), o.specs, { g: 0.6 }); S(bar([x + r * 0.9, h + 0.4, z + k * 1.6], [x, h + 0.3, z + k * r * 0.96], 0.1, 0.1, 4), o.specs); }
-    o.hat(S, x, h, z, r);
+    o.hat(S, x, h, z, r); if (o.nowheel) return;
     K.put(place(new THREE.TorusGeometry(2.7, 0.3, 5, 18), o.wheel[0], o.wheel[1], z, 0, PI / 2), '#0d0d0f', { g: 0.3 }); S(bar([o.wheel[0], o.wheel[1], z], [o.wheel[0] + 3, o.wheel[1] - 1.4, z], 0.5), '#0d0d0f');   // steering wheel
   }
   const flatCap = c => (S, x, h, z, r) => { S(place(ball(14, 6, 0, 2 * PI, 0, PI * 0.5), x - 0.25, h + r * 0.5, z, 0, 0, -0.1, r * 1.22, r * 0.78, r * 1.16), c); S(place(ball(12, 4), x + r * 0.95, h + r * 0.55, z, 0, 0, -0.18, r * 0.62, 0.22, r * 0.85), c); S(place(ball(12, 5), x - 0.3, h + r * 0.3, z, 0, 0, 0, r * 1.0, r * 0.5, r * 0.98), '#cfcac2'); };
@@ -780,6 +785,7 @@ export function makeCars(H, ext) {
   for (const [n, owner, from] of [['polo', 'dezzie', SHAPES.polo.paint], ['van', 'nuala', SHAPES.van.paint], ['micra', '', SHAPES.micra.paint], ['subaru', '', SHAPES.subaru.paint], ['tractor', '', TR.red]]) {
     const own = out[n]; out[n] = (B, add, c) => { const who = c && c.driver && c.driver !== owner ? '~' + c.driver : ''; return who || (c && c.paint) ? build(n + who, from)(B, add, c.paint) : own(B, add); };
   }
+  out.tools = { Kit, place, box, ball, tube, rbox, bar, person, people, wheel, carMat, rim: P.rvan };   // (for real/craft-models.js: things that aren't cars, made of the same stuff)
   out.sheet = cv; out.stats = () => Object.fromEntries(['polo', 'van', 'micra', 'subaru', 'tractor'].map(n => { const g = geo(n), t = x => x.attributes.position.count / 3; return [n, { body: t(g.body), wheels: g.wheels.reduce((a, w) => a + 2 * t(w[3]), 0), far: t(g.far) }]; }));
   return out;
 }

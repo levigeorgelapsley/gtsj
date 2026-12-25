@@ -2248,6 +2248,7 @@ function updateGranda(dt) {
 function horn(h = player) {
   if (NET.on && h === player) netSend({ t: 'e', k: 'horn' });
   const big = h.fx && h.fx.horn > 1;   // the big horn from the garage: a five-note fanfare that clears the road further out
+  if (ROAM && ROAM.craft.horn && ROAM.craft.horn(h)) return;
   const own = h.veh && (!big || h.veh.joke) ? h.veh.horn : null;   // (a picked vehicle's own horn; the garage's big one goes on top of the rest, but the jokes keep theirs: it's their trick)
   if (own) {
     playHorn(own, { AC, out: master, sea: THEME.sea, g: SND ? SND.place(h.x, h.y, ears()).g : 0, sfx: (n, rate = 1) => sfx(n, { x: h.x, y: h.y, rate, gap: 0.12 }) });
@@ -2309,6 +2310,7 @@ function aiInput(c) {
 const KNOCK = { sfx, puff, addText, comboBreak, buzz, pick, quips: [], back: c => resetToRoad(c, `Back on, ${c.who.nick}`) };
 const knockOff = (c, hard) => c.bike && !c.remote && bikeOff(c, hard);
 function bikeOff(c, hard) { KNOCK.quips = FALL_QUIPS[c.driver] || FALL_QUIPS.dezzie; return BIKE.bikeKnock(c, hard, KNOCK); }
+const ALOFT = { v: 1.3, g: 0.02, kind: 'air' };   // (as ISLE.surface says it: nothing for the tyres to hold)
 const vmagOf = c => Math.hypot(c.vx, c.vy);
 function updateCar(c, inp, dt) {
   if (c.sunk > 0) { c.sunk -= dt; if (c.sunk <= 0) resetToRoad(c, c.player ? THEME.fished : null); return; }
@@ -2317,8 +2319,9 @@ function updateCar(c, inp, dt) {
   if (c.wobble > 0) c.wobble -= dt;
   if (c.arm > 0) c.arm -= dt;
   if (c.potCd > 0) c.potCd -= dt;
-  const onRoad = ROAM ? roadEdge(c.x, c.y) < 8 || onSide(c.x, c.y, 8) : (HWV ? c.rd < 95 && roadEdge(c.x, c.y) < 8 : c.rd < ROAD_HALF + 8) || (c.rd < ROAD_HALF + 400 && inMouth(c.x, c.y)) || (!!ISLE && ISLE.firm(c));
-  const surf = ISLE ? ISLE.surface(c) : null;   // (Inishyock: sand, shallow water, thin air)
+  const up = c.alt > 1.5;   // (off a ramp: game/craft.js looks after the height)
+  const onRoad = up || ROAM ? up || roadEdge(c.x, c.y) < 8 || onSide(c.x, c.y, 8) : (HWV ? c.rd < 95 && roadEdge(c.x, c.y) < 8 : c.rd < ROAD_HALF + 8) || (c.rd < ROAD_HALF + 400 && inMouth(c.x, c.y)) || (!!ISLE && ISLE.firm(c));
+  const surf = ISLE ? ISLE.surface(c) : up ? ALOFT : null, flat = c.flat ? c.flat[0] + c.flat[1] + c.flat[2] + c.flat[3] : 0;   // (Inishyock: sand, shallow water, thin air)
   c.boosting = inp.boost && c.boost > 0.02 && inp.up;
   c.braking = !!inp.down && c.speed > 10; c.gas = !!inp.up || (!!inp.down && c.speed < 5); c.offRoad = !onRoad;   // (for the sound)
   if (c.boosting) c.boost = Math.max(0, c.boost - 0.38 / (c.fx ? c.fx.boost_cap : 1) * dt); else c.boost = Math.min(1, c.boost + (EXP && c.player ? 0.012 : 0.035) * (c.fill || 1) * dt);   // (mayhem: boost is mostly earned)
@@ -2339,8 +2342,8 @@ function updateCar(c, inp, dt) {
   // the hill under the car (rise per unit along its heading, front wheels to back): gravity along the slope, gently,
   // so it pulls a bit slower uphill and runs on a bit downhill (the AI too)
   const ca0 = Math.cos(c.angle), sa0 = Math.sin(c.angle), wb = c.len * 0.32;
-  c.slope = (slopeH(c.x + ca0 * wb, c.y + sa0 * wb) - slopeH(c.x - ca0 * wb, c.y - sa0 * wb)) / (2 * wb); if (ISLE) c.slope = c.air > 4 ? 0 : clamp(c.slope, -0.4, 0.4);
-  const maxSp = c.maxSpeed * (surf ? surf.v : 1) * (onRoad ? 1 : c.off || 0.5) * (c.boosting ? 1 + 0.45 * (c.fx ? c.fx.boost_power : 1) : 1) * (c.turbo > 0 ? 1.2 : 1) * (1 + 0.08 * (c.tow || 0)) * clamp(1 - c.slope * HILL_TOP, 0.88, 1.1);
+  c.slope = (slopeH(c.x + ca0 * wb, c.y + sa0 * wb) - slopeH(c.x - ca0 * wb, c.y - sa0 * wb)) / (2 * wb); if (ISLE) c.slope = c.air > 4 ? 0 : clamp(c.slope, -0.4, 0.4); else if (up) c.slope = 0; else if (c.rampS) c.slope += c.rampS;
+  const maxSp = c.maxSpeed * (surf ? surf.v : 1) * (onRoad ? 1 : c.off || 0.5) * (c.boosting ? 1 + 0.45 * (c.fx ? c.fx.boost_power : 1) : 1) * (c.turbo > 0 ? 1.2 : 1) * (1 + 0.08 * (c.tow || 0)) * (flat ? 1 - 0.13 * flat : 1) * (c.dragK || 1) * clamp(1 - c.slope * HILL_TOP, 0.88, 1.1);
   if (c.turbo > 0 && inp.up) c.speed += 350 * dt;
   // part throttle (analog trigger, player only): gentler pull and a lower speed it settles at
   const upAmt = inp.upAmt ?? 1, downAmt = inp.downAmt ?? 1;
@@ -2348,7 +2351,7 @@ function updateCar(c, inp, dt) {
   else if (inp.up && (upAmt >= 1 || c.speed < maxSp * Math.max(0.25, upAmt))) c.speed += c.accel * (c.boosting ? 1.8 : 1) * (0.35 + 0.65 * upAmt) * RULES.pull * dt;
   else if (inp.down) c.speed -= (c.speed > 0 ? 450 * RULES.brake : c.accel * 0.6) * (0.25 + 0.75 * downAmt) * dt;
   else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 130 * dt);
-  if (Math.abs(c.speed) > 5 || Math.abs(c.slope) > 0.06) c.speed -= HILL_G * c.slope * dt;   // (parked on a gentle slope it stays put)
+  if (Math.abs(c.speed) > 5 || Math.abs(c.slope) > 0.06) c.speed -= HILL_G * (c.hill || 1) * c.slope * dt;   // (parked on a gentle slope it stays put)
   if (c.speed > maxSp) c.speed += (maxSp - c.speed) * Math.min(1, 2.5 * dt);
   if (c.speed < -maxSp * 0.35) c.speed = -maxSp * 0.35;
   if (c.player) {
@@ -2369,21 +2372,22 @@ function updateCar(c, inp, dt) {
     steerEff = c.steer * (0.5 + 0.5 * Math.abs(c.steer));
   }
   c.angle += steerEff * c.turn * turnF * speedSoft * dt * (surf && surf.kind === 'air' ? 0.35 : 1) * (inp.hand ? (c.player ? 1.45 : 1.5) : 1);
+  if (flat) c.angle += (c.flat[1] + c.flat[3] - c.flat[0] - c.flat[2]) * clamp(c.speed / 400, -1, 1) * 0.3 * dt;   // (pulls to the side that's down)
   if (c.wob > 0) c.angle += BIKE.bikeSteer(c, dt);
   const hx = Math.cos(c.angle), hy = Math.sin(c.angle);
-  const grip = inp.hand ? (c.player ? 2.4 : 1.3) * RULES.hand : (onRoad ? 7.5 : 3.5) * (c.fx ? c.fx.grip : 1) * (c.hold ? c.hold * (onRoad ? 1 : c.offHold) : 1) * (surf ? surf.g : 1) * RULES.grip;   // (RULES: all 1 in the dry)
+  const grip = inp.hand ? (c.player ? 2.4 : 1.3) * RULES.hand : (onRoad ? 7.5 : 3.5) * (c.fx ? c.fx.grip : 1) * (c.hold ? c.hold * (onRoad ? 1 : c.offHold) : 1) * (surf ? surf.g : 1) * (flat ? 1 - 0.12 * flat : 1) * RULES.grip;   // (RULES: all 1 in the dry)
   const g = Math.min(1, grip * dt);
   c.vx += (hx * c.speed - c.vx) * g; c.vy += (hy * c.speed - c.vy) * g;
   if (inp.hand) c.speed *= (1 - (c.player ? 0.3 : 0.7) * dt);
   c.x += c.vx * dt; c.y += c.vy * dt;
   if (WIND) { const k = 34 * clamp(vmagOf(c) / 300, 0, 1) * (T[c.idx].vil >= 0 ? 0.45 : 1) * dt; c.x += WIND.x * k; c.y += WIND.y * k; }   // (a storm's gusts shove everybody the same way, less between houses)
-  if (ISLE) ISLE.step(c, dt);
+  if (ISLE) ISLE.step(c, dt); else if (ROAM && ROAM.craft.rise) ROAM.craft.rise(c, dt);
   if (c.player) c.topKmh = Math.max(c.topKmh || 0, Math.hypot(c.vx, c.vy) * KMH);
 
   // skids
   const vmag = Math.hypot(c.vx, c.vy);
   const slip = vmag > 25 ? Math.abs(wrapA(Math.atan2(c.vy, c.vx) - c.angle)) : 0;
-  if ((slip > 0.22 && slip < 2.9 && vmag > 110) || (inp.hand && vmag > 75)) {
+  if (!up && ((slip > 0.22 && slip < 2.9 && vmag > 110) || (inp.hand && vmag > 75))) {
     for (const s of [-1, 1]) {
       const tk = c.bike ? 0.8 : 13, rx = c.x - hx * 22 - hy * tk * s, ry = c.y - hy * 22 + hx * tk * s;
       const key = s < 0 ? 'lsk' : 'rsk';
@@ -2401,7 +2405,7 @@ function updateCar(c, inp, dt) {
   if (c.boosting) { const bk = c.veh ? c.len / 2 + 4 : 38; puff(c.x - hx * bk, c.y - hy * bk, 2, Math.random() < .5 ? '#ffb000' : '#ff4a00', 40, 8, 0.35, 0, 'flame'); }
 
   // river
-  if (ISLE ? ISLE.sinks(c) : inRiver(c.x, c.y, -10)) {
+  if (ISLE ? ISLE.sinks(c) : !(c.alt > 3) && inRiver(c.x, c.y, -10)) {
     c.sunk = 1.3; puff(c.x, c.y, 30, '#bfe3ff', 200, 7, 0.9, 300, 'drop'); sfx('splash', { x: c.x, y: c.y });
     if (c.player) { c.stats.swims++; c.banner = { text: c.who.nick.toUpperCase() + '\'S IN ' + THEME.water + '!', sub: THEME.swimSub, t: 2 }; }
     return;
@@ -2410,11 +2414,11 @@ function updateCar(c, inp, dt) {
   for (const b of buildings) collideBox(c, b, b.label ? 'Mind the ' + b.label.toLowerCase() + '!' : null);
   for (const b of barriers) collideBox(c, b, 'ROAD CLOSED!');
   for (const t of trees) {
-    const dx = c.x - t.x, dy = c.y - t.y; if (Math.abs(dx) > 80 || Math.abs(dy) > 80) continue;
+    const dx = c.x - t.x, dy = c.y - t.y; if (Math.abs(dx) > 80 || Math.abs(dy) > 80 || c.alt > t.r * 3) continue;
     const d = Math.hypot(dx, dy), m = t.r * 0.55 + c.r;
     if (d < m && d > 0.01) { c.x = t.x + dx / d * m; c.y = t.y + dy / d * m; bounce(c, dx / d, dy / d, pick(['TREE!', 'CRUNCH!', 'Who put that there?'])); }
   }
-  for (const w of cows) {
+  if (!(c.alt > 30)) for (const w of cows) {
     const dx = c.x - w.x, dy = c.y - w.y, d = Math.hypot(dx, dy), m = w.r + c.r;
     if (d < m && d > 0.01) {
       c.x = w.x + dx / d * m; c.y = w.y + dy / d * m; bounce(c, dx / d, dy / d, null);
@@ -2422,7 +2426,7 @@ function updateCar(c, inp, dt) {
     }
   }
   // potholes
-  if (c.potCd <= 0 && Math.abs(c.speed) > 60) for (const ph of potholes) {
+  if (c.potCd <= 0 && !up && Math.abs(c.speed) > 60) for (const ph of potholes) {
     if (Math.abs(c.x - ph.x) < 30 && Math.abs(c.y - ph.y) < 30 && Math.hypot(c.x - ph.x, c.y - ph.y) < ph.r + 12) {
       c.potCd = 0.6; c.speed *= 0.95; c.angle += rand(-0.04, 0.04);   // just a jolt: a little speed, barely any swerve
       if (c.bike) { c.speed *= 0.86; BIKE.bikeWobble(c, 1); }   // (a good deal worse on two wheels)
@@ -2449,7 +2453,7 @@ function updateCar(c, inp, dt) {
 }
 function collideBox(c, b, msg) {
   const ddx = c.x - b.x, ddy = c.y - b.y, reach = (b.w + b.h) / 2 + 40;
-  if (Math.abs(ddx) > reach || Math.abs(ddy) > reach) return;
+  if (Math.abs(ddx) > reach || Math.abs(ddy) > reach || (c.alt > 8 && ROAM && ROAM.craft.over(c, b))) return;   // (over the top of it)
   const ca = Math.cos(b.a), sa = Math.sin(b.a), hw = b.w / 2, hh = b.h / 2;
   let lx = ddx * ca + ddy * sa, ly = -ddx * sa + ddy * ca;
   const qx = clamp(lx, -hw, hw), qy = clamp(ly, -hh, hh);
@@ -2480,7 +2484,7 @@ function bounce(c, nx, ny, msg) {
 }
 function carCollisions() {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-    const a = cars[i], b = cars[j]; if (a.sunk > 0 || b.sunk > 0 || a.fall > 0 || b.fall > 0) continue;
+    const a = cars[i], b = cars[j]; if (a.sunk > 0 || b.sunk > 0 || a.fall > 0 || b.fall > 0 || Math.abs((a.alt || 0) - (b.alt || 0)) > 26 || a.towedBy === b || b.towedBy === a) continue;
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
     if (d < m && d > 0.01) {
       const nx = dx / d, ny = dy / d, ov = m - d, tot = a.mass + b.mass;
@@ -2503,6 +2507,7 @@ function carCollisions() {
   }
 }
 function carHits(c, x, y, pad) {
+  if (c.alt > 26) return false;   // (sailing over their heads)
   const dx = x - c.x, dy = y - c.y, ca = Math.cos(c.angle), sa = Math.sin(c.angle);
   const lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
   return Math.abs(lx) < c.len / 2 + pad && Math.abs(ly) < c.wid / 2 + pad;
@@ -3514,7 +3519,7 @@ function skyMaterial(clouds) {
     : [[9200, 1500, '#7f9a94', '#a9bcc0', 0], [8000, 800, '#5f7f5e', '#8ea592', 2.1]].map(([r, hgt, base, top, ph]) => [r, a => { a += ph; return hgt * (0.35 + 0.35 * Math.sin(a * 3 + ph) * Math.sin(a * 2.3) + 0.2 * Math.sin(a * 7.7 + 1) + 0.1 * Math.sin(a * 17.3)) + 120; }, base, top]);
   for (const [r, hf, base, top] of RIDGES) {
     const K = THEME.sea || MD.ISLAND ? 720 : 160, cb = col(base), ct = col(top);
-    const ht = k => hf(k / K * Math.PI * 2);
+    const ht = k => { const u = Math.max(0, k / K - 0.85) / 0.15; return MD.ISLAND || THEME.sea ? hf(k / K * Math.PI * 2) : lerp(hf(k / K * Math.PI * 2), hf(0), u * u * (3 - 2 * u)); };   // (the end of the ring meets its start: there was a step ye could see from the air)
     for (let k = 0; k < K; k++) {
       const a0 = k / K * Math.PI * 2, a1 = (k + 1) / K * Math.PI * 2, h0 = ht(k), h1 = ht(k + 1);
       const p0 = [cx + Math.cos(a0) * r, -60, cz + Math.sin(a0) * r], p1 = [cx + Math.cos(a1) * r, -60, cz + Math.sin(a1) * r];
@@ -4715,11 +4720,13 @@ function sync3D() {
     if (ROAM) { v.G.visible = !ROAM.far(c); if (!v.G.visible) continue; }
     // on the ground: height from the four wheels, pitched and rolled to the slope (eased, so the body doesn't twitch)
     const ca = Math.cos(c.angle), sa = Math.sin(c.angle), wb = c.len * 0.32, tw = c.wid * 0.45;
-    const hF = groundH(c.x + ca * wb, c.y + sa * wb), hB = groundH(c.x - ca * wb, c.y - sa * wb);
-    const hR = groundH(c.x - sa * tw, c.y + ca * tw), hL = groundH(c.x + sa * tw, c.y - ca * tw);
-    let pitch = Math.atan2(hF - hB, 2 * wb), roll = -Math.atan2(hR - hL, 2 * tw), gz0 = Math.max((hF + hB + hR + hL) / 4, groundH(c.x, c.y));
+    const gH = c.raised ? ROAM.craft.under : groundH;   // (on a ramp or a roof)
+    const hF = gH(c.x + ca * wb, c.y + sa * wb), hB = gH(c.x - ca * wb, c.y - sa * wb);
+    const hR = gH(c.x - sa * tw, c.y + ca * tw), hL = gH(c.x + sa * tw, c.y - ca * tw);
+    let pitch = Math.atan2(hF - hB, 2 * wb), roll = -Math.atan2(hR - hL, 2 * tw), gz0 = Math.max((hF + hB + hR + hL) / 4, gH(c.x, c.y));
     let gz = CAPE && v.gz - gz0 < 60 ? Math.max(gz0, v.gz - 0.42 * clamp(now - (v.t ?? now), 0, 50)) : gz0;   // (off the sea wall it drops to the sand, it doesn't pop)
     if (ISLE && c.zz !== undefined && c.air > 1) { gz = Math.max(c.air > 4 ? c.zz : gz, c.zz); if (c.air > 4) { pitch = clamp(c.vz / 900, -0.5, 0.25); roll = v.roll || 0; } }   // (in the air: the nose follows the way it's going)
+    if (c.alt > 0.5 || c.boat || c.air) { gz = c.zz; pitch = c.pit || 0; roll = c.rol || 0; }   // (in the air or on the water: game/craft.js says how it sits)
     if (v.gz === undefined || Math.abs(v.gz - gz) > 60) { v.gz = gz; v.pitch = pitch; v.roll = roll; }
     v.gz = gz; v.pitch += (pitch - v.pitch) * 0.35; v.roll += (roll - v.roll) * 0.35; c.z = gz;
     v.G.position.set(c.x, gz, c.y); v.G.rotation.set(v.roll, -c.angle, v.pitch, 'YZX');
@@ -4731,16 +4738,17 @@ function sync3D() {
       const soft = c.type === 'tractor' || c.type === 'van' || c.type === 'kombi' ? 1.35 : 1, sp01 = Math.min(1.2, Math.abs(vf) / c.maxSpeed);
       const tr = -c.steer * sp01 * 0.085 * soft, tp = clamp(v.acc * 0.00011, -0.05, 0.035) * soft; v.lr ??= 0; v.lrV ??= 0; v.lp ??= 0; v.lpV ??= 0;
       for (let k = 0; k < 2; k++) { const h = st / 2; v.lrV += (150 * (tr * stiff - v.lr) - 13 * v.lrV) * h; v.lr += v.lrV * h; v.lpV += (170 * (tp * stiff - v.lp) - 12 * v.lpV) * h; v.lp += v.lpV * h; }
-      v.L.rotation.set(v.lr, 0, v.lp); if (c.bike) BIKE.bikePose(c, v, st, now, CALM); else if (v.rider) BIKE.riderPose(c, v, st);
+      if (c.jolt) { v.lpV += c.jolt; c.jolt = 0; } v.L.rotation.set(v.lr + (c.leanR || 0), 0, v.lp + (c.leanP || 0)); if (c.bike) BIKE.bikePose(c, v, st, now, CALM); else if (v.rider) BIKE.riderPose(c, v, st);
       const cap = { tractor: 0.14, subaru: 0.2, van: 0.24, micra: 0.33, polo: 0.42, honda50: 0.15, tourer: 0.15, vintage: 0.15 }[c.type] || 0.3;   // (less than half a spoke a frame, or they seem to run backwards)
       for (const w of v.wheels) {   // (eased off at speed; the back ones lock on the handbrake)
         const om = vf / w.position.y; if (!(c.driftT > 0 && !v.front.includes(w))) w.rotation.z -= clamp(om / (1 + Math.abs(om) / 40) * st, -cap, cap);
       }
     }
-    v.B.position.y = c.potCd > 0.35 ? Math.sin((0.6 - c.potCd) * 40) * 3 : 0;
+    v.B.position.y = (c.potCd > 0.35 ? Math.sin((0.6 - c.potCd) * 40) * 3 : 0) - (c.squat || 0);
     for (const w of v.front) w.rotation.y = -c.steer * (c.bike ? 0.4 - 0.3 * Math.min(1, Math.abs(vf) / 300) : 0.45);
     if (v.tail) v.tail.emissiveIntensity = c.braking ? 4 : NIGHT ? 1.4 : 0.4;
     if (v.arm) { v.arm.visible = c.arm > 0; v.arm.rotation.x = Math.sin(now * 0.025) * 0.45 - 0.2; }
+    if (ROAM && ROAM.craft.show) ROAM.craft.show(c, v, vf, st);
     if (c.sunk > 0) { const s = c.sunk / 1.3; v.G.position.y = (ISLE ? ISLE.tide : 0) - (1 - s) * 34; v.G.rotation.z = (1 - s) * 0.4; v.sh.visible = false; }   // (the Foyle's surface is y = 0)
     else v.sh.visible = !sun.castShadow;
   }
@@ -4805,7 +4813,7 @@ function updateCamera(dt, v = VIEWS[0]) {
   const sh = (c.shake || 0) * 0.35 + (paused ? 0 : v.rush * s01 * 0.5 * ease);
   // hills: the camera rides the car's ground height (eased, so it doesn't bob over every bump) and aims a little
   // towards the road ahead; it never goes into the hill behind, and rises to keep the car in sight over a crest
-  const cx = c.x - fx * dist, cz = c.y - fy * dist, carH = c.sunk > 0 ? 0 : ISLE ? ISLE.carH(c) : groundH(c.x, c.y), aheadH = groundH(c.x + fx * 140, c.y + fy * 140);
+  const cx = c.x - fx * dist, cz = c.y - fy * dist, carH = c.sunk > 0 ? 0 : ISLE ? ISLE.carH(c) : c.alt > 0 || c.raised || c.boat ? c.zz : groundH(c.x, c.y), aheadH = c.boat || c.alt > 0 ? carH : groundH(c.x + fx * 140, c.y + fy * 140);
   if (v.gy === undefined) { v.gy = carH; v.ay = aheadH; }
   v.gy += (carH - v.gy) * Math.min(1, 8 * dt); v.ay += (aheadH - v.ay) * Math.min(1, 4 * dt);
   const aimY = (v.gy + v.ay) / 2 + (TWO ? 0 : 20), carTop = v.gy + 24;
@@ -5049,7 +5057,7 @@ PICK = makePicker({ THREE, renderer, MAP_ID, usual: [THEME.p1, THEME.p2], people
 for (const k of [0, 1]) { const p = PICK.chosen(k); if (p) await loadVeh(p.veh.model); }
 ROAM = (await import('./game/roam.js')).makeRoam({ THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
   makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, makeNav, cond: COND, WX, SND, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
-  bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
+  bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], foliageFar: v => foliage && foliage.setFogEnd(v), sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
   G: { get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
     clear() { traffic = []; bales = []; potholes = []; particles = []; texts = []; skids = []; raceTime = 0; finishDelay = lateT = 0; TRIAL = null; } } });
 showModeInfo(); WX?.built(); newRace(); state = 'title'; ultraReady = true; if (QL === 3) setQuality(3);
