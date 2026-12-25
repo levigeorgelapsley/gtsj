@@ -159,7 +159,7 @@ export function makeEconomy(R) {
   // ---------------------------------------------------------------- Wee Hughie's
   let lastCar = null; const cut = p => owned('hughies') ? Math.round(p * 0.65 / 5) * 5 : p, HP = () => P.garage, polo = c => c.own;
   const inBay = () => { const g = HP(), ok = c => c && !c.scrapped && !c.dead && !c.ai && !c.copOn && dist(c, g) < 330; if (ok(R.car)) return R.car; if (R.car) return null; if (ok(lastCar)) return lastCar; return G.cars.filter(c => ok(c) && (c.mine || c.stolen)).sort((a, b) => dist(a, g) - dist(b, g))[0] || null; };
-  const book2 = c => { if (c.entry) { c.entry.paint = c.garda ? null : c.paint; c.entry.up = c.up; } else if (polo(c)) { d.polo.paint = c.paint; d.polo.up = c.up; } R.keep(); }, seen = c => R.officers.some(o => !o.gone && dist(o, c) < 700) || G.cars.some(o => o.copOn && !o.dead && dist(o, c) < 300);
+  const book2 = c => { if (c.entry) { c.entry.paint = c.garda ? null : c.paint; c.entry.up = c.up; } else if (polo(c)) { d.polo.paint = c.paint; d.polo.up = c.up; } R.keep(); }, seen = c => R.officers.some(o => !o.gone && dist(o, c) < 300) || G.cars.some(o => o.copOn && !o.dead && dist(o, c) < 300);
   function colour(c, col) { if (!c.garda && !bikeish(c)) { c.paint = col; R.fit(c); } R.puff(c.x, c.y, 26, col, 90, 12, 1.2, -30, 'puff', 20); R.synth({ noise: true, filter: 'highpass', f0: 3000, f1: 5000, t: 0.6, g: 0.15 }); c.stolen = c.stolen || !c.mine; if (R.stars) R.clearHeat(); book2(c); }
   const mend = c => { c.hp = 100; c.fuse = undefined; c.warned = false; R.fit(c); };
   // pulling in with the guards after him: no chat, any colour, straight out the other side
