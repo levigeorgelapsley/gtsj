@@ -10,8 +10,10 @@
 // of bone matrices (a row each); the sheep are one instanced mesh whose legs swing in the vertex shader.
 import { drawSheet, SHEET_H } from './sheet.js';
 import { buildPerson, buildCow, buildSheep, lin, B, PIVOT, PARENT, CB, CPIVOT, CPARENT, SPIVOT } from './bodies.js';
+import { bloody, ROW } from './gore-skin.js';   // (wounds: a few more texels to a row, and the paint for them)
+import { HURT } from './gore-pose.js';
 
-const NB = 14, TW = 44, COW_BONES = 12, MAX_SHEEP = 180;
+const NB = 14, TW = ROW, COW_BONES = 12, MAX_SHEEP = 180;
 const PEOPLE_SCALE = 17.2, COW_SCALE = 18.5, SHEEP_SCALE = 19;   // units a metre (cars and doors are about 15.5)
 
 // ---------------------------------------------------------------- the wardrobe
@@ -150,7 +152,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
   const uBones = { value: null };
   const U = { uBones, uSunDir }, sPos = 'vec3(dot(bR0, vec4(position, 1.0)), dot(bR1, vec4(position, 1.0)), dot(bR2, vec4(position, 1.0)))', sNor = 'normalize(vec3(dot(bR0.xyz, normal), dot(bR1.xyz, normal), dot(bR2.xyz, normal)))';
   const shout = `#ifdef USE_MAP\n if (aSkin.w > 0.5) vMapUv.y -= ${(128 / SHEET_H).toFixed(6)} * texelFetch(uBones, ivec2(${NB * 3}, int(aWho + 0.5)), 0).x;\n#endif`;
-  const mat = dress(lambert(), U, SKIN_PARS, SKIN_MAIN, sPos, sNor, shout, 1.6), dmat = dress(depth(), U, SKIN_PARS, SKIN_MAIN, sPos, sNor);
+  const mat = bloody(dress(lambert(), U, SKIN_PARS, SKIN_MAIN, sPos, sNor, shout, 1.6), U), dmat = dress(depth(), U, SKIN_PARS, SKIN_MAIN, sPos, sNor);
   const rigOf = new Map(); let mesh = null, data = null, rig = [], cowRig = [], lastNow = 0, starts = [];
 
   // everybody goes into one mesh, each with their own stretch of it. Dezzie's is longer than he needs, and so are those of whoever the open
@@ -172,7 +174,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
     data = new Float32Array(TW * 4 * Math.max(1, bodies.length));
     const bt = uBones.value = new THREE.DataTexture(data, TW, Math.max(1, bodies.length), THREE.RGBAFormat, THREE.FloatType); bt.needsUpdate = true;
     mesh = new THREE.Mesh(g, mat); mesh.customDepthMaterial = dmat; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.name = 'people'; group.add(mesh);
-    rig = peds.map((p, k) => { const K = bodies[k].K, seed = hash(k, 77); return { K, seed, s: K.H / 1.754 * PEOPLE_SCALE * scale, yaw: seed * 6.28, x: p.x, y: p.y, v: 0, ph: seed * 6.28, kind: p.kind, outfit: p.outfit, gang: p.gang, rel: 0, hop: 0, roll: 0, lean: 0, dt: 0, grip: { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, dx: 0, dy: -1, dz: 0, ux: 1, uy: 0, uz: 0, a: 0, seen: -9 }, key: '', k: 1, T: .2, cur: new Float32Array(NB * 3), from: new Float32Array(NB * 3), q: new THREE.Quaternion(), qf: new THREE.Quaternion(), h: .95, hf: .95, shout: 0, head: 0, idle: k % 3 }; }); peds.forEach((p, k) => rigOf.set(p, rig[k]));
+    rig = peds.map((p, k) => { const K = bodies[k].K, seed = hash(k, 77); return { K, seed, row: k, s: K.H / 1.754 * PEOPLE_SCALE * scale, yaw: seed * 6.28, x: p.x, y: p.y, v: 0, ph: seed * 6.28, kind: p.kind, outfit: p.outfit, gang: p.gang, rel: 0, hop: 0, roll: 0, lean: 0, dt: 0, grip: { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, dx: 0, dy: -1, dz: 0, ux: 1, uy: 0, uz: 0, a: 0, seen: -9 }, key: '', k: 1, T: .2, cur: new Float32Array(NB * 3), from: new Float32Array(NB * 3), q: new THREE.Quaternion(), qf: new THREE.Quaternion(), h: .95, hf: .95, shout: 0, head: 0, idle: k % 3 }; }); peds.forEach((p, k) => rigOf.set(p, rig[k]));
     cowRig = cows.map((w, k) => ({ row: peds.length + k, yaw: null, x: 0, y: 0, ph: k, g: 0, seed: hash(k, 31) }));
     stats.people = peds.length; checkAt = 0; stats.trianglesPeopleAndCows = ni / 3; stats.vertices = nv; lastNow = 0;
   }
@@ -198,12 +200,13 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
   function write(row, k, m) { const e = m.elements, o = (row * TW + k * 3) * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o + r * 4 + c] = e[c * 4 + r]; }
 
   // ---- what somebody's doing with themselves (p.pose, see docs/ROAM-API.md). WHOLE: takes the legs too. The rest go over the top of standing, walking or running
-  const WHOLE = { sit: 1, swim: 1, climb: 1, lie: 1, cower: 1, dance: 1, roll: 1, winded: 1 }, HANDS = { aim: 1, hold: 1, carry: 1, drink: 1, phone: 1, cuffed: 1, cap: 1, watch: 1, back: 1, scratch: 1, stretch: 1, play: 1, wave: 1, point: 1, haul: 1, door: 1 }, BARE = { swim: 1, climb: 1, roll: 1, cuffed: 1, carry: 1, aim: 1, hold: 1, drink: 1, phone: 1, play: 1, haul: 1 };
+  const WHOLE = { sit: 1, swim: 1, climb: 1, lie: 1, cower: 1, dance: 1, roll: 1, winded: 1, crawl: 1, beg: 1 }, HANDS = { aim: 1, hold: 1, carry: 1, drink: 1, phone: 1, cuffed: 1, cap: 1, watch: 1, back: 1, scratch: 1, stretch: 1, play: 1, wave: 1, point: 1, haul: 1, door: 1, clutch: 1 }, BARE = { swim: 1, climb: 1, roll: 1, cuffed: 1, carry: 1, aim: 1, hold: 1, drink: 1, phone: 1, play: 1, haul: 1, crawl: 1, beg: 1, clutch: 1 };
   const bump01 = (t, a, b) => t <= a || t >= b ? 0 : Math.sin((t - a) / (b - a) * Math.PI);
 
   // hands and arms, over whatever the legs are at. sw: the swing of the walk (0 standing). t in seconds; T: how far through it is (0-1), when it's something with an end
   function handsOn(pose, p, K, t, sd, sw, run) {
     const T = p.body ? p.bodyT : p.poseT, st = K.stoop || 0, bob = run ? .1 * sw : .04 * sw, pitch = p.aimPitch || 0;
+    if (pose === 'clutch') { HURT.clutch({ arm, set, p, t, sd, sw, st }); return; }
     if (pose === 'aim') {
       if (p.grip === 1) { arm(1, 1.5 + pitch + bob * .4, .02, .06); arm(-1, .15 - bob, .3, .9, .5); set(B.CHEST, 0, .28, -.05 - st * .5); set(B.HEAD, 0, -.24, st * .4 + pitch * .3); }
       else { arm(1, .72 + pitch * .8 + bob * .4, .16, .84 + pitch * .2, .12); arm(-1, 1.12 + pitch * .8 + bob * .4, -.12, .42 + pitch * .2, .62); set(B.CHEST, 0, .22, -.1 - st * .5); set(B.HEAD, -.08, -.2, st * .3 - .06 + pitch * .3); }
@@ -227,6 +230,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
   // the whole of them. Returns how high the hips are (metres), or 0 to work it out from the legs
   function wholePose(pose, p, o, K, t, sd) {
     const T = p.body ? p.bodyT : p.poseT, st = K.stoop || 0;
+    if (HURT[pose]) return HURT[pose]({ arm, leg, set, p, o, t, sd });
     if (pose === 'sit') { const k = T === undefined ? 1 : ease(clamp(T, 0, 1)); leg(1, 1.5 * k, 1.5 * k, .1 * k, .02); leg(-1, 1.5 * k, 1.44 * k, .1 * k, .02); arm(1, .42 * k, .1, .25 + .72 * k, .2 * k); arm(-1, .42 * k, .1, .25 + .72 * k, .2 * k); set(B.CHEST, 0, .05 * Math.sin(t * .4 + sd), -.05 - st * .6); set(B.HEAD, 0, .35 * Math.sin(t * .37 + sd) * Math.max(0, Math.sin(t * .21 + sd)), st * .5); return .95 - .41 * k; }
     if (pose === 'swim') {   // a doggy paddle: only the head out. Flailing about when he's done for (p.flail)
       const go = clamp(o.v / 22, 0, 1), lean = .22 + .86 * go; o.ph += (1.9 + 3.4 * go) * o.dt * (p.flail ? 2.2 : 1); const f = o.ph, a = Math.sin(f), b = Math.cos(f); o.lean = lean;
@@ -252,6 +256,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
   }
 
   function person(p, o, row, t, dt, player) {
+    if (p.gore && p.gore.hold(data, row * TW * 4, o, t)) { o.x = p.x; o.y = p.y; o.v = 0; o.key = ''; return; }   // (gone limp: game/gore-rag.js has him)
     const K = o.K, dx = p.x - o.x, dy = p.y - o.y, moved = Math.hypot(dx, dy), jump = moved > 60; o.x = p.x; o.y = p.y; o.dt = dt;
     if (dt > 0) o.v += ((jump ? 0 : moved / dt) - o.v) * Math.min(1, dt * 10);
     const down = p.state === 'down', fly = p.state === 'fly', free = !down && !fly, pose = p.body || p.pose, whole = free && WHOLE[pose] ? pose : null, hands = free && !whole && (HANDS[pose] ? pose : K.instr && !pose && !(p.up > 0) && o.v < 30 ? 'play' : null), walking = free && !whole && p.wait <= 0, running = walking && o.v > 62 * (K.H / 1.75), angry = p.angry > 0, say = !!p.say, hop = p.jump > 0, up = down && p.downT < .5;
@@ -267,7 +272,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
     // ---- the pose
     A.fill(0); const sd = o.seed * 6.28, br = Math.sin(t * 1.7 + sd), st = K.stoop || 0; let shout = 0, lie = 0, hop0 = 0;
     const coat = K.top.hem < .7 ? .72 : 1, bagR = K.prop && K.prop !== 'phone', bagOut = K.prop === 'board' ? .34 : .16;
-    let tall = 0; if (whole) { tall = wholePose(whole, p, o, K, t, sd); if (whole === 'lie') lie = 1; if (whole === 'swim' && p.flail) shout = 1; }
+    let tall = 0; if (whole) { tall = wholePose(whole, p, o, K, t, sd); if (whole === 'lie') lie = 1; if (whole === 'swim' && p.flail || whole === 'beg') shout = 1; }
     else if (key === 'walk' || key === 'run') {
       const run = key === 'run', low = p.crouch && !run ? 1 : 0, a = run ? Math.min(.85, .5 + o.v * .0022) * coat : clamp(.2 + o.v / o.s * .125, .2, .56) * coat, stride = 4 * .87 * o.s * Math.sin(a) * (run ? 1.7 : 1);
       if (!jump) o.ph += moved / stride * 6.2832 * dir;
@@ -316,7 +321,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
     const C = o.cur, reach = (h, s) => .415 * Math.cos(C[h * 3 + 2]) + .415 * Math.cos(C[h * 3 + 2] + C[s * 3 + 2]);
     if (fly) { Q.setFromAxisAngle(Y, -o.yaw).multiply(Q2.setFromAxisAngle(Zx, -p.rot)).multiply(Q2.setFromAxisAngle(Y, sd + p.rot * .3)); }
     else { Q.setFromAxisAngle(Y, -o.yaw); if (lie) { Q.multiply(Q2.setFromAxisAngle(Zx, lie * Math.PI / 2)); if (!(p.z > 2)) Q.premultiply(tiltTo(p.x, p.y, 7)); }
-      else if (whole === 'swim') Q.multiply(Q2.setFromAxisAngle(Zx, -o.lean)).multiply(Q2.setFromAxisAngle(Y, o.roll)); else if (whole === 'roll') Q.multiply(Q2.setFromAxisAngle(Zx, -(p.bodyT ?? p.poseT ?? 0) * 12.566)); }
+      else if (whole === 'swim' || whole === 'crawl') Q.multiply(Q2.setFromAxisAngle(Zx, -o.lean)).multiply(Q2.setFromAxisAngle(Y, o.roll)); else if (whole === 'roll') Q.multiply(Q2.setFromAxisAngle(Zx, -(p.bodyT ?? p.poseT ?? 0) * 12.566)); }
     const hgt = fly ? .95 : tall ? tall : lie ? .15 + (K.belly || 0) * (lie < 0) : Math.max(reach(B.THL, B.SHL), reach(B.THR, B.SHR)) + .12 + hop0 + (o.hop || 0);
     o.q.copy(o.qf).slerp(Q, e); o.h = o.hf + (hgt - o.hf) * e;
     // ---- bones to matrices
@@ -335,6 +340,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
       g.dx = -m[4] / s; g.dy = -m[5] / s; g.dz = -m[6] / s; g.ux = m[0] / s; g.uy = m[1] / s; g.uz = m[2] / s; g.a = o.yaw; g.seen = t; }
     for (let b = 0; b < NB; b++) { const pv = PIVOT[b]; write(row, b, O.copy(M[b]).multiply(L.makeTranslation(-pv[0], -pv[1], -pv[2]))); }
     data[(row * TW + NB * 3) * 4] = shout;
+    if (p.gore) p.gore.paint(data, row * TW * 4, o);
   }
 
   function cow(w, o, t, dt) {
@@ -346,8 +352,8 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
     else { set(CB.NECK, 0, moo ? 0 : .25 * Math.sin(t * .5 + o.seed * 5) * (1 - graze), moo ? .35 : -1.05 * graze + .05 * Math.sin(o.ph * 2) * (1 - o.g)); set(CB.HEAD, .04 * Math.sin(t * 5) * graze, 0, moo ? .3 : -.3 * graze);
     for (let k = 0; k < 4; k++) { const f = o.ph + [Math.PI / 2, Math.PI * 1.5, 0, Math.PI][k], g = 1 - o.g, c = Math.pow(Math.max(0, Math.cos(f + .4)), 1.4); set(CB.U0 + k, 0, 0, .3 * Math.sin(f) * g); set(CB.L0 + k, 0, 0, (k > 1 ? .55 : -.8) * c * g); }
     set(CB.TAIL, .35 * Math.sin(t * 1.7 + o.seed * 7) * Math.max(0, Math.sin(t * .6 + o.seed)), 0, -.06); }
-    const y = groundH(w.x, w.y); Q.setFromAxisAngle(Y, -o.yaw).premultiply(tiltTo(w.x, w.y, 12)); if (BEAST) Q.multiply(Q2.setFromAxisAngle(X, BEAST.waddle * Math.sin(o.ph) * (1 - o.g)));   // (a roll from foot to foot)
-    L.compose(V.set(w.x, y + (CPV[0][1] - .015 * Math.abs(Math.sin(o.ph)) * (1 - o.g)) * s, w.y), Q, Sv.set(s, s, s)); M[0].copy(L);
+    const y = groundH(w.x, w.y); Q.setFromAxisAngle(Y, -o.yaw).premultiply(tiltTo(w.x, w.y, 12)); o.dead = clamp((o.dead || 0) + (w.dead ? dt * 2.4 : -9), 0, 1); if (o.dead > 0) Q.multiply(Q2.setFromAxisAngle(X, 1.48 * o.dead * o.dead)); if (BEAST) Q.multiply(Q2.setFromAxisAngle(X, BEAST.waddle * Math.sin(o.ph) * (1 - o.g)));   // (a roll from foot to foot)
+    L.compose(V.set(w.x, y + (CPV[0][1] * (1 - .8 * (o.dead || 0)) - .015 * Math.abs(Math.sin(o.ph)) * (1 - o.g)) * s, w.y), Q, Sv.set(s, s, s)); M[0].copy(L);
     for (let b = 1; b < NCB; b++) { const pv = CPV[b], pp = CPV[CPR[b]]; E.set(A[b * 3], A[b * 3 + 1], A[b * 3 + 2]); O.compose(V.set(pv[0] - pp[0], pv[1] - pp[1], pv[2] - pp[2]), Q.setFromEuler(E), one); M[b].multiplyMatrices(M[CPR[b]], O); }
     for (let b = 0; b < NCB; b++) { const pv = CPV[b]; write(o.row, b, O.copy(M[b]).multiply(L.makeTranslation(-pv[0], -pv[1], -pv[2]))); }
   }
@@ -372,7 +378,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
     // (turned about its middle, half a metre up)
     V.set(0, -S_MID * s, 0).applyQuaternion(Q); V.x += w.x; V.z += w.y; V.y += groundH(w.x, w.y) + w.z + lift * s + (walking ? Math.abs(Math.sin(o.ph)) * .02 * s : 0);
     flock.setMatrixAt(n, L.compose(V, Q, Sv.set(s, s, s)));
-    aAnim.setXYZW(n, fly || down ? t * 9 + i : o.ph, walking ? .45 : 0, fly || down ? .3 : -1.15 * o.g + (walking ? .06 * Math.sin(o.ph * 2) : 0), fly || down ? .7 : 0);
+    aAnim.setXYZW(n, fly || down ? (w.dead ? i : t * 9 + i) : o.ph, walking ? .45 : 0, fly || down ? .3 : -1.15 * o.g + (walking ? .06 * Math.sin(o.ph * 2) : 0), fly || down ? .7 : 0);
     const c = MARK[Math.floor(i / 3) % MARK.length]; aMark.setXYZW(n, c[0], c[1], c[2], .86 + hash(i, 6) * .2);   // (each trio is one farmer's: the same colour mark)
   }
 
@@ -391,5 +397,5 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
     flock.count = n; flock.visible = n > 0; flock.instanceMatrix.needsUpdate = aAnim.needsUpdate = aMark.needsUpdate = true; stats.drawnSheep = n;
   }
   function dispose() { if (mesh) { mesh.geometry.dispose(); uBones.value.dispose(); } sg.dispose(); flock.dispose(); mat.dispose(); dmat.dispose(); tex.dispose(); }
-  return { group, reset, sync, gripOf: p => rigOf.get(p)?.grip, wardrobeOf: p => rigOf.get(p)?.K, dispose, stats, texture: tex };
+  return { group, reset, sync, gripOf: p => rigOf.get(p)?.grip, wardrobeOf: p => rigOf.get(p)?.K, bodyOf(p) { const o = rigOf.get(p); return o ? { o, data, at: o.row * TW * 4, s: o.s, K: o.K, P, N, Tx, C, S, Ix, i0: starts[o.row], i1: starts[o.row + 1] } : null; }, dispose, stats, texture: tex };
 }

@@ -122,7 +122,7 @@ export function makeStory(R) {
     return out.sort((a, b) => !!b.main - !!a.main || dist(a, h) - dist(b, h));
   }
   return {
-    JOBS, update, marks, press, fail, get immune() { return !!cur && cur.j.id === 'pension'; }, done, begin, open,
+    JOBS, update, marks, press, fail, get cast() { return cast; }, get immune() { return !!cur && cur.j.id === 'pension'; }, done, begin, open,
     // who stands about waiting on him, made with the rest of the people
     people(make) {
       cast = {}; for (const [k, kind] of [['post', 'woman'], ['packie', 'farmer'], ['bridie', 'granny'], ['ciaran', 'lad'], ['chipper', 'woman'], ['pub', 'farmer']]) if (P[k]) { const p = make(kind), q = P[k], a = q.a; R.stand(p, { ...q, x: q.x + Math.cos(a) * 34, y: q.y + Math.sin(a) * 34 }); cast[k] = p; }

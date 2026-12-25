@@ -40,7 +40,7 @@ export function makeGarda(R) {
   const { heli: H, spuds, cones, stings, splat } = KIT, TAU = Math.PI * 2, few = () => E.TOUCH(), clip = (o, list, t = 2) => { if (!o.say) o.say = { text: pick(list), t }; };
   let t = 0, sightT = 0, seen = false, warn = null, warned = false, known = null, swapped = false, chaseT = 0, topStars = 0, tipT = 0, blockT = 0, beatT = 2, speedT = 25, helloT = 0, heliT = 0, clockT = 0, bumpT = 0, contact = false, lit = false, S1 = null, slow = 0;
   const blocks = [], lastSeen = { x: 0, y: 0 };
-  const men = () => R.officers.filter(o => !o.gone), free = u => R.officers.find(o => o.gone && !o.busy && (o.unit || '') === u), fleet = () => G.cars.filter(c => c.law && !c.dead && c !== R.car);
+  const men = () => R.officers.filter(o => !o.gone), free = u => R.officers.find(o => o.gone && !o.busy && (o.unit || '') === u) || R.gore?.spare(u), fleet = () => G.cars.filter(c => c.law && !c.dead && c !== R.car);
   const hid = c => !R.seenByCam(c.x, c.y), spd = o => Math.hypot(o.vx || 0, o.vy || 0), stopIn = c => ({ up: false, down: Math.abs(c.speed) > 14, steer: 0, hand: Math.abs(c.speed) < 60, boost: false });
 
   // ---------------------------------------------------------------- the cars
@@ -172,22 +172,22 @@ export function makeGarda(R) {
     o.off = null; if (R.car && (hv > 130 || d > 300) && o.car) { o.mode = 'back'; return; } if (R.car && !o.car && hv > 130 && d > 700 && !R.seenByCam(o.x, o.y)) { home(o); return; }
     if (R.inside) { if (walkTo(o, h.x + (o.side || 0) * 22 - 14, h.y + 16, 100, dt) < 24) stand(o, h); return; }
     if (n < 2 && !warned && !warn && d < 95) { warn = { t: 11, o, ran: 0 }; o.mode = 'talk'; o.say = { text: pick(SAY.word), t: 3 }; return; }
-    if (o.gun && d > 80 && d < 420 && gunning(o, h, d, dt)) return;
+    const cold = R.gore && n > 3; if (o.gun && d > (cold ? 34 : 80) && d < 420 && gunning(o, h, d, dt)) return; if (cold && o.gun && d > 34 && d < 150 && o.restT > 0 && clear(o.x, o.y, h.x, h.y)) { stand(o, h); return; }   // (a man with a real one stays back and uses it)
     // on he comes, till he's out of puff
     const near = R.car ? 46 : 20; if (d > near) {
       if (o.puffed > 0) { o.puffed -= dt; walkTo(o, h.x, h.y, 46, dt); } else { o.ran = (o.ran || 0) + dt; walkTo(o, h.x + (o.side ? 12 : 0), h.y, d > 120 || hv > 70 ? RUN[n] + (o.unit ? 3 : 0) : 100, dt); if (o.ran > (n > 3 ? 20 : 12)) { o.ran = 0; o.puffed = n > 3 ? 2.2 : 4; clip(o, SAY.puffed); } }
     } else { stand(o, h); if (hv < 60) arrest = true; }
-    if (R.onFoot() && d < 27 && n > 1 && o.cd <= 0 && R.me.state === 'walk' && (hv > 60 || R.me.swing > 0 || Math.random() < 0.3)) { o.cd = rand(1.1, 1.7); o.swing = 0.34; o.hand = 1; o.face = Math.atan2(h.y - o.y, h.x - o.x); if (Math.random() < 0.4) clip(o, SAY.baton, 1.4); sfx('thud', { x: o.x, y: o.y, g: 0.6, rate: 1.3 }); R.hurtPlayer(5 + n * (o.unit ? 1.6 : 1), { by: o, kind: 'baton', a: o.face }); puff(h.x, h.y, 3, '#fff6a0', 80, 3, 0.4, 0, 'star', 24); }
+    if (R.onFoot() && d < 27 && n > 1 && o.cd <= 0 && R.me.state === 'walk' && (hv > 60 || R.me.swing > 0 || Math.random() < 0.3)) { o.cd = rand(1.1, 1.7) * (cold ? 1.8 : 1); o.swing = 0.34; o.hand = 1; o.face = Math.atan2(h.y - o.y, h.x - o.x); if (Math.random() < 0.4) clip(o, SAY.baton, 1.4); sfx('thud', { x: o.x, y: o.y, g: 0.6, rate: 1.3 }); R.hurtPlayer(5 + n * (o.unit ? 1.6 : 1), { by: o, kind: 'baton', a: o.face }); puff(h.x, h.y, 3, '#fff6a0', 80, 3, 0.4, 0, 'star', 24); }
   }
   const spread = o => { const a = Math.random() * TAU, r = Math.min(520, searchR() * 0.6) * Math.sqrt(Math.random()); return { x: L.seenAt.x + Math.cos(a) * r, y: L.seenAt.y + Math.sin(a) * r }; };
   // stop, take aim, a couple of spuds, and on again
   function gunning(o, h, d, dt) {
     if (!(o.aimT > 0)) { if (o.restT > 0) { o.restT -= dt; return false; } if (!clear(o.x, o.y, h.x, h.y)) { o.restT = 0.8; return false; } o.aimT = 2.3; o.cd = Math.max(o.cd || 0, 0.8); }
-    o.aimT -= dt; if (o.aimT <= 0) o.restT = L.stars > 4 ? 1 : 1.7; stand(o, h); o.pose = 'aim'; o.item = KIT.spudId() || undefined;
+    o.aimT -= dt; if (o.aimT <= 0) o.restT = L.stars > 4 ? 1 : 1.7; stand(o, h); o.pose = 'aim'; o.item = R.gore && L.stars > 3 ? o.unit ? 'carbine' : 'pistol' : KIT.spudId() || undefined;
     if (o.cd <= 0) { o.cd = rand(0.8, 1.3); shoot(o, h, d); } return true;
   }
   function shoot(o, h, d) {   // not much of a shot, any of them: worse the faster he's going
-    const v = 520, k = d / v * 0.6, a = Math.atan2(h.y + (R.human().vy || 0) * k - o.y, h.x + (R.human().vx || 0) * k - o.x) + rand(-1, 1) * (0.05 + spd(R.human()) * 0.0002); o.face = a;
+    const v = 520, k = d / v * 0.6, a = Math.atan2(h.y + (R.human().vy || 0) * k - o.y, h.x + (R.human().vx || 0) * k - o.x) + rand(-1, 1) * (0.05 + spd(R.human()) * 0.0002); o.face = a; if (R.gore?.armed(o, a, d)) return;
     KIT.shoot(o, a, d);
   }
 
@@ -229,7 +229,7 @@ export function makeGarda(R) {
   function manning(o, h, d, dt) {   // behind their own cars, with what they were given
     if (!L.stars) { o.mode = 'back'; return; } if (o.post && dist(o, o.post) > 12) { walkTo(o, o.post.x, o.post.y, 90, dt); return; }
     stand(o, d < 1200 ? h : null); o.pose = d < 700 ? 'aim' : undefined; if (d < 600) clip(o, SAY.block, 1.5 + (o.said ? 1e9 : 0)); if (o.hose) { o.item = undefined; if (d < 260) KIT.hose(o, h, dt); return; }
-    o.item = KIT.spudId() || undefined; if (d < 460 && o.cd <= 0) { o.cd = rand(0.7, 1.1); shoot(o, h, d); }
+    o.item = R.gore && L.stars > 3 ? o.unit ? 'carbine' : 'pistol' : KIT.spudId() || undefined; if (d < 460 && o.cd <= 0) { o.cd = rand(0.7, 1.1); shoot(o, h, d); }
   }
   function tendBlock(b, dt) {
     const h = R.here(), d = dist(b, h); b.t += dt; b.near = Math.min(b.near, d); const past = b.near < 420 && d > 620, stale = b.t > 30 && d > 700 || b.t > 75 || d > 3400; if (!past && !stale && L.stars) return;

@@ -83,7 +83,7 @@ export function makeRoamHUD(R) {
     const q = st.talk; if (q && !R.down) lines(`${q.who}: ${q.text}`, UI(small ? 15 : 19), '#d8ecff', 25);
     if (R.armour > 0) { x.fillStyle = 'rgba(0,0,0,.55)'; const X = touch ? 14 : 22, Y = touch ? 126 : H - r * 2 - 46; x.fillRect(X, Y, 90, 7); x.fillStyle = '#cfd6e6'; x.fillRect(X, Y, 90 * R.armour / 100, 7); }
     if (!R.down) for (const m of R.mods) if (m.hud) { x.save(); m.hud(x, W, H, { small, touch, text, F, UI, star, box, fill, r }); x.restore(); }
-    const c = R.down ? { big: R.down.kind, sub: R.down.sub, col: '#ff5a4a', t: 2 } : st.card || over; if (over && (over.t -= dt) <= 0) over = null; if (c) { if (R.down) { x.fillStyle = `rgba(0,0,0,${clamp((3.8 - R.down.t) * 0.3, 0, 0.6)})`; x.fillRect(0, 0, W, H); } x.globalAlpha = clamp(c.t * 1.5, 0, 1); text(x, c.big, mid, cardY, c.col, F(clamp(W / (touch ? 20 : 14), 26, 84)), 'center', 9); if (c.sub) text(x, c.sub, mid, cardY + (small ? 26 : 40), '#fff', UI(small ? 14 : 20, 'bold '), 'center', 4); x.globalAlpha = 1; }
+    const c = R.down ? { big: R.down.kind, sub: R.down.sub, col: '#ff5a4a', t: 2 } : st.card || over; if (over && (over.t -= dt) <= 0) over = null; if (c) { if (R.down) { x.fillStyle = `rgba(0,0,0,${clamp((3.8 - R.down.t) * 0.3, 0, R.gore ? 0.26 : 0.6)})`; x.fillRect(0, 0, W, H); } x.globalAlpha = clamp(c.t * 1.5, 0, 1); text(x, c.big, mid, cardY, c.col, F(clamp(W / (touch ? 20 : 14), 26, 84)), 'center', 9); if (c.sub) text(x, c.sub, mid, cardY + (small ? 26 : 40), '#fff', UI(small ? 14 : 20, 'bold '), 'center', 4); x.globalAlpha = 1; }
     x.restore();
   }
   const BIG = makeBigMap(R, { text, F, UI, box, fill, blip, ground, look, towns: E.MAP?.PLACE_NAMES || E.VILLAGES.map(v => [v.name, 0, v.x / S, v.y / S, v.r / S, 1]) });
