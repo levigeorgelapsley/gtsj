@@ -4137,7 +4137,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
   const m = new Mesher(), win = col('#2b3a4a'), frame = col('#f8f8f8'), doorC = ['#7a1d1d', '#1d3f7a', '#1d6a3a', '#333', '#6a4a2a'];
   const LEVEL = 34, labels = [], realH = [], yards = [];
   for (const b of buildings) {
-    if (b.own || b.big && !b.church) continue;   // (drawn by real/island.js, or as he comes to them by game/stream.js)
+    if (b.own || b.big) continue;   // (drawn by real/island.js, or as he comes to them by game/stream.js)
     if (REAL && (!b.church || CAPE)) {   // the realistic houses: these are built by real/houses.js
       const ca = Math.cos(b.a), sa = Math.sin(b.a), [ri] = nearestIdx(b.x, b.y); let rp = T[ri], rd = Math.hypot(rp.x - b.x, rp.y - b.y);
       for (const sr of SIDE) for (const q of sr.pts) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < rd) { rd = d; rp = q; } }

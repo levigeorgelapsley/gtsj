@@ -9,6 +9,9 @@
 import { makeFields, CROP } from './fields.js';
 import { makeGrowth } from './growth.js';
 import { makeGrime } from './grime.js';
+import { makeStonework, isChurch, COURT } from './stonework.js';
+import { farHouses } from './farhouses.js';
+import { makeDress, gardenOf, weathered } from '../real/dress.js';
 export const INSIDE = 90000;   // further east than anywhere: where the insides of buildings are kept (game/interiors.js)
 const S = 7.5, PI = Math.PI, NONE = [];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -95,6 +98,9 @@ export function makeBridges(F, SIDE, HS) {
           const d0 = k || i > 1 ? 0.6 : 15, d1 = k + 1 < n || i + 1 < P.length ? 0.6 : 15; m.quad(at(s0, -w, h0 - d0), at(s1, -w, h1 - d1), at(s1, w, h1 - d1), at(s0, w, h0 - d0), tp); m.quad(at(s0, -w, h0 - 16), at(s1, -w, h1 - 16), at(s1, w, h1 - 16), at(s0, w, h0 - 16), dk);
           for (const o of [-1, 1]) { const A = w * o, B = (w + 7) * o, t = 17, sm = (s0 + s1) / 2, wx = a.x + ux * sm - uy * (w + 3.5) * o, wy = a.y + uy * sm + ux * (w + 3.5) * o; if (onSide(wx, wy, 3, b.r)) continue;   // (no wall down the middle of the bridge beside it)
             buildings.push({ x: wx, y: wy, w: s1 - s0, h: 7, a: Math.atan2(uy, ux), own: true, prop: true, span: true, levels: 0, label: null, low: true, base: (h0 + h1) / 2 - 20, top: (h0 + h1) / 2 + t }); m.quad(at(s0, B, h0 - 20), at(s1, B, h1 - 20), at(s1, B, h1 + t), at(s0, B, h0 + t), st); m.quad(at(s0, A, h0 - 1), at(s1, A, h1 - 1), at(s1, A, h1 + t), at(s0, A, h0 + t), st); m.quad(at(s0, A - o, h0 + t), at(s1, A - o, h1 + t), at(s1, B + o, h1 + t), at(s0, B + o, h0 + t), cp); } } }
+      if (b.over && b.L > 200) {   // stone arches from pier to pier, a ring of paler stones round each
+        const n = b.L > 260 ? Math.round(b.L / 230) : 1, on = s => { let i = 1; while (i < P.length - 1 && b.run[i] < s) i++; const a = P[i - 1], q = P[i], l = b.run[i] - b.run[i - 1] || 1, t = (s - b.run[i - 1]) / l, ux = (q.x - a.x) / l, uy = (q.y - a.y) / l; return (o, h) => [lerp(a.x, q.x, t) - uy * o, topH(b, s) + h, lerp(a.y, q.y, t) + ux * o]; };
+        for (let k = 0; k < n; k++) { const s0 = b.L * k / n + (k ? 8 : 0), s1 = b.L * (k + 1) / n - (k + 1 < n ? 8 : 0), N = 10, deep = Math.min(52, (s1 - s0) * 0.24), dn = t => -17 - deep * (1 - Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2))); for (let j = 0; j < N; j++) { const t = j / N, u = (j + 1) / N, A = on(lerp(s0, s1, t)), B = on(lerp(s0, s1, u)), a = dn(t), e = dn(u); m.quad(A(-w - 2, a), B(-w - 2, e), B(w + 2, e), A(w + 2, a), dk); for (const o of [-w - 2, w + 2]) { const O = o + Math.sign(o) * 1.2, ra = Math.min(-15, a + 7), re = Math.min(-15, e + 7); m.quad(A(o, a), B(o, e), B(o, -15), A(o, -15), st); m.quad(A(O, a), B(O, e), B(O, re), A(O, ra), j % 2 ? cp : tp); m.quad(A(O, a), B(O, e), B(o, e), A(o, a), dk); } } } }
       if (b.over && b.L > 260) { const n = Math.round(b.L / 230); for (let k = 1; k < n; k++) { const s = b.L * k / n; let i = 1; while (i < P.length - 1 && b.run[i] < s) i++; const a = P[i - 1], q = P[i], l = b.run[i] - b.run[i - 1] || 1, t = (s - b.run[i - 1]) / l, x = lerp(a.x, q.x, t), y = lerp(a.y, q.y, t), an = Math.atan2(q.y - a.y, q.x - a.x), ca = Math.cos(an), sa = Math.sin(an), top = topH(b, s) - 14, bot = Math.min(meshH(x, y), -10) - 10; m.xf = v => [x + v[0] * ca - v[2] * sa, v[1], y + v[0] * sa + v[2] * ca]; m.box(0, (top + bot) / 2, 0, 16, top - bot, w * 2, st); m.box(0, top - 5, 0, 24, 10, w * 2 + 8, st); m.xf = null; piers.push({ x, y, c: ca, s: sa, w }); } } }
   }
   return { list, meet, deckH, topH, body, pierAt, onDeck: (x, y) => G.at(x, y).length > 0 && deckH(x, y) > -1e8 };
@@ -258,9 +264,9 @@ export function makeStream(c) {
     // the roads
     yield* roads(b, lay);
     // houses
-    yield* houses(b, G, mesh, lay);
+    const garden = { hedge: [], low: q => { q.own = k; lowPut(q, C.low); } }; yield* houses(b, G, mesh, lay, garden);
     // hedges: the ones on the map, round the fields, and along the roads
-    const hedge = [], verge = [], gates = [], walls = wallBuilder({ THREE, hash, tex: photo.stone }), fm = new Mesher(), low = q => { q.own = k; lowPut(q, C.low); }; let wn = 0, rn = 0;
+    const hedge = garden.hedge, verge = [], gates = [], walls = wallBuilder({ THREE, hash, tex: photo.stone }), fm = new Mesher(), low = q => { q.own = k; lowPut(q, C.low); }; let wn = 0, rn = 0;
     const wall = (ax, ay, bx, by, run) => { const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L; walls.add((s, h, o) => { const x = ax + ux * s - uy * o, z = ay + uy * s + ux * o; return [x, h + groundH(x, z) - 1.5, z]; }, L, run, 7000 + Math.round(run), true); wn++; low({ ax, ay, bx, by, h: 16, w: 9 }); };
     const rails = (ax, ay, bx, by, wire) => { const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 40)), pc = col('#7b6a54'), y = u => groundH(lerp(ax, bx, u), lerp(ay, by, u)); for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n, X = lerp(ax, bx, u), Y = lerp(ay, by, u), Z = lerp(ax, bx, v), W = lerp(ay, by, v), h = y(u), g = y(v); fm.box(X, h + 6, Y, 2.4, 15, 2.4, pc); for (const r of wire ? [6, 11] : [4, 8, 12]) { const t = wire ? 0.3 : 1; fm.quad([X, h + r, Y], [Z, g + r, W], [Z, g + r + t, W], [X, h + r + t, Y], wire ? col('#8c9094') : pc); } } low({ ax, ay, bx, by, h: 13, w: 3 }); };
     const sprout = (ax, ay, bx, by, kind, u, det) => hedge.push({ ax, ay, bx, by, kind, u, det });
@@ -269,7 +275,7 @@ export function makeStream(c) {
     for (const e of b.road) { const r = e.r; if (r.foot || r.bridge || r.code > 3 || r.fl & (16 | FL.ROUND)) continue; const a = r.pts[e.i], q = r.pts[e.i + 1], len = e.L * (e.t1 - e.t0), n = Math.max(1, Math.round(len / 64)); if (++rn % 6 === 0) yield;
       for (const sd of [-1, 1]) { const o = (r.hw + 36) * sd, P = u => { const f = u; return [lerp(a.x + r.mx[e.i] * o, q.x + r.mx[e.i + 1] * o, f), lerp(a.y + r.my[e.i] * o, q.y + r.my[e.i + 1] * o, f)]; };
         for (let i = 0; i < n; i++) { const [ax, ay] = P(lerp(e.t0, e.t1, i / n)), [bx, by] = P(lerp(e.t0, e.t1, (i + 1) / n)), mx = (ax + bx) / 2, my = (ay + by) / 2, run = e.run + e.L * lerp(e.t0, e.t1, i / n), z = hash(Math.floor(run / 420) + r.pts.length * 3, sd + 5);
-          if (z > 0.86 || roadEdge(mx, my) < 60 || sideClear(ax, ay) < 24 || sideClear(bx, by) < 24 || inBuilding(mx, my, 24) || inRiver(mx, my, 60) || zone(mx, my, 10)) continue; const g = landAt(mx, my); if (g > 3 && g !== 10 && g !== 11 && g !== 14) continue;
+          if (z > 0.86 || roadEdge(mx, my) < 60 || sideClear(ax, ay) < 24 || sideClear(bx, by) < 24 || inBuilding(mx, my, 24) || inRiver(mx, my, 60) || zone(mx, my, 10) || inGarden(mx, my)) continue; const g = landAt(mx, my); if (g > 3 && g !== 10 && g !== 11 && g !== 14) continue;
           if (z < 0.14) wall(ax, ay, bx, by, run); else if (z < 0.2) rails(ax, ay, bx, by, false); else sprout(ax, ay, bx, by, 'road', run);
           if (hash(run | 0, sd + 31) < 0.4) verge.push({ x: mx - r.mx[e.i] * sd * (10 + hash(run | 0, 3) * 16), y: my - r.my[e.i] * sd * (10 + hash(run | 0, 3) * 16) }); } } }
     for (const s of gates) { if (s.g !== 1) continue; const L = Math.hypot(s.bx - s.ax, s.by - s.ay), ux = (s.bx - s.ax) / L, uy = (s.by - s.ay) / L, g0 = groundH(s.ax, s.ay), g1 = groundH(s.bx, s.by), P = (u, h, o) => [s.ax + ux * u - uy * o, lerp(g0, g1, u / L) + h, s.ay + uy * u + ux * o], gc = col('#a9afb3'), pc = col('#6d6050'); fm.xf = v => P(v[0], v[1], v[2]); fm.box(3, 11, 0, 5, 26, 5, pc); fm.box(L - 3, 11, 0, 5, 26, 5, pc); for (let i = 0; i < 6; i++) fm.box(L / 2, 4 + i * 3.1, 0, L - 11, 0.9, 0.9, gc); for (const u of [6, L / 2, L - 6]) fm.box(u, 11.5, 0, 1, 16.5, 1, gc); fm.xf = null; low({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, h: 20, w: 5, gate: true }); }
@@ -310,11 +316,14 @@ export function makeStream(c) {
   }
 
   // the houses, and what stands in for the sheds, tanks and glasshouses
-  function* houses(b, G, mesh, lay) {
+  const inGarden = (x, y) => { for (const b of PLX.nearBlds(buildings, x, y)) { if (!b.big || !gardenOf(b, hash)) continue; const f = b.front, u = (x - f.ox) * f.tx + (y - f.oz) * f.tz, v = (x - f.ox) * f.nx + (y - f.oz) * f.nz; if (u > -20 && u < f.L + 20 && v > -4 && v < f.yard + 24) return true; } return false; };
+  const worn = weathered(THREE, FLD.noise); let into = null;   // (into: the walls and hedges of the chunk being built)
+  const DRESS = makeDress({ THREE, hash, groundH, free: (x, y, r) => !inBuilding(x, y, r * 0.6) && roadEdge(x, y) > 34 && sideClear(x, y) > 26 && !inRiver(x, y, r) && !PLX.zone(x, y, 0), low: (ax, ay, bx, by, h, w) => into.low({ ax, ay, bx, by, h, w, leafy: w > 10 || undefined }), hedge: (ax, ay, bx, by, u) => into.hedge.push({ ax, ay, bx, by, kind: 'road', u, det: 1 }) });
+  function* houses(b, G, mesh, lay, garden) {
     const list = [], yards = [], m = new Mesher(), gm = new Mesher();
-    for (const h of b.bld) { const f = h.front; if (h.church) continue; if (h.odd) { odd(h, m, gm); continue; } list.push(f);
-      if (f.yard > 2) { const q = (u, v) => [f.ox + f.tx * u + f.nx * v, 0, f.oz + f.tz * u + f.nz * v], g = f.yard + 4; yards.push(...q(0, -2), ...q(f.L, -2), ...q(f.L, g), ...q(0, -2), ...q(f.L, g), ...q(0, g)); } }
-    if (list.length) { const g = housesInTurn({ THREE, list, groundH, hash, tex: photo, scene: G, signW: 512 }); let r; while (!(r = g.next()).done) yield; for (const o of r.value) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.name === 'real-open') WX.lit(o); if (o.userData.sign && o.material.map) o.material.map.anisotropy = 2; } }
+    for (const h of b.bld) { const f = h.front; if (isChurch(h) || h.label === COURT) continue; if (h.odd) { odd(h, m, gm); continue; } list.push(f);
+      if (f.yard > 2) { const q = (u, v) => [f.ox + f.tx * u + f.nx * v, 0, f.oz + f.tz * u + f.nz * v], g = f.yard + 4, G2 = gardenOf(h, hash); for (const [a, e] of G2 ? [...Array.from({ length: G2.n }, (_, i) => { const w = f.L / G2.n, m = w * i + (w > 74 ? w / 2 : w * 0.27); return [m - 8, m + 8]; }), ...(G2.drive < 0 ? [] : [G2.drive ? [f.L - 31, f.L - 3] : [3, 31]])] : [[0, f.L]]) yards.push(...q(a, -2), ...q(e, -2), ...q(e, g), ...q(a, -2), ...q(e, g), ...q(a, g)); } }   // (a garden: only the path and the drive are laid)
+    if (list.length) { const g = housesInTurn({ THREE, list, groundH, hash, tex: photo, scene: G, signW: 512, dress: DRESS, weather: worn }); let r; while (into = garden, !(r = g.next()).done) yield; for (const o of r.value) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.name === 'real-open') WX.lit(o); if (o.userData.sign && o.material.map) o.material.map.anisotropy = 2; } }
     if (m.p.length) mesh(m.geo(), solid, 0, true); if (gm.p.length) mesh(gm.geo(), glassM, 1); yield; yield* lay('yard', yards);
   }
   function odd(b, m, gm) {
@@ -333,11 +342,7 @@ export function makeStream(c) {
   }
   function mark({ id, x, y }, G, lay) {
     const m = new Mesher(), done = () => { m.xf = null; const g = new THREE.Mesh(m.geo(), id === 'tinnies' ? stdM({ vertexColors: true, metalness: 0.75, roughness: 0.32, flatShading: true }) : solid); g.castShadow = g.receiveShadow = true; g.matrixAutoUpdate = false; g.name = id; G.add(g); };
-    if (id === 'court') {   // four pillars, a pediment and a clock that's been wrong since the Flight of the Earls
-      const f = buildings.find(b => b.label === 'THE OLD COURTHOUSE')?.front; if (!f) return; const st = col('#d3c9b0'), dk = col('#a89d84'), M0 = f.L / 2, W = Math.min(46, f.L / 2 - 4); m.xf = v => [f.ox + f.tx * v[0] + f.nx * v[2], f.base + v[1], f.oz + f.tz * v[0] + f.nz * v[2]];
-      for (let k = 0; k < 3; k++) m.box(M0, 1 + k * 2.4 - 3, 9 - k * 2.2, W * 2 + 14 - k * 4, 6, 22 - k * 4.4, dk); for (const u of [-1, -0.36, 0.36, 1]) { const X = M0 + u * (W - 5); m.box(X, 6, 12, 9, 4, 9, dk); m.box(X, 34, 12, 6.4, 54, 6.4, st); m.box(X, 62, 12, 9, 4, 9, st); }
-      m.box(M0, 67, 8, W * 2 + 6, 8, 18, st); m.box(M0, 72, 8, W * 2 + 10, 2, 21, dk); const P = [[M0 - W - 5, 73, 18], [M0 + W + 5, 73, 18], [M0, 95, 18]], Q = P.map(p => [p[0], p[1], -4]); m.tri(...P, st); m.quad(P[0], P[2], Q[2], Q[0], dk); m.quad(P[2], P[1], Q[1], Q[2], dk);
-      m.box(M0, 104, 2, 20, 36, 18, st); m.box(M0, 123, 2, 24, 3, 22, dk); const r = 7; for (let k = 0; k < 12; k++) { const a = k / 6 * PI, e = (k + 1) / 6 * PI; m.tri([M0, 111, 11.4], [M0 + Math.cos(a) * r, 111 + Math.sin(a) * r, 11.4], [M0 + Math.cos(e) * r, 111 + Math.sin(e) * r, 11.4], col('#f6f3e6')); } m.box(M0, 114, 11.8, 0.9, 6, 0.6, col('#181818')); m.box(M0 + 2.2, 111, 11.8, 4.4, 0.9, 0.6, col('#181818')); m.box(M0, 131, 2, 10, 14, 10, dk); m.box(M0, 146, 2, 1.2, 18, 1.2, col('#c9a53a')); return done(); }
+    if (id === 'court') return;   // (game/stonework.js)
     if (id === 'tinnies') {   // five big tin people, dancing
       const steel = col('#cfd6da'), cop = col('#c07a3f'), g0 = groundH(x, y); for (let k = 0; k < 5; k++) { const a = k / 5 * 2 * PI + 0.3, X = x + Math.cos(a) * 62, Y = y + Math.sin(a) * 62, h0 = groundH(X, Y), f = a + PI, c = Math.cos(f), s = Math.sin(f), at = p => [X + p[0] * c - p[2] * s, h0 + p[1] * 1.18, Y + p[0] * s + p[2] * c];
         const limb = (p, q, r, t, co) => { const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d), u = Math.abs(d[1]) > l * 0.8 ? [1, 0, 0] : [0, 1, 0], e = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], el = Math.hypot(...e), i = e.map(v => v / el), j = [(d[1] * i[2] - d[2] * i[1]) / l, (d[2] * i[0] - d[0] * i[2]) / l, (d[0] * i[1] - d[1] * i[0]) / l], n = 7, pt = (b, R, w) => [b[0] + (i[0] * Math.cos(w) + j[0] * Math.sin(w)) * R, b[1] + (i[1] * Math.cos(w) + j[1] * Math.sin(w)) * R, b[2] + (i[2] * Math.cos(w) + j[2] * Math.sin(w)) * R]; for (let z = 0; z < n; z++) { const w = z / n * 2 * PI, v = (z + 1) / n * 2 * PI; m.quad(at(pt(p, r, w)), at(pt(p, r, v)), at(pt(q, t, v)), at(pt(q, t, w)), co); m.tri(at(pt(q, t, w)), at(pt(q, t, v)), at(q), co); } }, up = k === 1 || k === 4 ? 16 : 5, skirt = k === 1 || k === 4;
@@ -370,7 +375,8 @@ export function makeStream(c) {
   const sow = () => { const [, k] = sown.pop(); if (grown.has(k)) return; grown.add(k); c.foliage().addTrees(cell(k), 't' + k); };
   // the plants round the camera (game/growth.js)
   const yardAt = (x, y) => { for (const b of PLX.nearBlds(buildings, x, y)) { const f = b.front; if (!f || !f.street && !f.yard) continue; const u = (x - f.ox) * f.tx + (y - f.oz) * f.tz, v = (x - f.ox) * f.nx + (y - f.oz) * f.nz; if (u > -4 && u < f.L + 4 && v > -3 && v < (f.yard === undefined ? 74 : f.yard + 6)) return true; } return false; };
-  const GROW = makeGrowth({ THREE, scene, F: FLD, hash, groundH, meshH, roadEdge, sideClear, inRiver, inBuilding, PLX, yardAt, CROP, water, INSIDE, msaa: c.msaa, on: !!photo.grass, empty: (x, y) => x > TX0 + NX * CHUNK || x < TX0 || y < TY0 || y > TY0 + NY * CHUNK || water.dist(x, y) < -150 });
+  const STONE = makeStonework({ THREE, scene, buildings, hash, groundH, photo, roadEdge, sideClear, water, F, S, weather: worn, stdM }); if (STONE.castle) KEPT.push({ x: STONE.castle.x, y: STONE.castle.y, r: 150 });
+  const GROW = makeGrowth({ THREE, scene, F: FLD, hash, groundH, meshH, roadEdge, sideClear, inRiver, inBuilding, PLX, yardAt, CROP, water, INSIDE, town: (x, y) => { const l = landAt(x, y); return l === 1 || l === 15 || VILLAGES.some((v, i) => Math.hypot(v.x - x, v.y - y) < (i < 2 ? 2600 : v.r * 0.8)); }, msaa: c.msaa, on: !!photo.grass, empty: (x, y) => x > TX0 + NX * CHUNK || x < TX0 || y < TY0 || y > TY0 + NY * CHUNK || water.dist(x, y) < -150 });
   // x, y: where he is; up: how high; ms: how long there is for it this frame
   function update(x, y, up = 0, ms = 3.2) {
     { const [cam, q, t, w] = c.look(); GROW.setQuality(q); GROW.update(cam, t, w); }
@@ -411,11 +417,7 @@ export function makeStream(c) {
     c.lod = cam => { for (const t of tiles) { const d = Math.max(Math.abs(cam.x - t.x), Math.abs(cam.z - t.y)) - t.w / 2, l = t.coarse ? 4 : d < 7000 ? 1 : d < 17000 ? 2 : d < 40000 ? 4 : 8; if (l !== t.lod) { t.lod = l; t.m.geometry.setIndex(idx[l]); } } };
     c.lod({ x: 0, z: 0 });
   }
-  // the houses: a box and a roof each
-  { const g = new Mesher(), wh = col('#ffffff'), rf = col('#565a60'); g.box(0, 0.35, 0, 1, 0.7, 1, wh, false); g.quad([-0.5, 0.7, -0.5], [0.5, 0.7, -0.5], [0.5, 1, 0], [-0.5, 1, 0], rf); g.quad([-0.5, 0.7, 0.5], [0.5, 0.7, 0.5], [0.5, 1, 0], [-0.5, 1, 0], rf); g.tri([-0.5, 0.7, -0.5], [-0.5, 0.7, 0.5], [-0.5, 1, 0], wh); g.tri([0.5, 0.7, -0.5], [0.5, 0.7, 0.5], [0.5, 1, 0], wh); const box = g.geo();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform sampler2D uMask; uniform vec4 uBox;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n if (color.r < 0.5) vColor = color;').replace('#include <project_vertex>', '#include <project_vertex>\n if (texture2D(uMask, (instanceMatrix[3].xz - uBox.xy) * uBox.zw).r > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);'); };
-    const by = new Map(); for (const b of buildings) if (b.big && !b.church && b.w * b.h > 1400) { const k = Math.floor((b.x - TX0) / FAR) * 64 + Math.floor((b.y - TY0) / FAR); if (!by.has(k)) by.set(k, []); by.get(k).push(b); }
-    const cc = new THREE.Color(); for (const l of by.values()) { const im = new THREE.InstancedMesh(box, mat, l.length); l.forEach((b, i) => { const hw = b.shed ? 48 : 10 + b.levels * 34, h = hw / 0.7, al = b.w >= b.h; M.compose(V.set(b.x, b.base - 6, b.y), Q.setFromEuler(Eu.set(0, -b.a - (al ? 0 : PI / 2), 0)), new THREE.Vector3(al ? b.w : b.h, h, al ? b.h : b.w)); im.setMatrixAt(i, M); im.setColorAt(i, cc.set(b.shed ? '#8f9aa3' : b.wall).multiplyScalar(0.8)); }); im.computeBoundingSphere(); im.matrixAutoUpdate = false; far.add(im); } }
+  for (const m of farHouses({ THREE, buildings, hash, U, TX0, TY0, FAR, skip: b => isChurch(b) || b.label === COURT || b.odd })) far.add(m);   // the houses
   scene.add(far);
 
   // the whole map as a picture: the fields in their colours, the land, the water and the roads. For the far country, and the map when it's zoomed right out
@@ -428,7 +430,7 @@ export function makeStream(c) {
     x.strokeStyle = '#77787b'; x.lineJoin = x.lineCap = 'round'; for (const r of [...SIDE, STATIC.loop]) if (r.code < 5 && !(r.fl & 16)) { x.lineWidth = Math.max(80, r.hw * 2); x.beginPath(); for (const p of r.pts) x.lineTo(p.x, p.y); x.stroke(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; return { tex, cv };
   }
-  return { fields: FLD, growth: GROW, update, fill, marks: KEPT, treesBy, lod: cam => c.lod(cam), lowsAt: (x, y) => LOW.get(Math.floor(x / LC) * 8192 + Math.floor(y / LC)) || NONE, addLow: q => lowPut(q, null), chunks, picture: over.cv, box: [TX0, TY0, NX * CHUNK, NY * CHUNK], get busy() { return queue.length + (now ? 1 : 0); }, get count() { return done; }, far, root: ROOT, cell };
+  return { fields: FLD, growth: GROW, castle: STONE.castle, update, fill, marks: KEPT, treesBy, lod: cam => c.lod(cam), lowsAt: (x, y) => LOW.get(Math.floor(x / LC) * 8192 + Math.floor(y / LC)) || NONE, addLow: q => lowPut(q, null), chunks, picture: over.cv, box: [TX0, TY0, NX * CHUNK, NY * CHUNK], get busy() { return queue.length + (now ? 1 : 0); }, get count() { return done; }, far, root: ROOT, cell };
 }
 
 // ---------------------------------------------------------------- the small things that stand about, one shape of each

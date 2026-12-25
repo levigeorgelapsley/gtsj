@@ -4,7 +4,7 @@
 //   makeGrowth(c)  { update(cam, time), setQuality(0-3), group }
 const TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const G = { clump: 0, long: 1, seed: 2, rush: 3, heather: 4, barley: 5, stub: 6, spud: 7, butter: 8, clover: 9, ragwort: 10, nettle: 11, fern: 12, gorse: 13, corn: 14, parsley: 15 };
-const DULL = [0.7, 0.7, 0.45, 0.8, 0.75, 0.42, 0.42, 0.8, 0.75, 0.75, 0.7, 0.8, 0.75, 0.75, 0.7, 0.6];   // (how much light each gives back, against what's painted)
+const DULL = [0.7, 0.7, 0.45, 0.8, 0.75, 0.42, 0.42, 0.8, 0.75, 0.75, 0.7, 0.8, 0.75, 0.5, 0.7, 0.6];   // (how much light each gives back, against what's painted)
 // the plants, painted on one sheet, 8 by 2. The grasses are nearly white: they take the colour of the ground they're in
 function sheet(hash) {
   const N = 128, cv = document.createElement('canvas'); cv.width = N * 8; cv.height = N * 2; const x = cv.getContext('2d', { willReadFrequently: true }); let sd = 1, nn = 0; const rnd = () => hash(sd * 6151 + 7, nn++);
@@ -64,7 +64,7 @@ export function makeGrowth(c) {
     const a = A.array, b = B.array, i0 = s * K; for (let k = 0; k < K; k++) a[(i0 + k) * 4 + 3] = 0; if (c.empty(tx * TS, tz * TS)) return;
     for (let k = 0; k < K; k++) {
       const h1 = hash(tx * 31 + k * 7.7, tz * 17 - k * 3.1), h2 = hash(tz * 29 + k * 5.3, tx * 13 + k * 9.1), h3 = hash(tx * 7 + k * 1.9, tz * 5 + k * 11.3), h4 = hash(tx * 3 - k * 6.1, tz * 11 + k * 2.3); let x = (tx + h1) * TS, z = (tz + h2) * TS, t = F.kindAt(x, z); if (t === CROP.hard || t === CROP.mud) continue;
-      const road = F.roadAt(x, z) > 0 || roadEdge(x, z) < 90 ? Math.min(roadEdge(x, z), sideClear(x, z)) : 90; if (road < 5) continue; const e = F.edgeAt(x, z); let g = G.clump, s2 = 7, tall = 0.5, own = 0, rare = 0;   // (own: how far it keeps its painted colour)
+      const road = F.roadAt(x, z) > 0 || roadEdge(x, z) < 90 ? Math.min(roadEdge(x, z), sideClear(x, z)) : 90; if (road < 5 || road < 34 && c.town(x, z)) continue; const e = F.edgeAt(x, z); let g = G.clump, s2 = 7, tall = 0.5, own = 0, rare = 0;   // (own: how far it keeps its painted colour)
       if (road < 34) { if (h3 < 0.5) { g = G.clump; s2 = 8; } else if (h3 < 0.76) { g = G.long; s2 = 11; } else if (h3 < 0.87) { g = G.seed; s2 = 11; own = 0.3; } else if (h3 < 0.92) { g = G.parsley; s2 = 17; own = 1; } else if (h3 < 0.965) { g = G.butter; s2 = 10; own = 0.7; } else { g = G.nettle; s2 = 14; own = 1; } if (t === CROP.lawn && s2 > 9) { g = G.clover; s2 = 6; own = 0.7; } }
       else if (e < 27 && t !== CROP.lawn) { if (e < 9) continue; if (h3 < 0.4) { g = G.long; s2 = 13; } else if (h3 < 0.62) { g = G.nettle; s2 = 17; own = 1; } else if (h3 < 0.78) { g = G.fern; s2 = 17; own = 1; } else { g = G.seed; s2 = 12; own = 0.3; } }
       else if (t === CROP.barley) { if (e < 36) continue; g = G.barley; s2 = 17; own = 1; tall = 0.4; }
