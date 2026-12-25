@@ -19,7 +19,7 @@ window.PACK = function (W) {
   }
   // what a material needs, whatever sort it is
   async function mat(m, o) {
-    const sh = { uniforms: {}, vertexShader: '', fragmentShader: '' }; try { m.onBeforeCompile(sh, W.DZ.renderer); } catch (_) {} const u = sh.uniforms, key = String(m.customProgramCacheKey?.() || ''), q = { sort: m.type.replace(/^Mesh|Material$/g, ''), side: m.side, col: m.color ? m.color.toArray() : [1, 1, 1], vc: !!m.vertexColors, clip: m.alphaTest || 0, see: m.transparent ? m.opacity : 1, ro: o.renderOrder, once: !!m.stencilWrite, rough: m.roughness, metal: m.metalness, cast: o.castShadow, flat: !!m.flatShading };
+    const sh = { uniforms: {}, vertexShader: '', fragmentShader: '' }; try { m.onBeforeCompile(sh, W.DZ.renderer); } catch (_) {} const u = sh.uniforms, key = String(m.customProgramCacheKey?.() || ''), q = { sort: m.type.replace(/^Mesh|Material$/g, ''), side: m.side, col: m.color ? m.color.toArray() : [1, 1, 1], vc: !!m.vertexColors, clip: m.alphaTest || 0, blend: !!m.transparent, see: m.transparent ? m.opacity : 1, ro: o.renderOrder, once: !!m.stencilWrite, rough: m.roughness, metal: m.metalness, cast: o.castShadow, flat: !!m.flatShading };
     if (m.map) q.map = await tex(m.map); if (m.emissiveMap) q.glowMap = await tex(m.emissiveMap); if (m.emissive) q.glow = m.emissive.clone().multiplyScalar(m.emissiveIntensity ?? 1).toArray();
     let k = key.match(/dress(render|stone|slate|metal)/); if (k) { q.kind = k[1]; q.noise = await tex(u.uDz.value); }
     if (u.uPhoto) { k = key.match(/real(\d+?)(0\.\d+)/) || [0, 34, 0.5]; q.kind = 'ground'; q.photo = await tex(u.uPhoto.value); q.lo = await tex(u.uPhotoLo.value); q.tint = u.uTint.value.toArray(); q.tile = +k[1]; q.vary = +k[2]; }

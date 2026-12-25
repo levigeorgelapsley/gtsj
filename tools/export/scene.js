@@ -1,20 +1,20 @@
 // Everything that stands still within FAR units of a place, as the browser game draws it -> scene.gz
 window.SCENE = async (W, id = 'post', FAR = 4600) => {
-  const R = W.DZ.ROAM, S = W.DZ.scene, sl = ms => new Promise(r => setTimeout(r, ms)); R.key('1'); await sl(1500); R.story.fail('x'); R.clock2.set(13); const p = R.PLACES[id]; R.moveTo(p.x, p.y, p.a || 0); await sl(14000); W.requestAnimationFrame = () => 0; await sl(100);
+  const R = W.DZ.ROAM, S = W.DZ.scene, sl = ms => new Promise(r => setTimeout(r, ms)); R.key('1'); await sl(1500); R.story.fail('x'); R.clock2.set(13); R.clock2.weather('dry', true); const p = R.PLACES[id]; R.moveTo(p.x, p.y, p.a || 0); await sl(14000); W.requestAnimationFrame = () => 0; await sl(100);
   const P = PACK(W), T = P.T, out = { at: [p.x, p.y, p.a || 0], mats: [], meshes: [], many: [] }, mid = new Map(), v = new T.Vector3(), M = new T.Matrix4(), N3 = new T.Matrix3(); S.updateMatrixWorld(true);
   const matOf = async (m, o) => { const k = m.uuid + o.renderOrder; if (!mid.has(k)) { mid.set(k, out.mats.length); out.mats.push(null); const i = mid.get(k); out.mats[i] = await P.mat(m, o); out.mats[i].name = o.name || o.parent?.name || ''; } return mid.get(k); };
-  const inR = (x, z) => Math.hypot(x - p.x, z - p.y) < FAR, stats = { tris: 0, skipped: [] };
+  let reach = FAR; const inR = (x, z) => Math.hypot(x - p.x, z - p.y) < reach, stats = { tris: 0, skipped: [] };
   // one lump of triangles. X: where to put it (null: it's there already); keep: which triangles
   function lump(g, X, i0, i1, near = true) {
     const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, col = g.attributes.color, lit = g.attributes.aLit, ix = g.index, at = k => ix ? ix.getX(k) : k, map = new Map(), p3 = [], n3 = [], u2 = [], c4 = [], id = [], E = X && X.elements; if (X) N3.getNormalMatrix(X);
-    const add = k => { let q = map.get(k); if (q !== undefined) return q; q = p3.length / 3; map.set(k, q); v.fromBufferAttribute(pos, k); if (X) v.applyMatrix4(X); p3.push(v.x, v.y, v.z); if (nor) { v.fromBufferAttribute(nor, k); if (X) v.applyMatrix3(N3).normalize(); } else v.set(0, 1, 0); n3.push(Math.round(v.x * 127), Math.round(v.y * 127), Math.round(v.z * 127), 0); if (uv) u2.push(uv.getX(k), uv.getY(k)); if (col || lit) c4.push(col ? col.getX(k) : 1, col ? col.getY(k) : 1, col ? col.getZ(k) : 1, lit ? lit.getX(k) : 0); return q; };
+    const add = k => { let q = map.get(k); if (q !== undefined) return q; q = p3.length / 3; map.set(k, q); v.fromBufferAttribute(pos, k); if (X) v.applyMatrix4(X); p3.push(v.x, v.y, v.z); if (nor) { v.fromBufferAttribute(nor, k); if (X) v.applyMatrix3(N3).normalize(); } else v.set(0, 1, 0); n3.push(Math.round(v.x * 127), Math.round(v.y * 127), Math.round(v.z * 127), 0); if (uv) u2.push(uv.getX(k), uv.getY(k)); if (col || lit) c4.push(col ? col.getX(k) : 1, col ? col.getY(k) : 1, col ? col.getZ(k) : 1, lit ? lit.getX(k) : col.itemSize === 4 ? col.getW(k) : 0); return q; };
     for (let k = i0; k + 2 < i1; k += 3) { const a = at(k), b = at(k + 1), c = at(k + 2); if (near) { v.fromBufferAttribute(pos, a); if (X) v.applyMatrix4(X); if (!inR(v.x, v.z)) continue; } id.push(add(a), add(b), add(c)); }
     if (!id.length) return null; stats.tris += id.length / 3; return { p: P.f32(p3), n: P.i8(n3), uv: u2.length ? P.f32(u2) : null, c: c4.length ? P.f16(c4) : null, i: P.u32(id) };
   }
   const SKIP = /^(creatures|growth|held-|people)/, list = [];
   for (const o of S.children) { if (!o.visible && o.name !== 'country') continue; if (o.isMesh) list.push(o); else if (['country', 'far country', 'stonework', 'old-houses'].includes(o.name) || /^door-/.test(o.name)) o.traverse(q => { if (q.isMesh) list.push(q); }); else if (o.name && !SKIP.test(o.name) && o.name !== 'foliage') stats.skipped.push(o.name); }
   for (const o of list) {
-    if (SKIP.test(o.name) || o.renderOrder >= 99 || o.renderOrder === -50 || [].concat(o.material).some(m => /Shader|Raw/.test(m.type) || m.colorWrite === false)) continue; const g = o.geometry; if (!g.attributes.position) continue;
+    if (SKIP.test(o.name) || o.renderOrder >= 99 || o.renderOrder === -50 || [].concat(o.material).some(m => /Shader|Raw/.test(m.type) || m.colorWrite === false)) continue; const g = o.geometry; if (!g.attributes.position) continue; reach = o.parent?.name === 'far country' ? o.isInstancedMesh || g.isInstancedBufferGeometry ? 16000 : 1e6 : FAR;
     if (o.isInstancedMesh || g.isInstancedBufferGeometry) {
       if (!o.isInstancedMesh || !o.count) continue; const keep = []; for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, M); M.premultiply(o.matrixWorld); if (inR(M.elements[12], M.elements[14])) keep.push([k, M.elements.slice()]); } if (!keep.length) continue;
       const q = { name: o.parent?.name || '', mat: await matOf(o.material, o), g: lump(g, null, 0, g.index ? g.index.count : g.attributes.position.count, false), n: keep.length, m: P.f32(keep.flatMap(k => k[1])) }; if (o.instanceColor) q.col = P.f32(keep.flatMap(([k]) => [0, 1, 2].map(j => o.instanceColor.array[k * 3 + j])));
@@ -23,6 +23,7 @@ window.SCENE = async (W, id = 'post', FAR = 4600) => {
     const ms = [].concat(o.material), n = g.index ? g.index.count : g.attributes.position.count, dr = g.drawRange, gr = Array.isArray(o.material) && g.groups.length ? g.groups : [{ start: dr.start, count: Math.min(n - dr.start, dr.count), materialIndex: 0 }];
     for (const q of gr) { const m = ms[q.materialIndex]; if (!m || m.visible === false) continue; const l = lump(g, o.matrixWorld, q.start, q.start + q.count); if (l) out.meshes.push({ ...l, mat: await matOf(m, o), of: o.parent?.name || '' }); }
   }
+  reach = FAR;
   // hedges, and the trees: what sort, where, how big
   const F = W.DZ.foliage; for (const o of F.group.children) if (/^hedge/.test(o.name)) { const l = lump(o.geometry, null, 0, o.geometry.index.count); if (l) out.meshes.push({ ...l, mat: await matOf(o.material, o), of: 'foliage' }); }
   const tl = F.list.filter(t => inR(t.x, t.z)); out.trees = { sorts: await Promise.all(F.near.map(async o => ({ g: lump(o.geometry, null, 0, o.geometry.index.count, false), mat: await matOf(o.material, o) }))), far: { g: lump(F.far.geometry, null, 0, F.far.geometry.index.count, false), mat: await matOf(F.far.material, F.far) }, n: tl.length, t: P.f32(tl.flatMap(t => [t.x, t.g, t.z, t.r, t.y, t.sp, t.a, ...t.c])), box: F.near.map(o => { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; return [Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z), b.max.y + 0.06]; }) };
