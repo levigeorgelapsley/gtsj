@@ -340,7 +340,7 @@ import { vehById, vehLoader, playHorn, FALL_QUIPS } from './game/vehicles.js';  
 import { makePicker } from './game/pick.js';   // the "pick yer vehicle" screen
 import * as BIKE from './game/bike.js';   // what two wheels do differently
 import { makeBlood } from './game/blood.js';   // a wee splatter under whatever gets hit
-import { pickCond, pageURL, wetRules, gust, LOOKS, COND_IDS, CONDS, read as recall, write as remember } from './game/conditions.js';   // rain, night, storm
+import { pickCond, pageURL, wetRules, gust, COND_IDS, CONDS, read as recall, write as remember } from './game/conditions.js';   // rain, night, storm
 import { makeTrial, glassCar, drawTrial, fmt2, fmtD, MEDAL, bestLap } from './game/ghost.js';   // the time trial
 import { makeCup, DIFFS } from './game/cup.js';   // the Pension Cup
 import { buildMenu, makeNav, padVert } from './game/menu.js';
@@ -383,8 +383,8 @@ const MAP_IDS = ['donegal', 'capetown', 'mamore', 'inishyock'];
 const MAP_ID = 'donegal';   // (Grand Theft St Johnston only has the one)
 let ROAM = null;   // the game itself: game/roam.js. What's in this file is Dezzie's Donegal Dash's engine, with ROAM asked first wherever the two differ
 // the weather (game/conditions.js; see there): how wet it is and how dark, each 0..1. Both 0 is every map as it was made.
-const COND = pickCond(), WET = COND.wet, NIGHT = COND.night, RULES = wetRules(WET);
-const WX_MOD = COND.id !== 'evening' ? await import('./game/weather.js') : null;
+// COND: what the title's set to. The other three go by the hour and the weather once the game's going (see airNow)
+let COND = pickCond(), WET = 0, NIGHT = 0, GUST = 0; const RULES = wetRules(WET), WX_MOD = await import('./game/weather.js');
 const MD = await import(`./maps/${MAP_ID}.js`);
 const CTCARS = MAP_ID === 'capetown' ? await import('./maps/capetown-cars.js') : null;   // 1970s cars (Cortina, Kombi, Beetle, bakkie, Valiant)
 const DGCARS = MAP_ID !== 'capetown' ? await import('./real/cars.js') : null;     // Bridie's Micra
@@ -1703,8 +1703,8 @@ function setMap(id) {
   localStorage.setItem('dezzie.map', id); keepSel();
   location.href = location.pathname + location.search.replace(/([?&])map=\w+&?/, '$1').replace(/[?&]$/, '');
 }
-// the weather is settled as the page loads too. (?cond= in the address wins over the one remembered, so it goes when another is picked)
-function setCond(id) { if (id === COND.id || state !== 'title') return; remember('gtsj.cond', id); keepSel(); location.href = pageURL({ cond: null }); }
+// the time and the weather to start in: straight away, behind the title (game/clock.js looks after it from there)
+function setCond(id) { if (state !== 'title') return; COND = CONDS[id]; remember('gtsj.cond', id); MENU.cond(id); ROAM?.clock2?.pick(id); showModeInfo(); }
 function setMayhem(v) { MAYHEM = v; remember('dezzie.mayhem', v ? '1' : '0'); MENU.mayhem(v); showModeInfo(); }
 document.getElementById('mapDL').onclick = () => setMap('donegal');
 document.getElementById('mapCT').onclick = () => setMap('capetown');
@@ -1843,14 +1843,15 @@ document.getElementById('againBtn').onclick = () => { initAudio(); goAgain(); };
 // and TIME TRIAL and the PENSION CUP (state 'cup': its own screen) are one player only
 const condName = c => c.id === 'evening' && THEME.sea ? 'DAY' : c.name, PLACES = { donegal: 'DONEGAL', capetown: 'CAPE TOWN', mamore: 'MAMORE GAP', inishyock: 'INISHYOCK' };
 const placeName = id => PLACES[id] || (THEMES[id].title || id).replace(/^.*?[:·–-] */, '').toUpperCase();
-const MENU = buildMenu({ cond: COND.id, dayName: THEME.sea ? 'DAY' : 'EVENING', setCond, setMayhem, startTT: () => { initAudio(); startMode('tt'); }, openCup: () => { initAudio(); openCup(); },
+const MENU = buildMenu({ cond: COND.id, dayName: 'EVENING', setCond, setMayhem, startTT: () => { initAudio(); startMode('tt'); }, openCup: () => { initAudio(); openCup(); },
   resume: () => { if (paused) onPress('p'); }, restart: () => { if (!paused || MODE === 'cup') return; unpause(); startRace(TWO); }, quit: () => quitRace() });
 MENU.mayhem(MAYHEM); setTitleSel(); showModeInfo();
 function setTitleSel() { MENU.nav.select(TOUCH ? null : document.getElementById('startBtn')); }
 // the line under the big buttons: what's in store with the options as they are
 function showModeInfo() {
-  const t = bestLap(MAP_ID, trialKey(), N), n = CUP.next();
-  MENU.info([COND.id !== 'evening' && `<b>${condName(COND)}</b>: ${{ rain: 'slippery out there, brake early', night: 'mind what\'s beyond the headlights', storm: 'slippery, dark, and the wind shoves the car about' }[COND.id]}`,
+  const t = bestLap(MAP_ID, trialKey(), N), n = CUP.next(), from = ROAM?.clock2?.from; MENU.cond(from ? null : COND.id);
+  if (from) { MENU.info(`Carries on from where ye left it: <b>${from}</b>. Or pick a time.`); return; }
+  MENU.info([COND.id !== 'evening' && COND.id !== 'day' && `<b>${condName(COND)}</b>: ${{ rain: 'slippery out there, brake early', night: 'mind what\'s beyond the headlights', storm: 'slippery, dark, and the wind shoves the car about' }[COND.id]}`,
     MAYHEM && '<b>MAYHEM</b>: traffic, near misses, slipstreams and combos, no quid', t && `Your best lap here: <b>${fmt2(t)}</b>`].filter(Boolean).join(' · ')
     || 'One race, one lap at a time, or the whole cup. Pick your road and your weather.');
   MENU.cupLabel(n && CUP.data.res.length ? `PENSION CUP: ROUND ${CUP.data.res.length + 1}` : 'PENSION CUP');
@@ -2817,7 +2818,7 @@ function wantsGo(c) {
   return (c.pi ? keys.arrowup : keys.w) || pads[c.pi].up > 0.5;
 }
 function update(dt) {
-  now += dt * 1000; if (COND.wind) WIND = gust(now, COND.wind);
+  now += dt * 1000; WIND = GUST > 0.05 ? gust(now, GUST) : null;
   if (state === 'countdown') {
     const before = Math.ceil(countdown);
     countdown -= dt;
@@ -3223,7 +3224,7 @@ function setUltra(on) {
   if (!on || !ultraReady) { if (ultra && ultra.on) ultra.setOn(false); return; }
   if (ultra) { if (!ultra.on) try { ultra.setOn(true); } catch (e) { ultraFail(e); } return; }
   ultraLoad = ultraLoad || import('./real/ultra.js').then(m => m.createUltra({ THREE, renderer, scene, sun, sky, hills, water: CAPE || MD.ISLAND ? null : water, bare: ultraBare, glints: glintGeo ? scene.children.find(o => o.geometry === glintGeo) : null, calm: CALM, THEME, REAL, T, hash, photo, paved, groundH, groundN, roadEdge, roadNear, sideClear, inRiver, buildings, landAt, terrainCol, TH, TNX, TNY, TX0, TY0, TG }))
-    .then(u => { ultra = u; const w = location.search.match(/[?&]wet=([\d.]+)/), n = location.search.match(/[?&]night=([\d.]+)/); u.set({ wet: w ? +w[1] : WET, night: n ? +n[1] : NIGHT }); if (QL === 3) setQuality(3); }).catch(e => { ultraLoad = null; ultraFail(e); });
+    .then(u => { ultra = u; u.set({ wet: WET, night: NIGHT }); if (QL === 3) setQuality(3); }).catch(e => { ultraLoad = null; ultraFail(e); });
 }
 function ultraFail(e) {
   console.warn('ultra graphics:', e); try { if (ultra) ultra.setOn(false); } catch (x) {} if (QL === 3) { if (gfx === 'ultra') setGfx('high'); else setQuality(2); }
@@ -3277,14 +3278,13 @@ const grassTex = tileTex(noiseCanvas(256, (x, n) => {
 }));
 // ---- the realistic look (Donegal and Mamore Gap): photo textures on the ground, realistic houses, kerbs and lighting. ?real=0 turns it off
 const REAL = !/[?&]real=0/.test(location.search);
-// the evening's colours, in one place. sun: which way it is (x east, y up, z south)
+// the evening's colours, in one place: what the world is made in. (Every other hour's are in game/conditions.js.) sun: which way it is (x east, y up, z south)
 const EVE = { sun: [-0.9, 0.39, 0.12], light: '#ffc67f', power: 9.2, shade: '#cbd2e4', bounce: '#a08f70', fill: 2.25, haze: '#f0d0a6', glow: '#ffbf78', glowK: 1.3,
   mid: '#9dbbe6', top: '#2f68bd', cloud: ['#b59fb8', '#ffe2b8'] };
 if (THEME.mountain) Object.assign(EVE, { light: '#ffd3a0', haze: '#b4b9c6', glow: '#f7cda6', bounce: '#87896f', mid: '#a0b8dc' });   // (clear Atlantic air: on the open hillsides the thick golden haze looked like sand)
 if (THEME.eve) Object.assign(EVE, THEME.eve);
 if (CAPE) Object.assign(EVE, CAPE.LIGHT);   // (a bright summer afternoon instead)
-if (WX_MOD && REAL) Object.assign(EVE, LOOKS[COND.id]);   // (weather or night: its own light, on every map)
-const DIM = (1 - 0.9 * NIGHT) * (1 - 0.45 * WET);   // (how bright the things that aren't lit by the sun should be: far mountains, the sea)
+const DIM = 1;
 const photo = {};
 if (REAL) {
   await Promise.all(['tarmac', 'grass', 'render', 'slate', 'stone', 'paving'].map(async n => {
@@ -3299,14 +3299,18 @@ if (REAL) {
   // a fine evening: the sun low in the west over the Donegal hills, long shadows, cool shade, and haze that glows towards the sun
   SUN_DIR.set(...EVE.sun).normalize(); HORIZON.set(EVE.haze); scene.fog.color.set(EVE.haze);
   sun.color.set(EVE.light); sun.intensity = EVE.power; hemi.color.set(EVE.shade); hemi.groundColor.set(EVE.bounce); hemi.intensity = EVE.fill;
-  const lin = h => { const c = new THREE.Color(h).multiplyScalar(EVE.glowK); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; }, C = THREE.ShaderChunk;
+  const C = THREE.ShaderChunk;   // (uAir: see game/weather.js. 0: where the sun is, 1: the glow)
   C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogSun;');
-  C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', `vFogDepth = - mvPosition.z; vFogSun = dot(normalize(mvPosition.xyz), mat3(viewMatrix) * vec3(${SUN_DIR.toArray().map(v => v.toFixed(4))}));`);
+  C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', `vFogDepth = - mvPosition.z; vFogSun = dot(normalize(mvPosition.xyz), mat3(viewMatrix) * uAir[0].xyz);`);
   C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying float vFogSun;');
-  C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', `mix(fogColor, ${lin(EVE.glow)}, pow(max(vFogSun, 0.0), 3.0) * 0.75), fogFactor`);
+  C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', `mix(fogColor, uAir[1].rgb, pow(max(vFogSun, 0.0), 3.0) * 0.75), fogFactor`);
 }
-// rain, night or storm: game/weather.js relights the world (null in the default weather, and then nothing of it exists)
-const WX = WX_MOD ? WX_MOD.makeWeather({ THREE, scene, renderer, COND, REAL, SUN_DIR, HORIZON, hemi, sun, groundH, hash, mountain: THEME.mountain, CALM: matchMedia('(prefers-reduced-motion: reduce)').matches }) : null;
+// the hour and the weather: game/weather.js relights the world as they change
+const WX = WX_MOD.makeWeather({ THREE, scene, renderer, SUN_DIR, HORIZON, hemi, sun, groundH, hash, CALM: matchMedia('(prefers-reduced-motion: reduce)').matches });
+function airNow(a, dt) {   // from game/clock.js, once a frame: a is how things are now (see air() in game/weather.js)
+  a.ultra = !!(ultra && ultra.on); WX.air(a, dt); NIGHT = a.dark; if (ultra) ultra.set({ wet: a.wet, night: a.dark });
+  if (WET !== a.wet) { WET = a.wet; Object.assign(RULES, wetRules(WET)); } GUST = a.wind;
+}
 // a ground material drawn with a photo texture. tile: size of one repeat in units; a tiny blurred copy of the same photo,
 // read much larger, breaks up the repeats. (All ground layers have uv = position / 320.)
 const photoLo = {};
@@ -3458,8 +3462,9 @@ const flatGeo = (tris, colors) => drapeGeo(tris, 0.5, colors);
 // ---- sky: gradient, sun glow and soft drifting clouds in one shader; the same sky (without clouds) lights the scene as an env map
 const SKY_VERT = `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }`;
 const SKY_FRAG = `
-  uniform vec3 uTop, uMid, uHor, uGround, uSun, uGlow, uCl0, uCl1; uniform vec3 uSunDir; uniform float uTime, uClouds;
+  uniform vec3 uTop, uMid, uHor, uGround, uSun, uGlow, uCl0, uCl1, uMoon; uniform vec3 uSunDir, uSunAt, uMoonAt; uniform float uTime, uClouds, uStars, uFlash, uMist; uniform vec2 uCover, uDrift;
   varying vec3 vDir;
+  float h3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -3468,40 +3473,54 @@ const SKY_FRAG = `
     vec3 d = normalize(vDir); float y = d.y;
     vec3 c = y > 0.0 ? mix(uHor, uMid, smoothstep(0.0, 0.14, y)) : mix(uHor, uGround, smoothstep(0.0, -0.08, y));
     c = mix(c, uTop, smoothstep(0.14, 0.9, y));
-    float sd = max(dot(d, uSunDir), 0.0);
+    float sd = max(dot(d, uSunAt), 0.0), md = max(dot(d, uMoonAt), 0.0);
     c = mix(c, uGlow, pow(sd, 3.0) * 0.9 * exp(-max(y, 0.0) * 5.0));   // (evening: the same glow as the haze, strongest at the horizon)
     c += uSun * (pow(sd, 900.0) * 6.0 + pow(sd, 32.0) * 0.25 + pow(sd, 4.0) * 0.06);
-    if (uClouds > 0.5 && y > 0.0) {
-      vec2 p = d.xz / (y + 0.12) * 1.6 + vec2(uTime * 0.004, uTime * 0.0015);
-      float cl = smoothstep(0.48, 0.78, fbm(p));
-      float lit = 0.85 + 0.25 * fbm(p * 1.7 + 3.0) + 0.3 * pow(sd, 6.0);
-      c = mix(c, mix(uCl0, uCl1, clamp(lit * 1.6 - 1.05 + pow(sd, 3.0) * 0.4, 0.0, 1.0)) * lit, cl * smoothstep(0.0, 0.12, y) * 0.92);
+    if (uStars > 0.01 && uClouds > 0.5 && y > 0.0) {   // stars, and the Milky Way if you squint
+      vec3 g = d * 150.0, id = floor(g); float r = h3(id), s = smoothstep(0.42, 0.05, length(fract(g) - 0.5)) * step(0.985, r), band = exp(-pow(dot(d, normalize(vec3(0.45, 0.5, -0.74))) * 4.0, 2.0));
+      c += uStars * (s * (0.35 + 1.6 * h3(id + 7.0)) * mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.7), h3(id + 3.0)) + band * vec3(0.03, 0.035, 0.055) * fbm(d.xz * 9.0 + d.y * 6.0)) * smoothstep(0.02, 0.3, y);
     }
+    if (uMoon.b > 0.001 && uClouds > 0.5 && md > 0.9) {   // the moon, with its seas
+      vec3 mu = normalize(cross(uMoonAt, vec3(0.0, 1.0, 0.0))), mv = cross(mu, uMoonAt); vec2 q = vec2(dot(d, mu), dot(d, mv)) / 0.034;
+      c = mix(c, vec3(1.25, 1.28, 1.2) * (0.62 + 0.55 * smoothstep(0.62, 0.36, fbm(q * 1.4 + 4.0))), smoothstep(1.0, 0.94, length(q)) * uMoon.b);
+    }
+    c += uMoon * (pow(md, 260.0) * 0.18 + pow(md, 22.0) * 0.05);
+    if (uClouds > 0.5 && y > 0.0) {
+      vec2 p = d.xz / (y + 0.12) * 1.6 + uDrift;
+      float cl = smoothstep(uCover.x, uCover.y, fbm(p));
+      float lit = 0.85 + 0.25 * fbm(p * 1.7 + 3.0) + 0.3 * pow(sd, 6.0);
+      c = mix(c, mix(uCl0, uCl1, clamp(lit * 1.6 - 1.05 + pow(sd, 3.0) * 0.4 + pow(md, 8.0) * uMoon.b * 0.5, 0.0, 1.0)) * lit, cl * smoothstep(0.0, 0.12, y) * 0.92);
+      c += uFlash * vec3(0.55, 0.6, 0.8) * (0.25 + 2.4 * max(lit - 0.9, 0.0)) * smoothstep(-0.05, 0.25, y);   // (lightning is up behind the cloud, not in it)
+    }
+    c = mix(c, uHor, uMist * (1.0 - 0.45 * smoothstep(0.2, 0.9, y)));
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+let skyU = null;   // (both skies, the one overhead and the one that's mirrored, go by the same numbers)
 function skyMaterial(clouds) {
   const m = new THREE.ShaderMaterial({
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTop: { value: col(REAL ? EVE.top : '#3f78c2') }, uMid: { value: col(REAL ? EVE.mid : '#8fb6dd') }, uHor: { value: HORIZON.clone() }, uGlow: { value: REAL ? col(EVE.glow).multiplyScalar(EVE.glowK) : HORIZON.clone() },
+    uniforms: skyU ? Object.assign({}, skyU, { uClouds: { value: 0 } }) : skyU = { uTop: { value: col(REAL ? EVE.top : '#3f78c2') }, uMid: { value: col(REAL ? EVE.mid : '#8fb6dd') }, uHor: { value: HORIZON.clone() }, uGlow: { value: REAL ? col(EVE.glow).multiplyScalar(EVE.glowK) : HORIZON.clone() },
       uCl0: { value: REAL ? col(EVE.cloud[0]) : new THREE.Color(1, 0.99, 0.97) }, uCl1: { value: REAL ? col(EVE.cloud[1]) : new THREE.Color(1, 0.99, 0.97) }, uGround: { value: col(MD.ISLAND ? '#8fb3c6' : '#56683f') },
-      uSun: { value: col(REAL ? '#ffd9a0' : '#fff3d6') }, uSunDir: { value: SUN_DIR }, uTime: { value: 0 }, uClouds: { value: clouds ? 1 : 0 } },
+      uSun: { value: col(REAL ? '#ffd9a0' : '#fff3d6') }, uSunDir: { value: SUN_DIR }, uTime: { value: 0 }, uClouds: { value: 1 },
+      uSunAt: { value: SUN_DIR.clone() }, uMoonAt: { value: new THREE.Vector3(0, -1, 0) }, uMoon: { value: new THREE.Color(0, 0, 0) }, uStars: { value: 0 }, uMist: { value: 0 }, uFlash: WX.uFlash, uCover: { value: new THREE.Vector2(0.48, 0.78) }, uDrift: { value: new THREE.Vector2() } },
   });
-  return WX ? WX.sky(m) : m;
+  return m;
 }
 {
   var sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), skyMaterial(true));
   sky.renderOrder = 100;   // (after everything solid: only the pixels still empty)
   sky.frustumCulled = false; scene.add(sky);
-  // environment map for reflections (car paint, glass, water) baked once from a cloudless copy of the sky
+  // environment map for reflections (car paint, glass, water) from a cloudless copy of the sky: made again, into the same texture, as the sky changes
   const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyMaterial(false)));
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(envScene, 0.02, 0.1, 1000).texture; scene.environmentIntensity = 0.4;
-  pm.dispose();
+  const envCube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }), envCam = new THREE.CubeCamera(1, 1000, envCube); let envRT = null;
+  var bakeSky = () => { envCam.update(renderer, envScene); envRT = pm.fromCubemap(envCube.texture, envRT); scene.environment = envRT.texture; };
+  bakeSky(); scene.environmentIntensity = 0.4;
   // far hills: two continuous ridges (Sperrins one way, the Donegal hills the other), hazy and fog-free;
   // they ride along with the camera (like the sky), so they always stay out beyond the course
-  const tris = [], cs = [], cx = 0, cz = 0;
+  const tris = [], cs = [], foot = [], cx = 0, cz = 0;
   // Cape Town: the real skyline, each in its true direction from Sea Point (angle = atan2(metres south, metres east)):
   // Lion's Head and Signal Hill in front, Table Mountain's flat top, Devil's Peak and the Twelve Apostles behind; the sea open
   const D2R = Math.PI / 180, bump = (a, c, w) => { const d = Math.abs(wrapA(a - c * D2R)) / (w * D2R); return d < 1 ? 1 - d : 0; };
@@ -3520,20 +3539,18 @@ function skyMaterial(clouds) {
       const p0 = [cx + Math.cos(a0) * r, -60, cz + Math.sin(a0) * r], p1 = [cx + Math.cos(a1) * r, -60, cz + Math.sin(a1) * r];
       const q0 = [p0[0], h0, p0[2]], q1 = [p1[0], h1, p1[2]];
       tris.push(...p0, ...p1, ...q1, ...p0, ...q1, ...q0);
-      if (REAL) {   // the evening haze over them, warm towards the sun
-        const am = (a0 + a1) / 2, w = Math.max(0, Math.cos(am) * SUN_DIR.x + Math.sin(am) * SUN_DIR.z) ** 3;
-        const [e0, e1] = [cb, ct].map(c => c.clone().lerp(col('#8f87a6'), 0.45).lerp(col(EVE.glow).multiplyScalar(EVE.glowK), w * 0.7)); e0.lerp(col(EVE.haze).lerp(col(EVE.glow).multiplyScalar(EVE.glowK), w * 0.7), 0.8);   // (their foot fades into the same haze as the land and water in front)
-        for (const c of [e0, e0, e1, e0, e1, e1]) cs.push(c.r, c.g, c.b); continue;
-      }
-      for (const c of [cb, cb, ct, cb, ct, ct]) cs.push(c.r, c.g, c.b);
+      for (const c of [cb, cb, ct, cb, ct, ct]) cs.push(c.r, c.g, c.b); foot.push(1, 1, 0, 1, 0, 0);
     }
   }
-  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3));
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3)); hg.setAttribute('aFoot', new THREE.Float32BufferAttribute(foot, 1));
   var hills = new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, depthWrite: false }));
-  hills.renderOrder = 101; scene.add(hills); WX?.hills(hills);
+  // the haze over them, warm towards the sun; their foot fades into the same haze as the land and water in front. uHK: how dark they are, and how lost in it
+  var hillU = { uHHaze: { value: HORIZON.clone() }, uHGlow: { value: col(EVE.glow) }, uHTint: { value: col('#8f87a6') }, uHK: { value: new THREE.Vector2(1, 0) } };
+  hills.material.onBeforeCompile = sh => { Object.assign(sh.uniforms, hillU); sh.vertexShader = 'attribute float aFoot; uniform vec3 uHHaze, uHGlow, uHTint; uniform vec2 uHK;\n' + sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+    float hw = pow(max(dot(normalize(position.xz), uAir[0].xz), 0.0), 3.0) * 0.7; vColor = mix(mix(vColor, uHTint, 0.45), uHGlow, hw); vColor = mix(vColor, mix(uHHaze, uHGlow, hw), 0.8 * aFoot); vColor = mix(vColor * uHK.x, uHHaze, uHK.y);`); };
+  hills.renderOrder = 101; scene.add(hills);
   if (CAPE) {
     hills.visible = false; var skyline = CAPE.makeSkyline({ THREE, scene, sunDir: SUN_DIR.toArray(), haze: EVE.haze });
-    if (WX) { WX.hills(skyline); skyline.userData.cloth.material.color.multiplyScalar(DIM); }   // (its colours are a sunny day's)
   }
 }
 
@@ -3679,7 +3696,7 @@ if (!MD.ISLAND) {
   for (let k = 0; k < 260; k++) glints.push({ s: rand(0, RIV.length - 1), o: THEME.sea ? shoreS * rand(0.45, 0.97) : rand(-0.6, 0.6), l: rand(25, 60) });
   glintGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(glints.length * 18), 3));
   glintGeo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(glints.length * 18).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-  addGround(glintGeo, new THREE.MeshBasicMaterial({ color: WX ? NIGHT ? '#3c5276' : '#8f9ca6' : REAL ? '#ffe0b0' : '#cfe6f5', depthWrite: false, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), -13).position.y = 1;
+  var glintMat = new THREE.MeshBasicMaterial({ color: REAL ? '#ffe0b0' : '#cfe6f5', depthWrite: false, transparent: true, opacity: 0.55, side: THREE.DoubleSide }); addGround(glintGeo, glintMat, -13).position.y = 1;
   updateGlints = () => {
     const a = glintGeo.attributes.position.array, L = RIV.length - 1;
     glints.forEach((g, i) => {
@@ -3873,7 +3890,7 @@ if (!MD.ISLAND) {
   if (REAL) lampInto(lm, col('#8b9094'), col('#5b6064'), head); else { lm.box(0, 2, 0, 7, 4, 7, grey); lm.box(0, 40, 0, 3, 80, 3, grey); lm.box(9, 80, 0, 20, 2.5, 2.5, grey); lm.box(19, 78, 0, 11, 3.5, 6, head); }
   const lampsIM = new THREE.InstancedMesh(lm.geo(), vcMat({ side: THREE.FrontSide }), Math.max(1, lamps.length));
   lamps.forEach(([x, y, a], i) => { M.compose(V.set(x, groundH(x, y), y), Q.setFromEuler(E.set(0, -a, 0)), one); lampsIM.setMatrixAt(i, M); });
-  lampsIM.count = lamps.length; lampsIM.castShadow = true; lampsIM.frustumCulled = false; scene.add(lampsIM); if (!NIGHT) PROPS.push(lampsIM);   // (after dark they're what you see by: kept on every tier)
+  lampsIM.count = lamps.length; lampsIM.castShadow = true; lampsIM.frustumCulled = false; scene.add(lampsIM);   // (after dark they're what you see by: kept on every tier)
   WX?.setLamps(lamps, REAL ? [18.5, 95.4] : [19, 78]);
   // ESB poles: on the side away from the Foyle, about every 50 m, with three sagging wires between them
   const wires = [];
@@ -4838,12 +4855,15 @@ function skyFollow(cam) {
   sky.material.uniforms.uTime.value = now / 1000;
 }
 // the shadow box: centred on (tx, tz), ext either way, snapped to whole shadow-map texels so edges don't shimmer
+const sunA = { x: 1e9, y: 0, z: 0 };
 function placeSun(tx, tz, ext) {
   const sc = sun.shadow.camera;
   if (REAL) {   // a low sun: the box is flatter (it still reaches as far along the ground), and it steps along its own axes
-    const ey = ext * (CAPE ? 1 : 0.55), X = sc.right !== ext || sc.top !== ey; if (X) { sc.left = -ext; sc.right = ext; sc.bottom = -ey; sc.top = ey; sc.updateProjectionMatrix(); }
+    const ey = ext * (CAPE ? 1 : SUN_DIR.y < 0.45 ? 0.55 : SUN_DIR.y < 0.68 ? 0.78 : 1), X = sc.right !== ext || sc.top !== ey; if (X) { sc.left = -ext; sc.right = ext; sc.bottom = -ey; sc.top = ey; sc.updateProjectionMatrix(); }
+    // (the sun moves, so the steps are counted from somewhere near by: from the middle of the map, the least turn of it would throw them all out)
+    if (Math.hypot(tx - sunA.x, tz - sunA.z) > 700) { sunA.x = tx; sunA.z = tz; sunA.y = groundH(tx, tz); }
     const l = Math.hypot(SUN_DIR.x, SUN_DIR.z), r = [SUN_DIR.z / l, 0, -SUN_DIR.x / l], u = [-SUN_DIR.y * SUN_DIR.x / l, l, -SUN_DIR.y * SUN_DIR.z / l], y = groundH(tx, tz);
-    const snap = (a, t) => { const d = a[0] * tx + a[1] * y + a[2] * tz; return Math.round(d / t) * t - d; }, a = snap(r, 2 * ext / sun.shadow.mapSize.x), b = snap(u, 2 * ey / sun.shadow.mapSize.y);
+    const snap = (a, t) => { const d = a[0] * (tx - sunA.x) + a[1] * (y - sunA.y) + a[2] * (tz - sunA.z); return Math.round(d / t) * t - d; }, a = snap(r, 2 * ext / sun.shadow.mapSize.x), b = snap(u, 2 * ey / sun.shadow.mapSize.y);
     sun.target.position.set(tx + r[0] * a + u[0] * b, y + u[1] * b, tz + r[2] * a + u[2] * b); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 2000);
     sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); return;
   }
@@ -5048,11 +5068,11 @@ PICK = makePicker({ THREE, renderer, MAP_ID, usual: [THEME.p1, THEME.p2], people
   } });
 for (const k of [0, 1]) { const p = PICK.chosen(k); if (p) await loadVeh(p.veh.model); }
 ROAM = (await import('./game/roam.js')).makeRoam({ THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
-  makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, makeNav, cond: COND, WX, SND, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
+  makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, makeNav, get cond() { return COND; }, CONDS, airNow, WX, SND, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
   bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
   G: { get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
     clear() { traffic = []; bales = []; potholes = []; particles = []; texts = []; skids = []; raceTime = 0; finishDelay = lateT = 0; TRIAL = null; } } });
-showModeInfo(); WX?.built(); newRace(); state = 'title'; ultraReady = true; if (QL === 3) setQuality(3);
+showModeInfo(); WX.link({ sky: skyU, hills: hillU, glint: glintMat.color, bake: bakeSky }); WX.built(); newRace(); state = 'title'; showModeInfo(); ultraReady = true; if (QL === 3) setQuality(3);
 // the page was reloaded on the way to somewhere (another map for the next round of the cup, the default weather for an online race): carry on
 { let go = null; try { go = sessionStorage.getItem('dezzie.open'); sessionStorage.removeItem('dezzie.open'); } catch (_) {}
   if (go === 'online') openOnline(); else if (go === 'cuprace') { const n = CUP.next(); if (n && n.map === MAP_ID && n.cond === COND.id) startMode('cup'); else openCup(); } }
@@ -5061,7 +5081,7 @@ showModeInfo(); WX?.built(); newRace(); state = 'title'; ultraReady = true; if (
 { const jm = location.search.match(/[?&]join=([A-Za-z]{4})/);
   if (jm) { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])join=[A-Za-z]{4}&?/, '$1').replace(/[?&]$/, '')); openOnline(jm[1].toUpperCase()); } }
 // test hook: ?debug=1 exposes the game state to the console
-if (/[?&]debug=1/.test(location.search)) window.DZ = { MAP_ID, ROAM, get ultra() { return ultra; }, ISLE, get MODE() { return MODE; }, get EXP() { return EXP; }, get MAYHEM() { return MAYHEM; }, setMayhem, startMode, quitRace, openCup, get TRIAL() { return TRIAL; }, CUP, MENU, WX, COND, RULES, LANES, get now() { return now; }, set now(v) { now = v; }, scene, camera, get flats() { return CAPE && flats; }, GATES, progress: updateProgress, get texts() { return texts; }, get SND() { return SND; }, soundFrame, get traffic() { return traffic; }, get raceTime() { return raceTime; }, get potholes() { return potholes; }, get sheep() { return sheep; }, CTB, get R() { return R; }, get CREAT() { return CREAT; }, get foliage() { return foliage; }, JUNC, SIDE, MOUTH, signs, trees, roadEdge, onThrough, TH, get cows() { return cows; }, get bales() { return bales; }, NET, netHost, netJoin, netStart, get player() { return player; }, get cars() { return cars; }, get peds() { return peds; }, get particles() { return particles; }, get state() { return state; }, T, N, keys, VILLAGES, inRiver, buildings, barriers, SIDE, MOUTH, startRace, aiInput, renderer, update, render, setTouchSteer: v => { touchSteer = v; }, pad, pads, get humans() { return humans; }, get TWO() { return TWO; }, VIEWS, openLobby, goTitle, showFinish, get shadowPasses() { return shadowPasses; }, pollPad, get padSetup() { return padSetup; }, swapPads, padOwners, savePadOwners, get lateT() { return lateT; }, get paused() { return paused; }, get fps() { return fpsAvg; }, get QL() { return QL; }, get gfx() { return gfx; }, setGfx, get resScale() { return resScale; }, weakGPU, get screenMs() { return screenMs; }, setScale, autoRes, set camHook(f) { camHook = f; }, setQuality, camera, scene, groundH, demH, VEX, HS, voiceBufs, say, sfx, soundFrame, initAudio, get SND() { return SND; }, get AC() { return AC; }, useAudio: (ac, g, snd) => { AC = ac; master = g; SND = snd; loadVoices(); } };
+if (/[?&]debug=1/.test(location.search)) window.DZ = { MAP_ID, ROAM, get ultra() { return ultra; }, ISLE, get MODE() { return MODE; }, get EXP() { return EXP; }, get MAYHEM() { return MAYHEM; }, setMayhem, startMode, quitRace, openCup, get TRIAL() { return TRIAL; }, CUP, MENU, WX, get COND() { return COND; }, RULES, LANES, get now() { return now; }, set now(v) { now = v; }, scene, camera, get flats() { return CAPE && flats; }, GATES, progress: updateProgress, get texts() { return texts; }, get SND() { return SND; }, soundFrame, get traffic() { return traffic; }, get raceTime() { return raceTime; }, get potholes() { return potholes; }, get sheep() { return sheep; }, CTB, get R() { return R; }, get CREAT() { return CREAT; }, get foliage() { return foliage; }, JUNC, SIDE, MOUTH, signs, trees, roadEdge, onThrough, TH, get cows() { return cows; }, get bales() { return bales; }, NET, netHost, netJoin, netStart, get player() { return player; }, get cars() { return cars; }, get peds() { return peds; }, get particles() { return particles; }, get state() { return state; }, T, N, keys, VILLAGES, inRiver, buildings, barriers, SIDE, MOUTH, startRace, aiInput, renderer, update, render, setTouchSteer: v => { touchSteer = v; }, pad, pads, get humans() { return humans; }, get TWO() { return TWO; }, VIEWS, openLobby, goTitle, showFinish, get shadowPasses() { return shadowPasses; }, pollPad, get padSetup() { return padSetup; }, swapPads, padOwners, savePadOwners, get lateT() { return lateT; }, get paused() { return paused; }, get fps() { return fpsAvg; }, get QL() { return QL; }, get gfx() { return gfx; }, setGfx, get resScale() { return resScale; }, weakGPU, get screenMs() { return screenMs; }, setScale, autoRes, set camHook(f) { camHook = f; }, setQuality, camera, scene, groundH, demH, VEX, HS, voiceBufs, say, sfx, soundFrame, initAudio, get SND() { return SND; }, get AC() { return AC; }, useAudio: (ac, g, snd) => { AC = ac; master = g; SND = snd; loadVoices(); } };
 if (window.DZ) Object.assign(DZ, { OSK, acctNav, netNav, PICK, vehById, loadVeh, BIKE, horn });
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { voice = null; };
 requestAnimationFrame(frame);

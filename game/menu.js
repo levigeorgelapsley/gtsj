@@ -83,7 +83,7 @@ export function buildMenu(o) {
   const picks = $('#title .picks'), row = (r, label, after) => { const d = el('div', 'mappick'), l = el('span', 'lab', label), b = el('div', 'opts'); d.append(l, b); r.forEach(x => b.append(x)); after.after(d); return d; };
   for (const d of picks.querySelectorAll('.mappick')) { const l = el('span', 'lab', d.firstChild.textContent.replace(/:\s*$/, '')), b = el('div', 'opts'), kids = [...d.querySelectorAll('button')]; d.textContent = ''; d.append(l, b); b.append(...kids); }
   const conds = COND_IDS.map(id => { const b = el('button', 'small' + (id === o.cond ? ' on' : ''), id === 'evening' ? o.dayName : CONDS[id].name); b.id = 'cond-' + id; b.onclick = () => o.setCond(id); return b; });
-  const wr = row(conds, 'WEATHER (X)', picks.firstElementChild);
+  const wr = row(conds, 'TIME &amp; WEATHER (X)', picks.firstElementChild);
   const may = [false, true].map(v => { const b = el('button', 'small', v ? 'ON: TRAFFIC &amp; COMBOS' : 'OFF'); b.id = v ? 'mayOn' : 'mayOff'; b.onclick = () => o.setMayhem(v); return b; });
   row(may, 'MAYHEM (Z)', wr);
   menu.append(main, more, info, picks, $('#title .acctline')); foot.append($('#title .credit')); panel.append(menu, about, foot);
@@ -95,6 +95,7 @@ export function buildMenu(o) {
   const nav = makeNav($('#title')), cupNav = makeNav(cupEl), pauseNav = makeNav($('#pause'));
   return {
     nav, cupNav, pauseNav, resumeBtn: on, quitBtn: qu,
+    cond(id) { for (const b of conds) b.classList.toggle('on', b.id === 'cond-' + id); },
     mayhem(v) { $('#mayOn').classList.toggle('on', v); $('#mayOff').classList.toggle('on', !v); },
     canRestart(v) { re.style.display = v ? '' : 'none'; },
     info(html) { info.innerHTML = html; }, cupLabel(t) { cup.textContent = t + ' (P)'; },

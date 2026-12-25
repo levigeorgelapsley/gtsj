@@ -24,7 +24,7 @@ export async function createUltra(H) {
   // ---- what the changed shaders share
   const wave = waveTexture(THREE), heights = heightTexture(THREE, H);
   const cube = [0, 1].map(() => new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }));
-  const U = { zTop: su.uTop, zMid: su.uMid, zHor: su.uHor, zGlow: su.uGlow, zSunDir: su.uSunDir, zTime: { value: 0 }, zWet: { value: 0 }, zNight: { value: 0 }, zWave: { value: wave }, zChop: { value: big ? 1 : 0.42 },
+  const U = { zTop: su.uTop, zMid: su.uMid, zHor: su.uHor, zGlow: su.uGlow, zSunDir: su.uSunDir, zGlowDir: su.uSunAt, zTime: { value: 0 }, zWet: { value: 0 }, zNight: { value: 0 }, zWave: { value: wave }, zChop: { value: big ? 1 : 0.42 },
     zHeights: { value: heights.tex }, zHBox: { value: heights.box }, zCube: { value: cube[0].texture }, zCubeOn: { value: 0 }, zRes: { value: new THREE.Vector2(1, 1) }, zSunCol: { value: new THREE.Color() }, zLift: { value: 1 } };
   const patched = [];
   function patch(m, key, fn) {   // fn changes the shader, only while ultra is on
@@ -39,10 +39,12 @@ export async function createUltra(H) {
 
   // ---- the near sun: no light of its own, a tight box round the car
   const sun2 = new THREE.DirectionalLight('#000', 0); sun2.castShadow = true; sun2.shadow.mapSize.set(NEAR_MAP, NEAR_MAP); sun2.shadow.bias = -0.00012; sun2.shadow.normalBias = 0.5; Object.assign(sun2.shadow.camera, { near: 50, far: 4000 });
+  const near = { x: 1e9, y: 0, z: 0 };   // (the steps are counted from near by, as in placeSun: the sun turns)
   function placeNear(x, z) {
-    const D = su.uSunDir.value, l = Math.hypot(D.x, D.z) || 1e-3, r = [D.z / l, 0, -D.x / l], u = [-D.y * D.x / l, l, -D.y * D.z / l], ey = NEAR_EXT * Math.max(0.6, Math.min(1, D.y * 1.25)), y = groundH(x, z), c = sun2.shadow.camera;
+    const D = su.uSunDir.value, l = Math.hypot(D.x, D.z) || 1e-3, r = [D.z / l, 0, -D.x / l], u = [-D.y * D.x / l, l, -D.y * D.z / l], ey = NEAR_EXT * (D.y < 0.48 ? 0.6 : D.y < 0.64 ? 0.8 : 1), y = groundH(x, z), c = sun2.shadow.camera;
+    if (Math.hypot(x - near.x, z - near.z) > 400) { near.x = x; near.z = z; near.y = y; }
     if (c.right !== NEAR_EXT || c.top !== ey) { c.left = -NEAR_EXT; c.right = NEAR_EXT; c.bottom = -ey; c.top = ey; c.updateProjectionMatrix(); }
-    const snap = (a, t) => { const d = a[0] * x + a[1] * y + a[2] * z; return Math.round(d / t) * t - d; }, a = snap(r, 2 * NEAR_EXT / NEAR_MAP), b = snap(u, 2 * ey / NEAR_MAP);
+    const snap = (a, t) => { const d = a[0] * (x - near.x) + a[1] * (y - near.y) + a[2] * (z - near.z); return Math.round(d / t) * t - d; }, a = snap(r, 2 * NEAR_EXT / NEAR_MAP), b = snap(u, 2 * ey / NEAR_MAP);
     sun2.target.position.set(x + r[0] * a + u[0] * b, y + u[1] * b, z + r[2] * a + u[2] * b); sun2.position.copy(sun2.target.position).addScaledVector(D, 2000); sun2.target.updateMatrixWorld(); sun2.updateMatrixWorld();
   }
 
@@ -128,9 +130,9 @@ export async function createUltra(H) {
 
   // ---- sky: clouds with body, lit from the sun's side, and a sun bright enough to glow
   patch(sky.material, 'sky', sh => {
-    const a = sh.fragmentShader; sh.fragmentShader = a.replace('float cl = smoothstep(0.48, 0.78, fbm(p));', `
-      vec2 wp = p + 0.55 * vec2(fbm(p * 1.3 + 9.0), fbm(p * 1.3 + 31.0)); float d0 = fbm(wp) * 0.72 + fbm(wp * 3.1 + 5.0) * 0.28, cl = smoothstep(0.42, 0.66, d0);
-      vec2 tw = normalize(uSunDir.xz + 1e-4) * 0.16; float dn = fbm(wp + tw) * 0.72 + fbm((wp + tw) * 3.1 + 5.0) * 0.28;`).replace('float lit = 0.85 + 0.25 * fbm(p * 1.7 + 3.0) + 0.3 * pow(sd, 6.0);', 'float lit = clamp(0.98 + (d0 - dn) * 2.6 - smoothstep(0.5, 0.85, d0) * 0.22, 0.55, 1.35) + 0.45 * pow(sd, 8.0) * (1.0 - cl * 0.6);')
+    const a = sh.fragmentShader; sh.fragmentShader = a.replace('float cl = smoothstep(uCover.x, uCover.y, fbm(p));', `
+      vec2 wp = p + 0.55 * vec2(fbm(p * 1.3 + 9.0), fbm(p * 1.3 + 31.0)); float d0 = fbm(wp) * 0.72 + fbm(wp * 3.1 + 5.0) * 0.28, cl = smoothstep(uCover.x - 0.06, uCover.y - 0.12, d0);
+      vec2 tw = normalize(uSunAt.xz + 1e-4) * 0.16; float dn = fbm(wp + tw) * 0.72 + fbm((wp + tw) * 3.1 + 5.0) * 0.28;`).replace('float lit = 0.85 + 0.25 * fbm(p * 1.7 + 3.0) + 0.3 * pow(sd, 6.0);', 'float lit = clamp(0.98 + (d0 - dn) * 2.6 - smoothstep(0.5, 0.85, d0) * 0.22, 0.55, 1.35) + 0.45 * pow(sd, 8.0) * (1.0 - cl * 0.6);')
       .replace('pow(sd, 900.0) * 6.0', 'smoothstep(0.99955, 0.99985, sd) * 26.0 + pow(sd, 900.0) * 5.0');
   });
 
@@ -166,7 +168,7 @@ export async function createUltra(H) {
   // just while ultra draws, and put back. The view also reaches further up the mountain, where the lough is worth seeing.
   const hz = { f: new THREE.Color(), h: new THREE.Color(), g: new THREE.Color(), near: 0, far: 0, sy: 0 }, REACHF = H.THEME.mountain ? 1.5 : 1.12;
   function haze(cam, v) {
-    const f = scene.fog; if (v) { hz.f.copy(f.color); hz.h.copy(su.uHor.value); hz.g.copy(su.uGlow.value); hz.near = f.near; hz.far = f.far; hz.sy = sky.position.y; const k = 1 + (H.THEME.mountain ? 0.22 : H.REAL ? 0.5 : 0.1) * (1 - night) * (1 - wet * 0.7);
+    const f = scene.fog; if (v) { hz.f.copy(f.color); hz.h.copy(su.uHor.value); hz.g.copy(su.uGlow.value); hz.near = f.near; hz.far = f.far; hz.sy = sky.position.y; const k = 1 + (H.THEME.mountain ? 0.22 : H.REAL ? 0.5 : 0.1) * (1 - night) * (1 - wet * 0.7) * (1 - su.uMist.value);
       f.color.multiplyScalar(k); su.uHor.value.multiplyScalar(k); su.uGlow.value.multiplyScalar(1 + (k - 1) * 1.3); f.near *= REACHF; f.far *= REACHF; sky.position.y = cam.position.y; H.hills.material.color.setScalar(1 + (k - 1) * 0.6); U.zLift.value = k; }
     else { f.color.copy(hz.f); su.uHor.value.copy(hz.h); su.uGlow.value.copy(hz.g); f.near = hz.near; f.far = hz.far; sky.position.y = hz.sy; H.hills.material.color.setScalar(1); }
   }
@@ -213,7 +215,7 @@ vec2 zrings(vec2 p, float t) { vec2 s = vec2(0.0); for (int k = 0; k < 2; k++) {
 function sharedChunks(C) {
   if (C.dzUltra) return; C.dzUltra = '';
   // (the haze's glow towards the sun, brighter to match: see haze above)
-  C.fog_fragment = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1\n#define DZ_GLOW 1.6\n#else\n#define DZ_GLOW 1.0\n#endif\n' + C.fog_fragment.replace(/(vec3\([\d., ]+\)), pow\(max\(vFogSun/, '$1 * DZ_GLOW, pow(max(vFogSun');
+  C.fog_fragment = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1\n#define DZ_GLOW 1.6\n#else\n#define DZ_GLOW 1.0\n#endif\n' + C.fog_fragment.replace(/(uAir\[1\]\.rgb), pow\(max\(vFogSun/, '$1 * DZ_GLOW, pow(max(vFogSun');
   C.shadowmap_pars_fragment += `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
   #if defined( DZ_FEW ) || defined( USE_ALPHATEST )

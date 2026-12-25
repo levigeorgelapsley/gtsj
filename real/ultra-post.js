@@ -12,9 +12,9 @@
 
 // the sky's colour in a direction, without clouds: the same sums as the sky dome, from the same uniforms
 export const SKY_GLSL = `
-uniform vec3 zTop, zMid, zHor, zGlow, zSunDir;
+uniform vec3 zTop, zMid, zHor, zGlow, zSunDir, zGlowDir;
 vec3 dzSky(vec3 d) {
-  float y = max(d.y, 0.0), s = max(dot(d, zSunDir), 0.0);
+  float y = max(d.y, 0.0), s = max(dot(d, zGlowDir), 0.0);
   vec3 c = mix(zHor, zMid, smoothstep(0.0, 0.14, y)); c = mix(c, zTop, smoothstep(0.14, 0.9, y));
   return mix(c, zGlow, pow(s, 3.0) * 0.9 * exp(-y * 5.0));
 }`;

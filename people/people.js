@@ -110,7 +110,7 @@ export function makeCreatures({ THREE, hash, groundH, sunDir, anisotropy = 4, ma
   const BIRD = crew && crew.bird, BEAST = crew && crew.beast, CPV = BEAST ? BEAST.pivot : CPIVOT, CPR = BEAST ? BEAST.parent : CPARENT, NCB = CPV.length, dressUp = crew ? crew.wardrobe : wardrobe;
   const tex = new THREE.CanvasTexture(sheet); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy;
   const group = new THREE.Group(); group.name = 'creatures';
-  const uSunDir = { value: sunDir.clone().normalize() }, lambert = () => new THREE.MeshLambertMaterial({ map: tex, vertexColors: true });
+  const uSunDir = { value: sunDir }, lambert = () => new THREE.MeshLambertMaterial({ map: tex, vertexColors: true });
   const depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 
   // ---- people and cows

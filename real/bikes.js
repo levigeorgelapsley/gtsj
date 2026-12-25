@@ -117,7 +117,7 @@ export function makeBikes(H) {
 
   // ================================================================ the material (see carMat in real/cars.js)
   const lin = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
-  const SKY = H.sky || ['#dfe8ee', '#8fb6dd', '#3f78c2'], sunDir = H.sunDir || new V3(-0.45, 0.62, -0.35).normalize();
+  const AIR = !!THREE.ShaderLib.lambert.uniforms.uAir, SKY = AIR ? ['uAir[2].rgb', 'uAir[3].rgb', 'uAir[4].rgb'] : (H.sky || ['#dfe8ee', '#8fb6dd', '#3f78c2']).map(lin), sunDir = H.sunDir || new V3(-0.45, 0.62, -0.35).normalize();
   // aM: gloss, metal, kind. Kinds: 0 plain, 1 brake lamp, 2 lit headlamp, 3 see-through by the sheet's alpha (spokes), 4 windscreen
   const PLAIN = 0, TAIL = 1, LIT = 2, CUT = 3, GLASS = 4;
   function bikeMat() {   // one per bike, each with its own brake lamp; they all share one compiled program
@@ -129,15 +129,15 @@ export function makeBikes(H) {
       sh.uniforms.uTail = uTail;
       sh.vertexShader = 'attribute vec3 aM; varying vec3 vM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vM = aM;');
       sh.fragmentShader = `varying vec3 vM; uniform float uTail;
-        const vec3 SUN = vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)});
+        ${AIR ? `uniform vec4 uAir[6];\n#define SUN uAir[5].xyz\n#define DAY uAir[1].w` : `const vec3 SUN = vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)});\n#define DAY 1.0`}
         vec3 bikeSky(vec3 d) {   // what paint and chrome mirror: sky, soft cloud, a line of hedges, the road
           float y = d.y, az = atan(d.z, d.x);
-          vec3 c = mix(${lin(SKY[0])}, ${lin(SKY[1])}, smoothstep(0.0, 0.2, y)); c = mix(c, ${lin(SKY[2])}, smoothstep(0.18, 0.9, y));
+          vec3 c = mix(${SKY[0]}, ${SKY[1]}, smoothstep(0.0, 0.2, y)); c = mix(c, ${SKY[2]}, smoothstep(0.18, 0.9, y));
           vec2 q = d.xz / (max(y, 0.0) + 0.35);
-          float cl = sin(q.x * 3.1 + sin(q.y * 2.3) * 1.3) * sin(q.y * 2.7 + sin(q.x * 1.9)); c = mix(c, vec3(1.0, 0.98, 0.95), smoothstep(0.0, 0.7, cl) * 0.6 * smoothstep(0.05, 0.3, y));
+          float cl = sin(q.x * 3.1 + sin(q.y * 2.3) * 1.3) * sin(q.y * 2.7 + sin(q.x * 1.9)); c = mix(c, vec3(1.0, 0.98, 0.95) * DAY, smoothstep(0.0, 0.7, cl) * 0.6 * smoothstep(0.05, 0.3, y));
           float hedge = 0.07 + 0.05 * sin(az * 5.0) + 0.03 * sin(az * 13.0 + 1.0);
-          return mix(mix(vec3(0.035, 0.05, 0.03), vec3(0.13, 0.125, 0.12), smoothstep(-0.02, -0.3, y)), c, smoothstep(hedge - 0.05, hedge + 0.05, y));
-        }\n` + sh.fragmentShader
+          return mix(mix(vec3(0.035, 0.05, 0.03), vec3(0.13, 0.125, 0.12), smoothstep(-0.02, -0.3, y)) * DAY, c, smoothstep(hedge - 0.05, hedge + 0.05, y));
+        }\n` + sh.fragmentShader.replace('#include <common>', AIR ? THREE.ShaderChunk.common.replace('uniform vec4 uAir[6];', '') : '#include <common>')
         .replace('#include <color_fragment>', `
           #include <color_fragment>
           float kind = floor(vM.z + 0.5), gloss = vM.x, metalK = vM.y, tA = diffuseColor.a; vec3 lampC = vec3(0.0); diffuseColor.a = 1.0;
