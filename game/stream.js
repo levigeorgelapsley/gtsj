@@ -175,7 +175,7 @@ export function makeStream(c) {
   for (const [t, f] of F.LINES) cut(f, 'line', t);
   for (const [, kind, f] of F.RIVERS.slice(1)) for (let i = 0; i + 7 < f.length; i += 4) { const ax = f[i] * S, ay = f[i + 1] * S, bx = f[i + 4] * S, by = f[i + 5] * S; if (f[i + 2] > 20 || water.dist((ax + bx) / 2, (ay + by) / 2) < -10) continue; put('brook', (ax + bx) / 2, (ay + by) / 2, { ax, ay, bx, by, w: inBuilding((ax + bx) / 2, (ay + by) / 2, 45) ? 6 : clamp(f[i + 2] * S * 1.3, 11, 60) }); }
   for (const [t, f] of F.WIRES) for (let i = 0; i + 3 < f.length; i += 2) { const ax = f[i] * S, ay = f[i + 1] * S, bx = f[i + 2] * S, by = f[i + 3] * S; put('wire', (ax + bx) / 2, (ay + by) / 2, { t, ax, ay, bx, by }); }
-  for (const [n, kind, st] of [['POLES', 'pole', 2], ['PYLONS', 'pylon', 2], ['BUS', 'bus', 2], ['BITS', 'bit', 3], ['MASTS', 'mast', 3], ['LAMPS', 'lamp', 3], ['CROSSINGS', 'cross', 4]]) { const f = F[n] || NONE; for (let i = 0; i + st <= f.length; i += st) put(kind, f[i] * S, f[i + 1] * S, [f[i] * S, f[i + 1] * S, f[i + 2], f[i + 3]]); }
+  for (const [n, kind, st] of [['POLES', 'pole', 2], ['PYLONS', 'pylon', 2], ['BUS', 'bus', 2], ['BITS', 'bit', 3], ['MASTS', 'mast', 3], ['CROSSINGS', 'cross', 4]]) { const f = F[n] || NONE; for (let i = 0; i + st <= f.length; i += st) put(kind, f[i] * S, f[i + 1] * S, [f[i] * S, f[i + 1] * S, f[i + 2], f[i + 3]]); }
   for (const [n, t] of [['STOPS', 0], ['YIELDS', 1], ['LIGHTS', 2]]) { const f = F[n] || NONE; for (let i = 0; i + 2 < f.length; i += 3) if (t) put('stop', f[i] * S, f[i + 1] * S, { x: f[i] * S, y: f[i + 1] * S, a: f[i + 2], t }); }
   for (const e of F.EDGES) put('gate', e[0] * S, e[1] * S, e);
   // the board with the name on it at each road into a place
@@ -184,11 +184,13 @@ export function makeStream(c) {
   // what people come to see. The dogs get the nearest clear field to where they were
   const KEPT = [], zone = (x, y, r) => PLX.zone(x, y, r) || KEPT.some(q => Math.hypot(q.x - x, q.y - y) < q.r + r);
   for (const [id, , xm, ym] of F.LANDMARKS) { let x = xm * S, y = ym * S; if (id === 'dogs') { let b = null; for (let r = 0; r < 2600 && !b; r += 60) for (let k = 0; k < 24 && !b; k++) { const X = x + Math.cos(k / 24 * 6.283) * r, Y = y + Math.sin(k / 24 * 6.283) * r; let ok = true; for (let u = -300; ok && u <= 300; u += 50) for (let w = -170; ok && w <= 190; w += 45) if (roadEdge(X + u, Y + w) < 50 || onSide(X + u, Y + w, 30) || inBuilding(X + u, Y + w, 14) || inRiver(X + u, Y + w, 60)) ok = false; if (ok) b = [X, Y]; } if (!b) continue; [x, y] = b; for (const u of [-150, 0, 150]) KEPT.push({ x: x + u, y, r: 175 }); } else if (id === 'tinnies') KEPT.push({ x, y, r: 100 }); else if (id !== 'court') continue; const o = { id, x, y }; put('mark', x, y, o); }
-  // street lamps where the map has none: along the footpaths of the towns and any road it says is lit
-  { const LG = new Grid(300); for (let i = 0; i < F.LAMPS.length; i += 3) { const x = F.LAMPS[i] * S, y = F.LAMPS[i + 1] * S; LG.put([x, y], x - 220, y - 220, x + 220, y + 220); }
-    const dark = (x, y) => !LG.at(x, y).some(q => Math.hypot(q[0] - x, q[1] - y) < 210);
-    SIDE.forEach(r => { if (!r.foot && !(r.fl & (FL.TOWN | FL.LIT)) || r.code > 3 || r.bridge) return; let run = 130, sd = 1; for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / (L || 1), uy = (b.y - a.y) / (L || 1);
-      for (; run < L; run += 270) { if (r.code < 2) sd = -sd; const o = (r.hw + (r.foot ? 20 : 24)) * sd, x = a.x + ux * run - uy * o, y = a.y + uy * run + ux * o; if (!dark(x, y) || roadEdge(x, y) < 60 || onSide(x, y, 12) || inBuilding(x, y, 10) || inRiver(x, y, 10)) continue; LG.put([x, y], x - 220, y - 220, x + 220, y + 220); put('lamp', x, y, [x, y, Math.atan2(-ux * sd, uy * sd)]); } run -= L; } }); }
+  // street lamps, one set of them. The ones already up along the loop (c.lamps) stand; then the map's own, off the road if they're drawn on it; then,
+  // where there are none, along the footpaths of the towns and any road it says is lit. None in a house, in the water or in front of somebody's door
+  { const LG = new Grid(300), have = (x, y) => LG.put([x, y], x - 250, y - 250, x + 250, y + 250), dark = (x, y, r) => !LG.at(x, y).some(q => Math.hypot(q[0] - x, q[1] - y) < r); for (const [x, y] of c.lamps || []) have(x, y);
+    const door = (x, y) => PLX.nearBlds(buildings, x, y).some(b => { const f = b.front; if (!f || b.shed) return false; const dx = x - f.x, dy = y - f.y, out = dx * f.nx + dy * f.nz; return out > -4 && out < 26 && Math.abs(dx * f.tx + dy * f.tz - (b.label || f.L > 74 ? 0 : -0.23 * f.L)) < 17; }), ok = (x, y, gap) => roadEdge(x, y) > 12 && !onSide(x, y, 5) && !inBuilding(x, y, 8) && !inRiver(x, y, 10) && !door(x, y) && dark(x, y, gap);
+    for (let i = 0; i < F.LAMPS.length; i += 3) { const x = F.LAMPS[i] * S, y = F.LAMPS[i + 1] * S, a = F.LAMPS[i + 2]; for (const [o, s] of [[0, 0], [13, 0], [26, 0], [40, 0], [6, 30], [6, -30], [20, 52], [20, -52]]) { const X = x - Math.cos(a) * o - Math.sin(a) * s, Y = y - Math.sin(a) * o + Math.cos(a) * s; if (!ok(X, Y, 120)) continue; have(X, Y); put('lamp', X, Y, [X, Y, a]); break; } }
+    SIDE.forEach(r => { if (!r.foot && !(r.fl & (FL.TOWN | FL.LIT)) || r.code > 3 || r.bridge) return; let all = 0; for (let i = 1; i < r.pts.length; i++) all += Math.hypot(r.pts[i].x - r.pts[i - 1].x, r.pts[i].y - r.pts[i - 1].y); let run = Math.min(130, all * 0.4), sd = 1; for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / (L || 1), uy = (b.y - a.y) / (L || 1);
+      for (; run < L; run += 45) for (const sg of [sd, -sd]) { const o = (r.hw + (r.foot ? 20 : 24)) * sg, x = a.x + ux * run - uy * o, y = a.y + uy * run + ux * o; if (!ok(x, y, 240) || onSide(x, y, 9)) continue; have(x, y); put('lamp', x, y, [x, y, Math.atan2(-ux * sg, uy * sg)]); run += 225; if (r.code < 2) sd = -sg; break; } run -= L; } }); }
 
   // ================================================================ trees: worked out for a chunk the first time anybody asks what's there, always the same ones
   const CELLS = new Map(), TG2 = 320, TB = new Map(), wood = [...LANDUSE].filter(l => l.kind === 3 || l.kind === 11 || l.kind === 16);
@@ -259,7 +261,7 @@ export function makeStream(c) {
     // the roads
     yield* roads(b, lay);
     // houses
-    yield* houses(b, G, mesh, lay);
+    yield* houses(b, G, mesh, lay, k);
     // hedges: the ones on the map, round the fields, and along the roads
     const hedge = [], verge = [], walls = wallBuilder({ THREE, hash, tex: photo.stone }), fm = new Mesher(), low = q => { q.own = k; lowPut(q, C.low); }; let wn = 0, rn = 0;
     const wall = (ax, ay, bx, by, run) => { const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L; walls.add((s, h, o) => { const x = ax + ux * s - uy * o, z = ay + uy * s + ux * o; return [x, h + groundH(x, z) - 1.5, z]; }, L, run, 7000 + Math.round(run), true); wn++; low({ ax, ay, bx, by, h: 16, w: 9 }); };
@@ -275,11 +277,11 @@ export function makeStream(c) {
           if (hash(run | 0, sd + 31) < 0.4) verge.push({ x: mx - r.mx[e.i] * sd * (10 + hash(run | 0, 3) * 16), y: my - r.my[e.i] * sd * (10 + hash(run | 0, 3) * 16) }); } } }
     if (wn) for (const w of walls.meshes()) { w.matrixAutoUpdate = false; w.receiveShadow = true; G.add(w); } if (fm.p.length) mesh(fm.geo(), solid, 0, false); yield;
     for (const h of hedge) low({ ax: h.ax, ay: h.ay, bx: h.bx, by: h.by, h: h.kind === 'field' ? 17 : 22, w: h.kind === 'field' ? 11 : 14, leafy: true });
-    if (c.foliage()) yield* c.foliage().addHedges(hedge, verge, k); yield;
+    WX.lay(k, { hedges: hedge }); if (c.foliage()) yield* c.foliage().addHedges(hedge, verge, k); yield;
     // lamps, poles, wires and the bits and pieces
     const inst = (g, m, list, at) => { if (!list.length) return; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((q, i) => { const [x, y, a, h = 0, s = 1] = at(q); M.compose(V.set(x, groundH(x, y) + h, y), Q.setFromEuler(Eu.set(0, -a, 0)), one).scale(V.set(s, s, s)); im.setMatrixAt(i, M); }); im.castShadow = true; im.matrixAutoUpdate = false; im.computeBoundingSphere(); G.add(im); };
     const aside = (x, y) => { for (let r = 0; r < 130; r += 9) for (let a = 0; a < 6.28; a += r ? 0.52 : 7) { const X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r; if (!onSide(X, Y, 8) && roadEdge(X, Y) > 8 && !inBuilding(X, Y, 6)) return [X, Y]; } return null; }, beside = l => l.map(q => aside(q[0], q[1])).filter(q => q);   // (stood at the side of the road, not out on it)
-    inst(lampG, lampM, b.lamp, q => q); C.lamps = b.lamp.length > 0; if (C.lamps) WX.addLamps(k, b.lamp);
+    inst(lampG, lampM, b.lamp, q => q); if (b.lamp.length) WX.addLamps(k, b.lamp);
     inst(poleG, poleM, b.pole, q => [q[0], q[1], hash(q[0] | 0, 3) * 6]); inst(kit.pylon, kit.vc, b.pylon, q => [q[0], q[1], 0]); inst(kit.bus, kit.vc, beside(b.bus), q => [q[0], q[1], 0]); for (let t = 0; t < 4; t++) inst(kit.bits[t], kit.vc, b.bit.filter(q => q[2] === t && !onSide(q[0], q[1], 2) && roadEdge(q[0], q[1]) > 2), q => [q[0], q[1], facing(q[0], q[1])]); for (let t = 0; t < 3; t++) inst(kit.masts[t], kit.vc, beside(b.mast.filter(q => q[2] === t)), q => [q[0], q[1], 0]);
     for (const t of [1, 2]) inst(kit.signs[t], kit.vc, b.stop.filter(s => s.t === t).map(s => { let o = 60; while (o < 140 && (onSide(s.x + Math.sin(s.a) * o, s.y - Math.cos(s.a) * o, 14) || roadEdge(s.x + Math.sin(s.a) * o, s.y - Math.cos(s.a) * o) < 14)) o += 8; const p = aside(s.x + Math.sin(s.a) * o - Math.cos(s.a) * 20, s.y - Math.cos(s.a) * o - Math.sin(s.a) * 20); return p && [p[0], p[1], s.a]; }).filter(q => q), q => q);
     if (b.wire.length) { const p = [], line = (ax, ay, ha, bx, by, hb, sg) => { for (let i = 0; i < 6; i++) { const u = i / 6, v = (i + 1) / 6; p.push(lerp(ax, bx, u), lerp(ha, hb, u) - sg * 4 * u * (1 - u), lerp(ay, by, u), lerp(ax, bx, v), lerp(ha, hb, v) - sg * 4 * v * (1 - v), lerp(ay, by, v)); } };
@@ -309,11 +311,11 @@ export function makeStream(c) {
   }
 
   // the houses, and what stands in for the sheds, tanks and glasshouses
-  function* houses(b, G, mesh, lay) {
+  function* houses(b, G, mesh, lay, k) {
     const list = [], yards = [], m = new Mesher(), gm = new Mesher();
     for (const h of b.bld) { const f = h.front; if (h.church) continue; if (h.odd) { odd(h, m, gm); continue; } list.push(f);
       if (f.yard > 2) { const q = (u, v) => [f.ox + f.tx * u + f.nx * v, 0, f.oz + f.tz * u + f.nz * v], g = f.yard + 4; yards.push(...q(0, -2), ...q(f.L, -2), ...q(f.L, g), ...q(0, -2), ...q(f.L, g), ...q(0, g)); } }
-    if (list.length) { const g = housesInTurn({ THREE, list, groundH, hash, tex: photo, scene: G, signW: 512 }); let r; while (!(r = g.next()).done) yield; for (const o of r.value) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.name === 'real-open') WX.lit(o); if (o.userData.sign && o.material.map) o.material.map.anisotropy = 2; } }
+    if (list.length) { const g = housesInTurn({ THREE, list, groundH, hash, tex: photo, scene: G, signW: 512 }); let r; while (!(r = g.next()).done) yield; for (const o of r.value) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.name === 'real-open') WX.lit(o, k); if (o.userData.sign && o.material.map) o.material.map.anisotropy = 2; } }
     if (m.p.length) mesh(m.geo(), solid, 0, true); if (gm.p.length) mesh(gm.geo(), glassM, 1); yield; yield* lay('yard', yards);
   }
   function odd(b, m, gm) {
@@ -360,13 +362,13 @@ export function makeStream(c) {
   const queue = []; let now = null, R1 = 4300, R2 = 5500, lastX = 1e9, lastY = 0, treeT = 0, done = 0; const grown = new Set(), sown = [];
   const gap = (k, x, y) => { const X = TX0 + (k >> 8) * CHUNK, Y = TY0 + (k & 255) * CHUNK; return Math.hypot(Math.max(X - x, 0, x - X - CHUNK), Math.max(Y - y, 0, y - Y - CHUNK)); };
   const KEEP = new Set(); for (const o of [lampG, poleG, kit.pylon, kit.bus, ...kit.bits, ...kit.masts, kit.signs[1], kit.signs[2]]) KEEP.add(o);
-  function drop(k, C) { chunks.delete(k); mask(k, 0); scene.remove(C.g); C.g.removeFromParent(); C.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !KEEP.has(o.geometry)) o.geometry.dispose(); if (o.userData.sign && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); c.foliage()?.dropHedges(k); if (C.lamps) WX.addLamps(k, null); for (const i of C.low) { const l = LOW.get(i); if (!l) continue; const m = l.filter(q => q.own !== k); if (m.length) LOW.set(i, m); else LOW.delete(i); } }
-  function start(k) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.visible = false; ROOT.add(g); const C = { g, k, cx: k >> 8, cy: k & 255, low: [], lamps: false, ready: false }; chunks.set(k, C); C.gen = build(k, C); return C; }
+  function drop(k, C) { chunks.delete(k); mask(k, 0); scene.remove(C.g); C.g.removeFromParent(); C.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !KEEP.has(o.geometry)) o.geometry.dispose(); if (o.userData.sign && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); c.foliage()?.dropHedges(k); WX.lift(k); for (const i of C.low) { const l = LOW.get(i); if (!l) continue; const m = l.filter(q => q.own !== k); if (m.length) LOW.set(i, m); else LOW.delete(i); } }
+  function start(k) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.visible = false; ROOT.add(g); const C = { g, k, cx: k >> 8, cy: k & 255, low: [], ready: false }; chunks.set(k, C); C.gen = build(k, C); return C; }
   function finish(C) { C.gen = null; C.ready = true; C.g.visible = true; mask(C.k, 1); done++; }
   const ROOT = new THREE.Group(); ROOT.name = 'country'; ROOT.matrixAutoUpdate = false; scene.add(ROOT);
   function plan(x, y) { queue.length = 0; const n = Math.ceil(R1 / CHUNK) + 1, cx = Math.floor((x - TX0) / CHUNK), cy = Math.floor((y - TY0) / CHUNK); for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) { if (i < 0 || j < 0 || i >= NX || j >= NY) continue; const k = i * 256 + j, d = gap(k, x, y); if (d < R1 && !chunks.get(k)?.ready && now?.k !== k) queue.push([d, k]); } queue.sort((a, b) => b[0] - a[0]); }
-  function trees(x, y, all) { const f = c.foliage(); if (!f) return; const TR = 8200; sown.length = 0; const n = Math.ceil(TR / CHUNK) + 1, cx = Math.floor((x - TX0) / CHUNK), cy = Math.floor((y - TY0) / CHUNK); for (let i = Math.max(0, cx - n); i <= Math.min(NX - 1, cx + n); i++) for (let j = Math.max(0, cy - n); j <= Math.min(NY - 1, cy + n); j++) { const k = i * 256 + j, d = gap(k, x, y); if (d < TR && !grown.has(k) && (all === undefined || d < all)) sown.push([d, k]); } for (const k of grown) if (gap(k, x, y) > TR + 1500) { grown.delete(k); f.dropTrees('t' + k); } sown.sort((a, b) => b[0] - a[0]); }
-  const sow = () => { const [, k] = sown.pop(); if (grown.has(k)) return; grown.add(k); c.foliage().addTrees(cell(k), 't' + k); };
+  function trees(x, y, all) { const f = c.foliage(); if (!f) return; const TR = 8200; sown.length = 0; const n = Math.ceil(TR / CHUNK) + 1, cx = Math.floor((x - TX0) / CHUNK), cy = Math.floor((y - TY0) / CHUNK); for (let i = Math.max(0, cx - n); i <= Math.min(NX - 1, cx + n); i++) for (let j = Math.max(0, cy - n); j <= Math.min(NY - 1, cy + n); j++) { const k = i * 256 + j, d = gap(k, x, y); if (d < TR && !grown.has(k) && (all === undefined || d < all)) sown.push([d, k]); } for (const k of grown) if (gap(k, x, y) > TR + 1500) { grown.delete(k); f.dropTrees('t' + k); WX.lift('t' + k); } sown.sort((a, b) => b[0] - a[0]); }
+  const sow = () => { const [, k] = sown.pop(); if (grown.has(k)) return; grown.add(k); c.foliage().addTrees(cell(k), 't' + k); WX.lay('t' + k, { trees: cell(k) }); };
   // x, y: where he is; up: how high; ms: how long there is for it this frame
   function update(x, y, up = 0, ms = 3.2) {
     if (x > INSIDE) return; const t0 = performance.now(); R1 = up > 500 ? 3400 : 4300;
@@ -416,6 +418,8 @@ export function makeStream(c) {
     const cc = new THREE.Color(); for (const l of by.values()) { const im = new THREE.InstancedMesh(box, mat, l.length); l.forEach((b, i) => { const hw = b.shed ? 48 : 10 + b.levels * 34, h = hw / 0.7, al = b.w >= b.h; M.compose(V.set(b.x, b.base - 6, b.y), Q.setFromEuler(Eu.set(0, -b.a - (al ? 0 : PI / 2), 0)), new THREE.Vector3(al ? b.w : b.h, h, al ? b.h : b.w)); im.setMatrixAt(i, M); im.setColorAt(i, cc.set(b.shed ? '#8f9aa3' : b.wall).multiplyScalar(0.8)); }); im.computeBoundingSphere(); im.matrixAutoUpdate = false; far.add(im); } }
   scene.add(far);
 
+  { const l = (c.lamps || []).map(([x, y]) => [x, groundH(x, y) + 95, y, 1]); for (const b of BY.values()) for (const [x, y] of b.lamp) l.push([x, groundH(x, y) + 95, y, 1]); buildings.forEach((b, i) => { if (!b.prop && !b.shed && !b.church && hash(i, 77) < 0.6) l.push([b.x, (b.base ?? groundH(b.x, b.y)) + (b.levels > 1 ? 46 : 24), b.y, 0]); }); WX.distant(l); }
+
   // the whole map as a picture: the fields in their colours, the land, the water and the roads. For the far country, and the map when it's zoomed right out
   function paint() {
     const K = 1 / 92, w = Math.round(NX * CHUNK * K), h = Math.round(NY * CHUNK * K), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'), fx = NX * 4, fy = NY * 4, f = document.createElement('canvas'); f.width = fx; f.height = fy; const g = f.getContext('2d'), im = g.createImageData(fx, fy), gx = Math.round(TX0 / 640), gy = Math.round(TY0 / 640), t = new THREE.Color();
@@ -427,7 +431,7 @@ export function makeStream(c) {
     x.strokeStyle = '#77787b'; x.lineJoin = x.lineCap = 'round'; for (const r of [...SIDE, STATIC.loop]) if (r.code < 5 && !(r.fl & 16)) { x.lineWidth = Math.max(80, r.hw * 2); x.beginPath(); for (const p of r.pts) x.lineTo(p.x, p.y); x.stroke(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; return { tex, cv };
   }
-  return { update, fill, marks: KEPT, treesBy, lod: cam => c.lod(cam), lowsAt: (x, y) => LOW.get(Math.floor(x / LC) * 8192 + Math.floor(y / LC)) || NONE, addLow: q => lowPut(q, null), chunks, picture: over.cv, box: [TX0, TY0, NX * CHUNK, NY * CHUNK], get busy() { return queue.length + (now ? 1 : 0); }, get count() { return done; }, far, root: ROOT, cell };
+  return { update, fill, marks: KEPT, treesBy, lod: cam => c.lod(cam), lowsAt: (x, y) => LOW.get(Math.floor(x / LC) * 8192 + Math.floor(y / LC)) || NONE, addLow: q => lowPut(q, null), chunks, mats: Object.values(mats).map(q => q.m), picture: over.cv, box: [TX0, TY0, NX * CHUNK, NY * CHUNK], get busy() { return queue.length + (now ? 1 : 0); }, get count() { return done; }, far, root: ROOT, cell };
 }
 
 // ---------------------------------------------------------------- the small things that stand about, one shape of each

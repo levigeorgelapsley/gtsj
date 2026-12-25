@@ -1,5 +1,6 @@
 // What makes the air look like air, for every tier: a few pictures of the whole parish from above, made once in code, that any shader can look
 // things up in for the price of one or two texture reads.
+// How high the ground is there's one picture of for the whole map. The rest are of a window ten thousand units across that goes about with him.
 //   tLand   how high the ground is
 //   tMap    R: street lamps' light on the ground (house walls stop it), G: light out of the windows, B: out of shop and pub fronts, A: how built-up it is
 //   tFar    how high the shade reaches at each spot, worked out from tLand and the heights of houses and trees, a strip of it each frame
@@ -7,23 +8,22 @@
 // With those: corners and the feet of walls are darker, every lamp in the parish lights its own bit of road however many there are, the shade of
 // houses, trees and hills reaches out to the haze, clouds drag theirs over the fields, and mist lies on the Foyle of a morning.
 // And the grade: the last touch of colour and contrast, by the hour and the weather, on everything after the haze.
-// game/weather.js calls all of this; game/conditions.js has the hours. uGx, twelve vectors every shader sees:
+// game/weather.js calls all of this; game/conditions.js has the hours. uGx, thirteen vectors every shader sees:
 //   0 where the pictures lie; 1 strength of corners, lamps, cloud shade, far shade; 2 cloud: offset x z, from, to; 3 mist: how thick, 1 / how deep; windows, shops
-//   4-7 two passing lights (a blast, a fire, a shot): x y z 1/reach², colour; 8, 9 the grade: tint of the darks, contrast; tint of the lights, colour; 10 where tFar lies; 11 spare
-export const NG = 12;
+//   4-7 two passing lights (a blast, a fire, a shot): x y z 1/reach², colour; 8, 9 the grade: tint of the darks, contrast; tint of the lights, colour; 10 where tFar lies; 11 the tier, the clouds; 12 the middle of the window
+export const NG = 13;
 export const GRADE = `vec3 gxGrade(vec3 c) { c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), uGx[8].w); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(mix(vec3(l), c, 1.0 + uGx[9].w), 0.0) * (1.0 + mix(uGx[8].rgb, uGx[9].rgb, smoothstep(0.02, 0.7, l))); }`;
 export const FXLIGHT = 'vec3 gxFx(vec4 L, vec3 c, vec3 P, vec3 N) { vec3 d = L.xyz - P; float d2 = dot(d, d), f = max(1.0 - d2 * L.w, 0.0); return c * f * f * (0.3 + 0.7 * max(dot(N, d) * inversesqrt(d2 + 1.0), 0.0)); }';
 
 export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
   const G = new Float32Array(NG * 4), { TH, TNX, TNY, TX0, TY0, TG } = world, LW = TNX * TG, LH = TNY * TG, X0 = TX0 - TG / 2, Z0 = TY0 - TG / 2; G.set([X0, Z0, 1 / LW, 1 / LH]);
-  const hf = THREE.DataUtils.toHalfFloat, MN = world.small ? 1024 : 2048, U = LW / MN, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+  const hf = THREE.DataUtils.toHalfFloat, MN = world.small ? 1024 : 2048, TILE = 1280, WN = 8, NODECK = -9000, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   // (three copies a material's textures as it copies its uniforms, and these have to stay the one thing: so it isn't told what they are)
   const shared = t => { t.isTexture = false; return t; };
   const tex = (d, w, h, f, type, o = {}) => { const t = new THREE.DataTexture(d, w, h, f, type); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; Object.assign(t, o); t.needsUpdate = true; return shared(t); };
 
   const land = new Uint16Array(TNX * TNY); for (let i = 0; i < land.length; i++) land[i] = hf(TH[i]); const tLand = tex(land, TNX, TNY, THREE.RedFormat, THREE.HalfFloatType, { unpackAlignment: 2 });
-  const tMap = tex(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType), tTop = tex(new Uint8Array(1), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);   // (made once the world is: see bake)
-  const tNoise = noiseTex(), tWave = waveTex(), gx = { value: G }, uniforms = { tLand: { value: tLand }, tMap: { value: tMap }, tFar: { value: null }, tNoise: { value: tNoise }, tTop: { value: tTop } };
+  const tNoise = noiseTex(), tWave = waveTex(), gx = { value: G }, uniforms = { tLand: { value: tLand }, tMap: { value: null }, tFar: { value: null }, tNoise: { value: tNoise }, tTop: { value: null } };
 
   // ---------------------------------------------------------------- noise and waves
   function noiseTex() {   // R: billowy, for the bodies of clouds; G: finer and rounder; B: fine; A: grain
@@ -43,45 +43,79 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
     return tex(d, n, n, THREE.RGBAFormat, THREE.UnsignedByteType, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
   }
 
-  // ---------------------------------------------------------------- the parish from above
+  // ---------------------------------------------------------------- the country round him from above: a window ten thousand units across that goes where he goes
+  // tMap and tTop are drawn by the graphics chip, a tile at a time, out of what's kept here by tile (houses, trees, hedges, bridges, lamps, lit windows, each lot with
+  // an owner, so a chunk of country can take its own away again). The pictures wrap round: a tile that comes into reach takes the place of the one that has gone out of
+  // it at the other side, and nothing else moves. Shaders read them with gxWin, which has them gone by 4200 off, so no edge is ever seen.
+  const RES = MN / WN, OWN = new Map(), BIN = new Map(), dirty = new Set(), slot = new Int32Array(WN * WN).fill(-1), tk = (i, j) => (i + 4096) * 8192 + j + 4096; let done = false, drawn = 0;
   const tall = b => b.prop ? Math.min(60, (b.top ?? 20) - (b.base ?? 0) > 0 && b.top !== undefined && b.base !== undefined ? b.top - b.base : 14) : b.church ? 130 : b.shed ? 48 : b.levels > 1 ? 24 + Math.min(3, b.levels) * 34 : 56;
-  let done = false;
-  function bake(lamps, wins) {   // wins: [x, y (height), z, nx, nz, across, shop]
-    if (done) return; done = true; const c = document.createElement('canvas'); c.width = MN; c.height = Math.round(LH / U); const H = c.height, x = c.getContext('2d', { willReadFrequently: true }), out = new Uint8Array(MN * H * 4), top = new Uint8Array(MN * H);
-    const wipe = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, MN, H); }, read = f => { const d = x.getImageData(0, 0, MN, H).data; for (let i = 0; i < MN * H; i++) f(i, d[i * 4]); }, grey = v => { v = clamp(Math.round(v), 0, 255); return `rgb(${v},${v},${v})`; };
-    const put = () => x.setTransform(1 / U, 0, 0, 1 / U, -X0 / U, -Z0 / U), rect = (b, k) => { const s = Math.sin(b.a || 0), q = Math.cos(b.a || 0); x.save(); x.transform(q, s, -s, q, b.x, b.y); x.fillStyle = grey(k); x.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); x.restore(); };
-    // heights: houses, trees, hedges (over 1.2 a step)
-    wipe(); put(); x.globalCompositeOperation = 'lighten'; x.lineCap = 'butt'; for (const h of world.hedges) { x.strokeStyle = grey(22 / 1.2); x.lineWidth = 16; x.beginPath(); x.moveTo(h.ax, h.ay); x.lineTo(h.bx, h.by); x.stroke(); } for (const t of world.trees) { x.fillStyle = grey(Math.min(150, t.r * 2.6) / 1.2); x.beginPath(); x.arc(t.x, t.y, t.r * 0.8, 0, 7); x.fill(); } for (const b of world.buildings) if (!b.low) rect(b, tall(b) / 1.2); read((i, v) => { top[i] = v; });
-    // how built-up: the same, only blurred. Trees let some light through
-    wipe(); put(); x.globalCompositeOperation = 'lighten'; for (const d of world.decks || []) rect({ x: d.x, y: d.y, w: d.l, h: d.w, a: d.a }, 190); for (const h of world.hedges) { x.strokeStyle = grey(150); x.lineWidth = 20; x.beginPath(); x.moveTo(h.ax, h.ay); x.lineTo(h.bx, h.by); x.stroke(); } for (const t of world.trees) { x.fillStyle = grey(150); x.beginPath(); x.arc(t.x, t.y, t.r, 0, 7); x.fill(); } for (const b of world.buildings) if (!(b.prop && Math.min(b.w, b.h) < 14)) rect(b, b.low ? 130 : 255);
-    const occ = new Uint8Array(MN * H); read((i, v) => { occ[i] = v; }); const wall = occ.slice(); for (let i = 0; i < wall.length; i++) wall[i] = top[i] > 34 && occ[i] > 200 ? 1 : 0; const B = MN > 1500 ? 2 : 1; blur(occ, MN, H, B); blur(occ, MN, H, B); for (let i = 0; i < occ.length; i++) out[i * 4 + 3] = occ[i];
-    // the lamps: a round of light each, as far as the first wall in every direction
-    const soft = (() => { const k = document.createElement('canvas'); k.width = k.height = 128; const y = k.getContext('2d'), g = y.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 16; i++) { const r = i / 16, v = (1 - r * r) ** 2.6; g.addColorStop(r, `rgba(255,255,255,${v})`); } y.fillStyle = g; y.fillRect(0, 0, 128, 128); return k; })();
-    wipe(); put(); x.globalCompositeOperation = 'lighter';
-    for (const l of lamps) { const R = l.r || 300, N = 72; x.save(); x.beginPath(); for (let k = 0; k < N; k++) { const a = k / N * 6.2832, ca = Math.cos(a), sa = Math.sin(a); let d = 24, w = 0; for (; d < R; d += U * 0.8) { const i = Math.floor((l.x + ca * d - X0) / U), j = Math.floor((l.z + sa * d - Z0) / U); if (i < 0 || j < 0 || i >= MN || j >= H) break; if (wall[j * MN + i] && ++w > 1) break; } x[k ? 'lineTo' : 'moveTo'](l.x + ca * d, l.z + sa * d); } x.closePath(); x.clip(); x.globalAlpha = l.k || 0.72; x.drawImage(soft, l.x - R, l.z - R, R * 2, R * 2); x.restore(); }
-    const lit = new Uint8Array(MN * H); read((i, v) => { lit[i] = v; }); blur(lit, MN, H, 1); for (let i = 0; i < lit.length; i++) out[i * 4] = lit[i];
-    // light out of windows, on the ground in front: long and narrow close to, wider and fainter further out
-    for (const [shop, ch] of [[false, 1], [true, 2]]) {
-      wipe(); put(); x.globalCompositeOperation = 'lighter';
-      for (const w of wins) { if (!!w[6] !== shop) continue; const up = w[1] - groundH(w[0], w[2]); if (up > 62) continue; const a = Math.atan2(w[4], w[3]), D = shop ? 150 : 74 + up * 0.7, wd = Math.max(16, w[5]) * (shop ? 1.5 : 1.25); x.save(); x.translate(w[0], w[2]); x.rotate(a); x.beginPath(); x.moveTo(-4, -wd * 0.6); x.lineTo(-4, wd * 0.6); x.lineTo(D, wd * 0.6 + D * 0.62); x.lineTo(D, -wd * 0.6 - D * 0.62); x.closePath(); x.clip(); x.globalAlpha = shop ? 0.95 : 0.8 / (1 + up * 0.03); x.drawImage(soft, -D, -D * 0.95, D * 2, D * 1.9); x.restore(); }
-      const q = new Uint8Array(MN * H); read((i, v) => { q[i] = v; }); blur(q, MN, H, 1); for (let i = 0; i < q.length; i++) out[i * 4 + ch] = q[i];
-    }
-    const send = (t, d) => { t.image = { data: d, width: MN, height: H }; t.dispose(); t.needsUpdate = true; }; send(tMap, out); send(tTop, top); c.width = c.height = 1;
+  // what it's all kept as: ten numbers for a box or a round thing (x z, cos sin, half its length and width, round?, how built-up, height, deck)
+  const thick = v => Math.tanh(1.2 * v / 41);   // (a thin thing blurred is a faint thing)
+  function rec(own, i, j) { const k = tk(i, j); let o = OWN.get(own); if (!o) OWN.set(own, o = new Map()); let r = o.get(k); if (!r) { o.set(k, r = { A: [], M: [], l: [], w: [] }); let b = BIN.get(k); if (!b) BIN.set(k, b = new Map()); b.set(own, r); } dirty.add(k); return r; }
+  const each = (own, x, z, r, f) => { for (let i = Math.floor((x - r) / TILE), I = Math.floor((x + r) / TILE); i <= I; i++) for (let j = Math.floor((z - r) / TILE), J = Math.floor((z + r) / TILE); j <= J; j++) f(rec(own, i, j)); };
+  function store(own, { hedges = [], trees = [], blds = [], decks = [], lamps = [], wins = [] }) {   // wins: [x, y (height), z, nx, nz, across, shop]
+    for (const h of hedges) { const dx = h.bx - h.ax, dy = h.by - h.ay, L = Math.hypot(dx, dy) || 1, x = (h.ax + h.bx) / 2, z = (h.ay + h.by) / 2; each(own, x, z, L / 2 + 60, r => r.M.push(x, z, dx / L, dy / L, L / 2, 8, 0, 0.59 * thick(12), 22, NODECK)); }
+    for (const t of trees) each(own, t.x, t.y, t.r + 56, r => r.M.push(t.x, t.y, 1, 0, t.r * 0.9, t.r * 0.9, 1, 0.59 * thick(t.r) ** 1.5, Math.min(150, t.r * 2.6), NODECK));
+    for (const b of blds) { if (b.span) continue; const thin = b.prop && Math.min(b.w, b.h) < 14, k = thin ? 0 : (b.low ? 0.5 : 1) * thick(Math.min(b.w, b.h) / 2); each(own, b.x, b.y, Math.hypot(b.w, b.h) / 2 + 56, r => r.A.push(b.x, b.y, Math.cos(b.a || 0), Math.sin(b.a || 0), b.w / 2, b.h / 2, 0, k, b.low ? 0 : tall(b), NODECK)); }
+    for (const d of decks) each(own, d.x, d.y, Math.hypot(d.l, d.w) / 2 + 56, r => r.M.push(d.x, d.y, Math.cos(d.a), Math.sin(d.a), d.l / 2, d.w / 2, 0, d.dark ?? 0.7, 0, d.z));   // (z: how high the deck is, from the sea)
+    for (const l of lamps) each(own, l.x, l.z, l.r || 300, r => r.l.push(l));
+    for (const w of wins) { const up = w[1] - groundH(w[0], w[2]); if (up < 62) { const D = w[6] ? 150 : 74 + up * 0.7; each(own, w[0] + w[3] * D / 2, w[2] + w[4] * D / 2, D * 0.9 + w[5], r => r.w.push(w[0], w[2], w[3], w[4], Math.max(16, w[5]) * (w[6] ? 1.5 : 1.25) * 0.6, D, w[6] ? 0.95 : 0.8 / (1 + up * 0.03), w[6] ? 2 : 1)); } }
   }
-  function blur(d, w, h, r) {   // a box, both ways
-    const n = 2 * r + 1, l = new Uint8Array(Math.max(w, h)); for (let y = 0; y < h; y++) { const o = y * w; let s = 0; for (let x = 0; x < w; x++) l[x] = d[o + x]; for (let k = -r; k <= r; k++) s += l[clamp(k, 0, w - 1)]; for (let x = 0; x < w; x++) { d[o + x] = s / n; s += l[Math.min(w - 1, x + r + 1)] - l[Math.max(0, x - r)]; } }
-    for (let x = 0; x < w; x++) { let s = 0; for (let y = 0; y < h; y++) l[y] = d[y * w + x]; for (let k = -r; k <= r; k++) s += l[clamp(k, 0, h - 1)]; for (let y = 0; y < h; y++) { d[y * w + x] = s / n; s += l[Math.min(h - 1, y + r + 1)] - l[Math.max(0, y - r)]; } }
+  function drop(own) { const o = OWN.get(own); if (!o) return; OWN.delete(own); for (const k of o.keys()) { const b = BIN.get(k); b.delete(own); if (!b.size) BIN.delete(k); dirty.add(k); } }
+  // a lamp's round of light, as far as the first wall in every direction: 64 distances, worked out the first time it's wanted
+  const RAYS = 64, RC = new Float32Array(RAYS + 1), RS = new Float32Array(RAYS + 1); for (let i = 0; i <= RAYS; i++) { RC[i] = Math.cos(i / RAYS * 6.283185); RS[i] = Math.sin(i / RAYS * 6.283185); }
+  function round(l) {
+    const R = l.r || 300, d = new Float32Array(RAYS).fill(R), seen = new Set(), n = Math.ceil(R / 256); l.fan = d;
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const b of world.near(l.x + i * 256, l.z + j * 256)) {
+      if (seen.has(b)) continue; seen.add(b); if (b.low || b.span || b.prop && Math.min(b.w, b.h) < 14 || tall(b) < 41) continue; const dx = b.x - l.x, dz = b.y - l.z, D = Math.hypot(dx, dz), br = Math.hypot(b.w, b.h) / 2; if (D > R + br) continue;
+      const c = Math.cos(b.a || 0), s = Math.sin(b.a || 0), ox = -(dx * c + dz * s), oz = -(-dx * s + dz * c), w = b.w / 2, h = b.h / 2; if (Math.abs(ox) < w && Math.abs(oz) < h) continue;
+      const a0 = Math.atan2(dz, dx) / 6.283185 * RAYS, sp = D > br ? Math.ceil(Math.asin(br / D) / 6.283185 * RAYS) + 1 : RAYS / 2; for (let q = Math.floor(a0 - sp); q <= a0 + sp; q++) {
+        const e = ((q % RAYS) + RAYS) % RAYS, vx = RC[e] * c + RS[e] * s, vz = -RC[e] * s + RS[e] * c, ix = 1 / (Math.abs(vx) < 1e-6 ? 1e-6 : vx), iz = 1 / (Math.abs(vz) < 1e-6 ? 1e-6 : vz), x0 = (-w - ox) * ix, x1 = (w - ox) * ix, z0 = (-h - oz) * iz, z1 = (h - oz) * iz, t = Math.max(Math.min(x0, x1), Math.min(z0, z1)); if (t > 0 && t < Math.min(Math.max(x0, x1), Math.max(z0, z1)) && t + 7 < d[e]) d[e] = t + 7; }
+    }
+    return d;
+  }
+  const target = f => { const t = new THREE.WebGLRenderTarget(MN, MN, { format: f, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false }); t.scissorTest = true; shared(t.texture); return t; }, rMap = target(THREE.RGBAFormat), rTop = target(THREE.RGFormat), tMap = rMap.texture, tTop = rTop.texture;
+  uniforms.tMap.value = tMap; uniforms.tTop.value = tTop;
+  const uT = { value: new THREE.Vector4() }, ST = 10, blend = (e, a) => ({ depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, blendEquation: e, blendEquationAlpha: a });
+  const BV = grow => `attribute vec4 aP, aQ; attribute vec2 aT; uniform vec4 uT; varying vec2 vL, vH, vW; varying vec4 vK; void main() { vH = aQ.xy; vec2 l = position.xy * (aQ.xy + ${grow}); vL = l; vW = aP.xy + vec2(l.x * aP.z - l.y * aP.w, l.x * aP.w + l.y * aP.z); vK = vec4(aQ.zw, aT); gl_Position = vec4((vW - uT.xy) * uT.z * 2.0 - 1.0, 0.0, 1.0); }`, SD = 'varying vec2 vL, vH, vW; varying vec4 vK; float sd() { if (vK.x > 0.5) return length(vL) - vH.x; vec2 q = abs(vL) - vH; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }\n';
+  const topMat = new THREE.ShaderMaterial({ ...blend(THREE.MaxEquation, THREE.MaxEquation), side: THREE.DoubleSide, uniforms: { uT, tLand: { value: tLand } }, vertexShader: BV('0.0'), fragmentShader: SD + `uniform sampler2D tLand; void main() { if (vK.x > 0.5 && sd() > 0.0) discard; gl_FragColor = vec4(vK.z / 306.0, vK.w > ${NODECK + 1}.0 ? (vK.w - texture2D(tLand, (vW - vec2(${X0.toFixed(1)}, ${Z0.toFixed(1)})) * vec2(${1 / LW}, ${1 / LH})).r) / 306.0 : 0.0, 0.0, 1.0); }` });
+  const occMat = a => new THREE.ShaderMaterial({ ...blend(THREE.AddEquation, a), side: THREE.DoubleSide, uniforms: { uT }, vertexShader: BV('54.0'), fragmentShader: SD + 'void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, vK.y * (1.0 - smoothstep(-52.0, 52.0, sd()))); }' });
+  const boxes = cap => { const g = new THREE.InstancedBufferGeometry(), b = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * ST), ST).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aQ', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('aT', new THREE.InterleavedBufferAttribute(b, 2, 8)); return { g, b, cap, n: 0 }; }, gA = boxes(1400), gM = boxes(3000);
+  const LCAP = 24000, gl = new THREE.InterleavedBuffer(new Float32Array(LCAP * 6), 6).setUsage(THREE.DynamicDrawUsage), gL = new THREE.BufferGeometry(); gL.setAttribute('position', new THREE.InterleavedBufferAttribute(gl, 3, 0)); gL.setAttribute('aV', new THREE.InterleavedBufferAttribute(gl, 3, 3));
+  const litMat = new THREE.ShaderMaterial({ ...blend(THREE.AddEquation, THREE.MaxEquation), side: THREE.DoubleSide, uniforms: { uT }, vertexShader: 'attribute vec3 aV; uniform vec4 uT; varying vec4 vK; void main() { vK = vec4(position.z, aV); gl_Position = vec4((position.xy - uT.xy) * uT.z * 2.0 - 1.0, 0.0, 1.0); }', fragmentShader: 'varying vec4 vK; void main() { float s = pow(max(1.0 - dot(vK.xy, vK.xy), 0.0), 2.6) * vK.z; gl_FragColor = vec4(vK.w < 0.5 ? s : 0.0, abs(vK.w - 1.0) < 0.5 ? s : 0.0, vK.w > 1.5 ? s : 0.0, 0.0); }' });
+  const sTop = new THREE.Scene(), sMap = new THREE.Scene(), wcam = new THREE.OrthographicCamera(), clr = new THREE.Color(); { const m = (s, g, k, o) => { const q = new THREE.Mesh(g, k); q.frustumCulled = false; q.renderOrder = o; s.add(q); }; m(sTop, gA.g, topMat, 0); m(sTop, gM.g, topMat, 1); m(sMap, gA.g, occMat(THREE.AddEquation), 0); m(sMap, gM.g, occMat(THREE.MaxEquation), 1); m(sMap, gL, litMat, 2); sTop.matrixWorldAutoUpdate = sMap.matrixWorldAutoUpdate = false; }
+  function tile(i, j) {   // one of them drawn
+    const k = tk(i, j), b = BIN.get(k), s = ((j % WN) + WN) % WN * WN + ((i % WN) + WN) % WN; slot[s] = k; dirty.delete(k); drawn++; let v = 0; gA.n = gM.n = 0; const V = gl.array;
+    if (b) for (const r of b.values()) {
+      for (const [q, l] of [[gA, r.A], [gM, r.M]]) { const n = Math.min(l.length / ST, q.cap - q.n); for (let e = 0, o = q.n * ST; e < n * ST; e++) q.b.array[o + e] = l[e]; q.n += n; }
+      for (const l of r.l) { if (v + RAYS * 3 > LCAP) break; const R = l.r || 300, d = l.fan || round(l), K = l.k || 0.72; for (let e = 0; e < RAYS; e++) { const f = (e + 1) % RAYS, p = d[e], q = d[f]; let o = v * 6; V[o] = l.x; V[o + 1] = l.z; V[o + 2] = V[o + 3] = 0; V[o + 6] = l.x + RC[e] * p; V[o + 7] = l.z + RS[e] * p; V[o + 8] = RC[e] * p / R; V[o + 9] = RS[e] * p / R; V[o + 12] = l.x + RC[f] * q; V[o + 13] = l.z + RS[f] * q; V[o + 14] = RC[f] * q / R; V[o + 15] = RS[f] * q / R; for (let c = 0; c < 3; c++, o += 6) { V[o + 4] = K; V[o + 5] = 0; } v += 3; } }
+      for (let e = 0, l = r.w; e < l.length; e += 8) { if (v + 6 > LCAP) break; const [x, z, nx, nz, h, D, K, ch] = [l[e], l[e + 1], l[e + 2], l[e + 3], l[e + 4], l[e + 5], l[e + 6], l[e + 7]], H = h + D * 0.62; for (const [a, c] of [[-4, -h], [-4, h], [D, H], [-4, -h], [D, H], [D, -H]]) { const o = v++ * 6; V[o] = x + nx * a - nz * c; V[o + 1] = z + nz * a + nx * c; V[o + 2] = a / D; V[o + 3] = c / D / 0.95; V[o + 4] = K; V[o + 5] = ch; } }
+    }
+    for (const [q, n] of [[gA.b, gA.n * ST], [gM.b, gM.n * ST], [gl, v * 6]]) if (n) { q.clearUpdateRanges(); q.addUpdateRange(0, n); q.needsUpdate = true; } gA.g.instanceCount = gA.n; gM.g.instanceCount = gM.n; gL.setDrawRange(0, v); sTop.children[0].visible = sMap.children[0].visible = gA.n > 0; sTop.children[1].visible = sMap.children[1].visible = gM.n > 0; sMap.children[2].visible = v > 0;
+    uT.value.set(i * TILE, j * TILE, 1 / TILE, 0); const X = s % WN * RES, Y = (s / WN | 0) * RES; for (const [t, sc] of [[rTop, sTop], [rMap, sMap]]) { t.viewport.set(X, Y, RES, RES); t.scissor.set(X, Y, RES, RES); renderer.setRenderTarget(t); renderer.clear(true, false, false); renderer.render(sc, wcam); }
+  }
+  // once a frame: whatever has come into reach, or been built or taken away, the nearest first. All of what's round him at once if he has been put down somewhere new
+  function follow(x, z) {
+    if (!done) return; G[48] = x; G[49] = z; let a = null, da = 1e9, b = null, db = 1e9, n = 0, near = null;
+    for (let i = Math.floor((x - 4470) / TILE), I = Math.floor((x + 4470) / TILE); i <= I; i++) for (let j = Math.floor((z - 4470) / TILE), J = Math.floor((z + 4470) / TILE); j <= J; j++) {
+      const k = tk(i, j), old = slot[((j % WN) + WN) % WN * WN + ((i % WN) + WN) % WN] !== k; if (!old && !dirty.has(k)) continue; n++; const d = Math.max(i * TILE - x, x - i * TILE - TILE, j * TILE - z, z - j * TILE - TILE, 0) + (old ? 0 : 900); if (old && d < 1500) (near ||= []).push([i, j]); if (d < da) { b = a; db = da; a = [i, j]; da = d; } else if (d < db) { b = [i, j]; db = d; } }
+    if (!n) { if (dirty.size > 400) dirty.clear(); return; } const was = renderer.getRenderTarget(), auto = renderer.autoClear, al = renderer.getClearAlpha(); renderer.getClearColor(clr); renderer.setClearColor(0, 0); renderer.autoClear = false;
+    if (near) for (const [i, j] of near) tile(i, j); else { tile(...a); if (b && n > 5) tile(...b); }
+    renderer.setRenderTarget(was); renderer.setClearColor(clr, al); renderer.autoClear = auto;
+  }
+  function bake(lamps, wins) {   // the world is built: what's there for good
+    if (done) return; done = true; store('all', { hedges: world.hedges, trees: world.trees, blds: world.buildings, decks: [...(world.decks || []).map(d => ({ x: d.x, y: d.y, a: d.a, l: d.l, w: d.w, z: d.z })), ...(world.bridges?.() || [])], lamps, wins });
   }
 
   // ---------------------------------------------------------------- the far shade: how high the dark reaches at each spot round him, drawn again a strip at a time as the sun goes round
   const FN = 1024, FE = 8400, STRIPS = 24; let strip = 0, fill = false, skip = 0; const far = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(FN, FN, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); shared(t.texture); return t; }), fc = { x: 0, z: 0, X: 1e9, Z: 1e9 }, fdir = new THREE.Vector3(0, 1, 0);
-  const fq = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tLand: { value: tLand }, tTop: { value: tTop }, uB: { value: new THREE.Vector4() }, uC: { value: new THREE.Vector4() }, uS: { value: new THREE.Vector3() } },
+  const fq = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tLand: { value: tLand }, tTop: { value: tTop }, uB: { value: new THREE.Vector4() }, uC: { value: new THREE.Vector4() }, uW: { value: new THREE.Vector2() }, uS: { value: new THREE.Vector3() } },
     vertexShader: 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `varying vec2 vU; uniform sampler2D tLand, tTop; uniform vec4 uB, uC; uniform vec3 uS;
-      void main() { vec2 p = uC.xy + vU * uC.z, s = uS.xy; float t = 13.0, m = -2000.0, at = 0.0; for (int i = 0; i < 40; i++) { vec2 u = (p + s * t - uB.xy) * uB.zw; float h = textureLod(tLand, u, 0.0).r + textureLod(tTop, u, 0.0).r * 306.0 - t * uS.z; if (h > m) { m = h; at = t; } t = t * 1.085 + 6.0; } gl_FragColor = vec4(m, at, 0.0, 1.0); }` })), fcopy = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: far[0].texture } }, vertexShader: fq.material.vertexShader, fragmentShader: 'varying vec2 vU; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, vU); }' }), fs = new THREE.Scene(), fcam = new THREE.OrthographicCamera(); fq.frustumCulled = false; const fmarch = fq.material; fs.add(fq); fs.matrixWorldAutoUpdate = false;
+    fragmentShader: `varying vec2 vU; uniform sampler2D tLand, tTop; uniform vec4 uB, uC; uniform vec2 uW; uniform vec3 uS;
+      void main() { vec2 p = uC.xy + vU * uC.z, s = uS.xy; float t = 13.0, m = -2000.0, at = 0.0; for (int i = 0; i < 40; i++) { vec2 q = p + s * t, w = abs(q - uW); float h = textureLod(tLand, (q - uB.xy) * uB.zw, 0.0).r - t * uS.z; if (max(w.x, w.y) < 4200.0) h += textureLod(tTop, q / 10240.0, 0.0).r * 306.0; if (h > m) { m = h; at = t; } t = t * 1.085 + 6.0; } gl_FragColor = vec4(m, at, 0.0, 1.0); }` })), fcopy = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: far[0].texture } }, vertexShader: fq.material.vertexShader, fragmentShader: 'varying vec2 vU; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, vU); }' }), fs = new THREE.Scene(), fcam = new THREE.OrthographicCamera(); fq.frustumCulled = false; const fmarch = fq.material; fs.add(fq); fs.matrixWorldAutoUpdate = false;
   uniforms.tFar.value = far[1].texture;
-  function farShade(x, z, dir) {   // once a frame
-    if (!done) return;
+  function farShade(x, z, dir, ex = x, ez = z) {   // once a frame. ex, ez: where the eye is, which is what the window goes by
+    if (!done) return; fmarch.uniforms.uW.value.set(ex, ez);
     const u = fmarch.uniforms, all = Math.hypot(x - fc.X, z - fc.Z) > 1500 || !fill || dir.dot(fdir) < 0.9; if (all) strip = 0; else if (G[44] < 1 && (skip = (skip + 1) % 4)) return;   // (low takes its time over it)
     if (strip === 0) { const T = FE / FN * 8; fc.x = Math.round(x / T) * T; fc.z = Math.round(z / T) * T; fdir.copy(dir); const l = Math.hypot(dir.x, dir.z) || 1e-3; u.uB.value.set(X0, Z0, 1 / LW, 1 / LH); u.uC.value.set(fc.x - FE / 2, fc.z - FE / 2, FE, 0); u.uS.value.set(dir.x / l, dir.z / l, dir.y / l); }
     fq.material = fmarch; const t = far[0], auto = renderer.autoClear, was = renderer.getRenderTarget(), h = all ? FN : Math.ceil(FN / STRIPS); renderer.autoClear = false; t.scissorTest = true; t.scissor.set(0, strip * h, FN, h); renderer.setRenderTarget(t); renderer.render(fs, fcam);
@@ -90,14 +124,14 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
   }
 
   // ---------------------------------------------------------------- the shaders' part
-  const PARS = `uniform sampler2D tLand, tMap, tFar, tNoise, tTop;\n${FXLIGHT}\nfloat gxSun = 1.0; float gxCap(float v) { return 0.5 * v / (0.5 + v); }\n`;
+  const PARS = `uniform sampler2D tLand, tMap, tFar, tNoise, tTop;\n#define gxWin(t, p) (texture2D(t, (p) * 9.765625e-5) * gxNear(p))\nfloat gxNear(vec2 p) { vec2 d = abs(p - uGx[12].xy); return 1.0 - smoothstep(3500.0, 4200.0, max(d.x, d.y)); }\n${FXLIGHT}\nfloat gxSun = 1.0; float gxCap(float v) { return 0.5 * v / (0.5 + v); }\n`;
   // the sky as water mirrors it, clouds and all (goes after the wet's own numbers)
   const MIRROR = `
   vec3 gxSky(vec3 d) { float y = max(d.y, 0.0); vec3 c = mix(mix(uWSky[0], uWSky[1], smoothstep(0.0, 0.16, y)), uAir[4].rgb, smoothstep(0.12, 0.85, y)); vec2 p = d.xz / (y + 0.11) * 1.75 + vec2(1.0, 0.4) * uGx[11].w * 2.0;
     float n = texture2D(tNoise, p * 0.052, 1.0).r * 0.62 + texture2D(tNoise, p * 0.171 + 0.37, 1.0).r * 0.29 + 0.045, cl = smoothstep(uGx[11].y, uGx[11].y + mix(0.13, 0.26, uGx[11].z), n) * smoothstep(0.0, 0.1, y); return mix(c, uWSky[2] * (0.78 - 0.3 * uGx[11].z), cl * 0.9) + uWet.w * vec3(0.5, 0.55, 0.7); }`;
   // after the sun and the sky have been added up, before any lamps. wxP: where it is, wxNw: which way it faces
   const LIGHT = `
-  vec2 gxU = (wxP.xz - uGx[0].xy) * uGx[0].zw; float gxH = wxP.y - texture2D(tLand, gxU).r; vec4 gxM = texture2D(tMap, gxU + wxNw.xz * 24.0 * uGx[0].zw);
+  vec2 gxU = (wxP.xz - uGx[0].xy) * uGx[0].zw; float gxH = wxP.y - texture2D(tLand, gxU).r; vec4 gxM = gxWin(tMap, wxP.xz + wxNw.xz * 24.0);
   { float up = max(wxNw.y, 0.0), h = max(gxH, 0.0), ao = gxM.a * 0.8 * exp(-h / 38.0) + (1.0 - up) * 0.34 * exp(-h / 8.0) + max(-wxNw.y, 0.0) * 0.34; ao = min(ao * uGx[1].x, 0.78);
     vec3 a3 = pow(vec3(1.0 - ao), vec3(1.0, 1.05, 1.12)); float sh = 1.0;
     if (uGx[1].w > 0.0) {   // the far shade, where the shadow map doesn't reach
@@ -111,8 +145,9 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
     gxSun = sh; reflectedLight.indirectDiffuse *= a3; reflectedLight.directDiffuse *= sh * (1.0 - ao * 0.4); reflectedLight.directSpecular *= sh; reflectedLight.indirectSpecular *= 1.0 - ao;
   }`;
   const LAMPS = `
-  if (uGx[1].y > 0.0) { float up = 0.36 + 0.64 * max(wxNw.y, 0.0); reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(1.0, 0.53, 0.19) * (gxM.r * gxM.r * 2.9 + gxM.r * 0.45) * uGx[1].y * up * smoothstep(104.0, 34.0, gxH)
-    + vec3(1.0, 0.6, 0.27) * gxM.g * uGx[3].z * up * smoothstep(64.0, 6.0, gxH) + vec3(1.0, 0.74, 0.45) * gxM.b * uGx[3].w * up * smoothstep(84.0, 14.0, gxH)); }
+  if (uGx[1].y > 0.0) { float dk = gxWin(tTop, wxP.xz).g * 306.0, lh = dk > 0.0 && gxH > dk - 6.0 ? abs(gxH - dk) : gxH, up = 0.36 + 0.64 * max(wxNw.y, 0.0), wl = 1.0 - max(wxNw.y, 0.0), lr = (gxM.r * gxM.r * 2.9 + gxM.r * 0.45) * uGx[1].y * up * (1.0 - smoothstep(34.0, 104.0, lh)); lr /= 1.0 + 1.1 * wl * lr;   // (lh: up from the road, on a bridge too. A wall right beside one keeps its own colour)
+    reflectedLight.directDiffuse += diffuseColor.rgb * (mix(vec3(1.0, 0.53, 0.19), vec3(0.95, 0.57, 0.27), wl) * lr
+    + vec3(1.0, 0.6, 0.27) * gxM.g * uGx[3].z * up * (1.0 - smoothstep(6.0, 64.0, lh)) + vec3(1.0, 0.74, 0.45) * gxM.b * uGx[3].w * up * (1.0 - smoothstep(14.0, 84.0, lh))); }
   if (uGx[5].w > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * gxFx(uGx[4], uGx[5].rgb, wxP, wxNw);
   if (uGx[7].w > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * gxFx(uGx[6], uGx[7].rgb, wxP, wxNw);`;
   // the haze: mist that lies in the low ground, thicker the lower it is
@@ -188,5 +223,5 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
   function tick(now) { flick = now; }
   // the passing lights: [x, y, z, reach, r, g, b] or null
   function passing(k, l) { const i = 16 + k * 8; if (!l) { G[i + 7] = 0; return; } G[i] = l.x; G[i + 1] = l.y; G[i + 2] = l.z; G[i + 3] = 1 / l.reach / l.reach; G[i + 4] = l.r; G[i + 5] = l.g; G[i + 6] = l.b; G[i + 7] = 1; }
-  return { gx, G, decks: world.decks, uniforms, PARS, MIRROR, LIGHT, LAMPS, SKY, chunks, bake, farShade, air, tick, passing, tNoise, tWave, tLand, tMap, tTop, X0, Z0, LW, LH, get baked() { return done; } };
+  return { store, drop, follow, get drawn() { return drawn; }, get left() { return dirty.size; }, gx, G, decks: world.decks, uniforms, PARS, MIRROR, LIGHT, LAMPS, SKY, chunks, bake, farShade, air, tick, passing, tNoise, tWave, tLand, tMap, tTop, X0, Z0, LW, LH, get baked() { return done; } };
 }

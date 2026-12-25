@@ -14,7 +14,7 @@
 <title>Grand Theft St Johnston</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#3d6b2e;font-family:system-ui,sans-serif}
-  canvas{display:block;position:fixed;left:0;top:0}
+  canvas{display:block;position:fixed;left:0;top:0} #gl{background:#000}   /* (leaf edges leave the picture a bit see-through, and the green behind it came shining out of every tree in the fog) */
   #hud{pointer-events:none;z-index:2}
   #nogl{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#fff;font:20px system-ui;text-align:center;padding:20px;z-index:9;background:#223}
   .overlay{position:fixed;inset:0;display:flex;
@@ -3277,7 +3277,7 @@ const ultraBare = (x, z) => { if (CAPE) return SHORE.level(x, z) !== null || SHO
 function setUltra(on) {
   if (!on || !ultraReady) { if (ultra && ultra.on) ultra.setOn(false); return; }
   if (ultra) { if (!ultra.on) try { ultra.setOn(true); } catch (e) { ultraFail(e); } return; }
-  ultraLoad = ultraLoad || import('./real/ultra.js').then(m => m.createUltra({ THREE, renderer, scene, atm: WX.ATM, sun, sky, hills, water: CAPE || MD.ISLAND ? null : water, bare: ultraBare, glints: glintGeo ? scene.children.find(o => o.geometry === glintGeo) : null, calm: CALM, THEME, REAL, T, hash, photo, paved, groundH, groundN, roadEdge, roadNear, sideClear, inRiver, buildings, landAt, terrainCol, TH, TNX, TNY, TX0, TY0, TG }))
+  ultraLoad = ultraLoad || import('./real/ultra.js').then(m => m.createUltra({ THREE, renderer, scene, atm: WX.ATM, sun, sky, hills, water: CAPE || MD.ISLAND ? null : [water, ...WATERS], mats: STR && STR.mats, near: (x, y) => PLX.nearBlds(buildings, x, y), waterDist: BIG ? (x, y) => WATER.dist(x, y) : null, bare: ultraBare, glints: glintGeo ? scene.children.find(o => o.geometry === glintGeo) : null, calm: CALM, THEME, REAL, T, hash, photo, paved, groundH, groundN, roadEdge, roadNear, sideClear, inRiver, buildings, landAt, terrainCol, TH, TNX, TNY, TX0, TY0, TG }))
     .then(u => { ultra = u; u.set({ wet: WET, night: NIGHT }); if (QL === 3) setQuality(3); }).catch(e => { ultraLoad = null; ultraFail(e); });
 }
 function ultraFail(e) {
@@ -3361,7 +3361,9 @@ if (REAL) {
   C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', `mix(fogColor, uAir[1].rgb, pow(max(vFogSun, 0.0), 3.0) * 0.75), fogFactor`);
 }
 // the hour and the weather: game/weather.js relights the world as they change
-const WX = WX_MOD.makeWeather({ world: MAP_ID === 'donegal' && REAL ? { TH, TNX, TNY, TX0, TY0, TG, buildings, trees, hedges: hedgeSegs, small: TOUCH, inRiver, decks: PLX.DECKS } : null, tier: () => QL, THREE, scene, renderer, SUN_DIR, HORIZON, hemi, sun, groundH, hash, CALM: matchMedia('(prefers-reduced-motion: reduce)').matches });
+const WX = WX_MOD.makeWeather({ world: MAP_ID === 'donegal' && REAL ? { TH, TNX, TNY, TX0, TY0, TG, buildings, trees, hedges: hedgeSegs, small: TOUCH, inRiver, decks: PLX.DECKS, near: (x, y) => PLX.nearBlds(buildings, x, y),
+  level: (x, y) => BIG && WATER.dist(x, y) < 0 ? WATER.z : 0,
+  bridges: () => { const l = []; for (const b of BIG ? BRIDGES.list : []) for (let i = 1; i < b.r.pts.length; i++) { const p = b.r.pts[i - 1], q = b.r.pts[i], L = Math.hypot(q.x - p.x, q.y - p.y), n = Math.max(1, Math.ceil(L / 80)), a = Math.atan2(q.y - p.y, q.x - p.x); for (let k = 0; k < n; k++) { const u = (k + 0.5) / n, x = p.x + (q.x - p.x) * u, y = p.y + (q.y - p.y) * u, z = BRIDGES.deckH(x, y); if (z > -1e8) l.push({ x, y, a, l: L / n + 6, w: b.w * 2, z, dark: b.over ? 0.7 : 0 }); } } return l; } } : null, tier: () => QL, THREE, scene, renderer, SUN_DIR, HORIZON, hemi, sun, groundH, hash, CALM: matchMedia('(prefers-reduced-motion: reduce)').matches });
 function airNow(a, dt) {   // from game/clock.js, once a frame: a is how things are now (see air() in game/weather.js)
   a.ultra = !!(ultra && ultra.on); WX.air(a, dt); NIGHT = a.dark; if (ultra) ultra.set({ wet: a.wet, night: a.dark });
   if (WET !== a.wet) { WET = a.wet; Object.assign(RULES, wetRules(WET)); } GUST = a.wind;
@@ -3734,7 +3736,7 @@ function skyMaterial(clouds) {
 }
 
 // ---- river Foyle (from OSM)
-var water = null, updateGlints = () => {}, isleTick = null;
+var water = null, WATERS = [], updateGlints = () => {}, isleTick = null;
 if (!MD.ISLAND) {
   // sandy edge along each bank, then the water itself as one polygon between the banks
   const edge = bank => {
@@ -3746,7 +3748,7 @@ if (!MD.ISLAND) {
     return flatGeo(t);
   };
   if (BIG) { const lay = f => { const l = []; for (const q of WATER.polys) if (f(q)) { const sh = new THREE.Shape(), ring = P => { const o = []; for (let i = 0; i < P.length; i += 2) o.push(new THREE.Vector2(P[i], -P[i + 1])); return o; }; sh.setFromPoints(ring(q.P)); for (const h of q.holes) sh.holes.push(new THREE.Path(ring(h))); l.push(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).translate(0, q.z, 0)); } return mergeGeometries(l); };
-    const wm = stdM({ color: '#2f5f80', depthWrite: false, roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55, side: THREE.DoubleSide }); water = addGround(lay(q => !q.z), wm, -14); const up = lay(q => q.z); if (up) addGround(up, wm, -14).position.y = 0.4; }
+    const wm = stdM({ color: '#2f5f80', depthWrite: false, roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55, side: THREE.DoubleSide }); water = addGround(lay(q => !q.z), wm, -14); const up = lay(q => q.z); if (up) { WATERS.push(addGround(up, wm, -14)); WATERS[0].position.y = 0.4; } }
   else {
   for (const bank of RIV_BANKS) addGround(edge(bank), groundMat(THEME.sea ? '#d8cca2' : '#c2b48a', -15), -15);
   const outline = RIV_BANKS[0].concat(RIV_BANKS[1].slice().reverse()).map(p => new THREE.Vector2(p.x, -p.y));
@@ -3952,13 +3954,13 @@ if (!MD.ISLAND) {
       run -= L;
     }
   }
-  if (WX?.ATM) WX.moreLamps(lamps, { T, SIDE, buildings, free, roadEdge, onSide, clear: (x, y) => !inBuilding(x, y, 9) && !signs.some(g => Math.abs(g.x - x) < 30 && Math.abs(g.y - y) < 30) });
+  if (WX?.ATM) WX.moreLamps(lamps, { T, SIDE: NEARBY, buildings, free, roadEdge, onSide, clear: (x, y) => !inBuilding(x, y, 9) && !signs.some(g => Math.abs(g.x - x) < 30 && Math.abs(g.y - y) < 30) });
   const lm = new Mesher(), grey = col('#6d7277'), head = col('#f3f0d8');
   if (REAL) lampInto(lm, col('#8b9094'), col('#5b6064'), head); else { lm.box(0, 2, 0, 7, 4, 7, grey); lm.box(0, 40, 0, 3, 80, 3, grey); lm.box(9, 80, 0, 20, 2.5, 2.5, grey); lm.box(19, 78, 0, 11, 3.5, 6, head); }
   const lampsIM = new THREE.InstancedMesh(lm.geo(), vcMat({ side: THREE.FrontSide }), Math.max(1, lamps.length));
   lamps.forEach(([x, y, a], i) => { M.compose(V.set(x, groundH(x, y), y), Q.setFromEuler(E.set(0, -a, 0)), one); lampsIM.setMatrixAt(i, M); });
   lampsIM.count = lamps.length; lampsIM.castShadow = true; lampsIM.frustumCulled = false; scene.add(lampsIM);   // (after dark they're what you see by: kept on every tier)
-  var STREET = { lampG: lampsIM.geometry, lampM: lampsIM.material };
+  var STREET = { list: lamps, lampG: lampsIM.geometry, lampM: lampsIM.material };
   WX?.setLamps(lamps, REAL ? [18.5, 95.4] : [19, 78]);
   // ESB poles: on the side away from the Foyle, about every 50 m, with three sagging wires between them
   const wires = [];
@@ -4277,7 +4279,7 @@ if (CAPE) CAPE.makeShore({ THREE, scene, T, N, shore: SHORE, groundH, hash, tex:
 // ---- trees (instanced): lumpy broadleaf canopies and layered conifers
 let treeLeaves = null, canopyHi = null, canopyLo = null;
 // the rest of the big map, as he comes to it (the picture of the whole of it, and all the far country, are made here)
-const STR = BIG ? STREAM.makeStream({ THREE, F: MD, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, demH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water: WATER, bridges: BRIDGES, STATIC: { trees, loop: { code: 1, fl: 0, hw: 85, pts: T.concat(T[0]) } }, ...LANDS, HS, VILLAGES, signs, street: STREET, foliage: () => foliage }) : null;
+const STR = BIG ? STREAM.makeStream({ THREE, F: MD, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, demH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water: WATER, bridges: BRIDGES, STATIC: { trees, loop: { code: 1, fl: 0, hw: 85, pts: T.concat(T[0]) } }, ...LANDS, HS, VILLAGES, signs, street: STREET, lamps: STREET.list, foliage: () => foliage }) : null;
 if (BIG) { const m = new Mesher(); BRIDGES.body(m, col, meshH, buildings, onSide); const b = new THREE.Mesh(m.geo(), vcMat({ flatShading: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); b.castShadow = b.receiveShadow = true; b.renderOrder = -48; b.name = 'bridges'; scene.add(b); }
 const treesBy = BIG ? STR.treesBy : () => trees;   // the trees that could be touching anything round about x, y
 if (REAL) {   // the realistic ones: six species, leafy hedges, long grass and weeds on the verges
@@ -5161,7 +5163,7 @@ ROAM = (await import('./game/roam.js')).makeRoam({ gfxNow: () => QL, blood: (x, 
   bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], foliageFar: v => foliage && foliage.setFogEnd(v), sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
   G: { get P() { return particles; }, get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
     clear() { traffic = []; bales = []; potholes = []; particles = []; texts = []; skids = []; raceTime = 0; finishDelay = lateT = 0; TRIAL = null; } } });
-showModeInfo(); WX.link({ sky: skyU, hills: hillU, glint: glintMat.color, bake: bakeSky, water }); WX.built(); newRace(); state = 'title'; showModeInfo(); ultraReady = true; if (QL === 3) setQuality(3);
+showModeInfo(); WX.link({ sky: skyU, hills: hillU, glint: glintMat.color, bake: bakeSky, water: water && [water, ...WATERS] }); WX.built(); newRace(); state = 'title'; showModeInfo(); ultraReady = true; if (QL === 3) setQuality(3);
 // the page was reloaded on the way to somewhere (another map for the next round of the cup, the default weather for an online race): carry on
 { let go = null; try { go = sessionStorage.getItem('dezzie.open'); sessionStorage.removeItem('dezzie.open'); } catch (_) {}
   if (go === 'online') openOnline(); else if (go === 'cuprace') { const n = CUP.next(); if (n && n.map === MAP_ID && n.cond === COND.id) startMode('cup'); else openCup(); } }

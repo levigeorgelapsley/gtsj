@@ -16,7 +16,7 @@ import { createGrass } from './ultra-grass.js';
 const NEAR_EXT = 300, NEAR_MAP = 2048, FAR_MAP = 4096;
 
 export async function createUltra(H) {
-  const { THREE, renderer, scene, sun, sky, water, groundH, calm = false } = H, C = THREE.ShaderChunk, su = sky.material.uniforms, sea = H.THEME.sea, big = sea || H.THEME.mountain;
+  const { THREE, renderer, scene, sun, sky, groundH, calm = false } = H, waters = H.water ? [].concat(H.water) : [], water = waters[0] || null, C = THREE.ShaderChunk, su = sky.material.uniforms, sea = H.THEME.sea, big = sea || H.THEME.mountain;
   let on = false, wet = 0, night = 0, frameNo = 0, seen = null;
   // photo textures for the relief. Cape Town doesn't load them for the other tiers, so ultra does it here
   const photo = H.photo; for (const n of ['tarmac', 'grass', 'paving']) if (!photo[n]) { const t = photo[n] = await new THREE.TextureLoader().loadAsync(new URL(`./tex/${n}.webp`, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }
@@ -49,15 +49,15 @@ export async function createUltra(H) {
   }
 
   // ---- the ground: which layer is what, by the order it is drawn in (see addGround in index.html)
-  const kindOf = (o, m) => { const k = m.userData.order; if (k === undefined) return null; return k === -9 || k === -9.5 ? 'tarmac' : k <= -9.8 && k >= -11.5 ? 'paving' : k === -12 ? 'grass' : k >= -9.4 && k <= -7 ? 'line' : k === -19 ? 'land' : k === -15 ? 'sand' : null; };
-  scene.traverse(o => {
+  const kindOf = (o, m) => { const k = m.userData.order; if (k === undefined) return null; return k === -9 || k === -9.5 || k === -9.7 || k === -9.75 ? 'tarmac' : k <= -9.78 && k >= -11.5 ? 'paving' : k === -12 ? 'grass' : k >= -9.4 && k <= -7 ? 'line' : k <= -18 && k >= -19.5 ? 'land' : k === -15 ? 'sand' : null; };
+  const take = o => {
     if (!o.isMesh) return;
     if (Array.isArray(o.material) && o.renderOrder === 35) { patch(o.material[0], 'field', sh => ground(sh, H.REAL ? 'grass' : 'grassC')); patch(o.material[1], 'field2', sh => ground(sh, 'grassC')); return; }
     const m = o.material; if (!m || Array.isArray(m) || m.userData.dz) return; const k = kindOf(o, m); if (!k) return;
     if ((k === 'tarmac' || k === 'paving') && m.map) patch(m, k, sh => ground(sh, k)); else if (k === 'line' || k === 'paving') patch(m, k, sh => ground(sh, 'line')); else if (k === 'grass') patch(m, k, sh => ground(sh, 'grass'));
     else if (k === 'sand') patch(m, k, sh => ground(sh, 'sand'));
-    else { const c = m.color.getHexString(); if (c === '6f6f72' || c === '8f8b74') patch(m, 'tarmac', sh => ground(sh, 'tarmac')); else if (c !== 'e2d4a4') patch(m, 'grass', sh => ground(sh, 'grass')); else patch(m, 'sand', sh => ground(sh, 'sand')); }
-  });
+    else { const c = m.color.getHexString(); if (['6f6f72', '8f8b74', '8d897e', '7a7a7a', '7c7a72'].includes(c)) patch(m, 'tarmac', sh => ground(sh, 'tarmac')); else if (c !== 'e2d4a4') patch(m, 'grass', sh => ground(sh, 'grass')); else patch(m, 'sand', sh => ground(sh, 'sand')); }
+  }; scene.traverse(take); for (const m of H.mats || []) take({ isMesh: true, material: m });   // (the big map's come and go with the country: game/stream.js has them all, drawn just now or not)
   // relief on the stone and slate photos already on walls and roofs
   const bumped = new Set(); scene.traverse(o => { const m = o.isMesh && !Array.isArray(o.material) && o.material; if (m && m.isMeshLambertMaterial && m.map && (m.map === photo.stone || m.map === photo.slate || m.map === photo.render)) bumped.add(m); });
 
@@ -102,7 +102,7 @@ export async function createUltra(H) {
     sh.vertexShader = 'varying vec3 vWW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWW = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = `varying vec3 vWW; ${SKY_GLSL} ${NOISE} uniform sampler2D zWave, zHeights; uniform vec4 zHBox; uniform float zTime, zChop; uniform vec3 zSunCol;\n` + sh.fragmentShader
       .replace('#include <normal_fragment_maps>', `
-        vec2 p = vWW.xz; float zD = length(vViewPosition), dep = max(-texture2D(zHeights, (p - zHBox.xy) * zHBox.zw).x, 0.0);
+        vec2 p = vWW.xz; float zD = length(vViewPosition), dep = max(vWW.y - 0.4 - texture2D(zHeights, (p - zHBox.xy) * zHBox.zw).x, 0.0);
         // four sizes of wave sliding over each other; the small ones fade with distance, where they'd only shimmer
         vec3 w0 = texture2D(zWave, p / 910.0 + zTime * vec2(0.010, 0.006)).xyz, w1 = texture2D(zWave, p.yx / 347.0 - zTime * vec2(0.017, 0.011)).xyz, w2 = texture2D(zWave, p / 121.0 + zTime * vec2(-0.041, 0.033)).xyz, w3 = texture2D(zWave, p.yx / 43.0 + zTime * vec2(0.07, 0.05)).xyz;
         vec2 sl = (w0.xy * 0.5 + w1.yx * 0.55) * zChop + w2.xy * 0.34 * mix(0.6, 1.0, zChop) * (1.0 - smoothstep(900.0, 3600.0, zD)) + w3.yx * 0.26 * (1.0 - smoothstep(250.0, 1300.0, zD)); sl *= mix(0.16, 0.34, zChop);
@@ -113,7 +113,7 @@ export async function createUltra(H) {
         float fn = zfbm(p / 21.0 + zTime * 0.05), ph = dep * 0.42 + zTime * 0.75 + (w1.z + fn) * 2.2, band = smoothstep(0.72, 0.98, sin(ph)) * smoothstep(17.0, 4.0, dep) * mix(0.35, 1.0, zChop);
         float foam = clamp(band * smoothstep(0.35, 0.62, fn) + smoothstep(3.2 + fn * 2.6 * zChop, 0.2, dep) * smoothstep(0.25, 0.55, fn + 0.1), 0.0, 1.0);
         foam = max(foam, smoothstep(0.62, 0.95, w0.z * 0.5 + w1.z * 0.5 + 0.18 * fn) * smoothstep(0.45, 0.62, zfbm(p / 6.0 - zTime * 0.2)) * smoothstep(3000.0, 1200.0, zD) * step(0.8, zChop) * 0.85);
-        ${H.atm ? 'float zBu = texture2D(tMap, (p - uGx[0].xy) * uGx[0].zw).a; foam = max(foam, smoothstep(0.12, 0.3, zBu) * smoothstep(0.62, 0.42, zBu) * smoothstep(0.42, 0.62, fn) * 0.8);   // (froth round the pier and its boats)' : ''}
+        ${H.atm ? 'float zBu = gxWin(tMap, p).a; foam = max(foam, smoothstep(0.12, 0.3, zBu) * smoothstep(0.62, 0.42, zBu) * smoothstep(0.42, 0.62, fn) * 0.8);   // (froth round the pier and its boats)' : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.9), foam);`)
       .replace('#include <opaque_fragment>', `
         vec3 v = normalize(vViewPosition), rd = inverseTransformDirection(reflect(-v, normal), viewMatrix); rd.y = abs(rd.y) + 0.004; rd = normalize(rd);
@@ -160,7 +160,7 @@ export async function createUltra(H) {
   function setOn(v) {
     if (v === on) return; if (v) { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(s.x, s.y); }   // (throws if the card can't: nothing has been changed yet)
     on = v; for (const m of patched) m.needsUpdate = true; for (const m of bumped) { m.bumpMap = v ? m.map : null; m.bumpScale = 1.6; m.needsUpdate = true; }
-    if (water) water.material = v ? waterNew : waterOld; if (glintMesh) glintMesh.visible = !v; if (seaBase) { seaBase.material = v ? seaNew : seaOld; seaNew.needsUpdate = true; } grass.group.visible = v;
+    for (const w of waters) w.material = v ? waterNew : waterOld; if (glintMesh) glintMesh.visible = !v; if (seaBase) { seaBase.material = v ? seaNew : seaOld; seaNew.needsUpdate = true; } grass.group.visible = v;
     if (v) { scene.add(sun2, sun2.target); sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true; frameNo = 0; seen = null; post.cut(); }
     else { scene.remove(sun2, sun2.target); sun.shadow.autoUpdate = true; if (sun2.shadow.map) { sun2.shadow.map.dispose(); sun2.shadow.map = null; } post.free(); grass.free(); for (const c of cube) c.dispose(); U.zCubeOn.value = 0; face = 0; renderer.setRenderTarget(null); }
   }
@@ -197,7 +197,7 @@ export async function createUltra(H) {
   }
   const beam = new THREE.Color(), sunL2 = () => beam.copy(su.uGlow.value).multiplyScalar(0.55).add(U.zSunCol.value.clone().multiplyScalar(0.12));
   const wb = !water ? null : water.geometry.boundingSphere || (water.geometry.computeBoundingSphere(), water.geometry.boundingSphere), fr = new THREE.Frustum(), pm = new THREE.Matrix4();
-  const waterNear = cam => { if (!wb) return false; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); return cam.position.distanceTo(wb.center) - wb.radius < scene.fog.far && fr.intersectsSphere(wb); };
+  const waterNear = cam => { if (!wb || H.waterDist && H.waterDist(cam.position.x, cam.position.z) > 2600) return false; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); return cam.position.distanceTo(wb.center) - wb.radius < scene.fog.far && fr.intersectsSphere(wb); };
   return {
     get on() { return on; }, setOn, render, set(o) { if (o.wet !== undefined) wet = Math.max(0, Math.min(1, o.wet)); if (o.night !== undefined) night = Math.max(0, Math.min(1, o.night)); if (o.gust !== undefined) grass.gust(o.gust); },
     get wet() { return wet; }, grass, post, sun2, U
@@ -266,7 +266,7 @@ function waveTexture(THREE) {
 }
 // the ground's height over the whole map, for how deep the water is
 function heightTexture(THREE, { TH, TNX, TNY, TX0, TY0, TG }) {
-  const d = new Uint16Array(TNX * TNY); for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(Math.max(-60, Math.min(60, TH[i])));
+  const d = new Uint16Array(TNX * TNY); for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(Math.max(-60, Math.min(900, TH[i])));
   const t = new THREE.DataTexture(d, TNX, TNY, THREE.RedFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 2; t.needsUpdate = true;
   return { tex: t, box: new THREE.Vector4(TX0 - TG / 2, TY0 - TG / 2, 1 / (TNX * TG), 1 / (TNY * TG)) };
 }

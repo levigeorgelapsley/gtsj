@@ -27,7 +27,8 @@ export function createGrass({ THREE, H, U, patch }) {
   // (near: what a whole square knows already, so its points needn't ask: { open: no road for a good way, houses, paved })
   const spot = { k: 0, h: 0, c: null }, ALL = { open: false, houses: buildings, paved: H.paved };
   const inside = (b, x, z) => { const dx = x - b.x, dz = z - b.y, ca = Math.cos(b.a), sa = Math.sin(b.a); return Math.abs(dx * ca + dz * sa) < b.w / 2 + 3 && Math.abs(dz * ca - dx * sa) < b.h / 2 + 3; };
-  function survey(x, z) { const houses = buildings.filter(b => Math.hypot(b.x - x, b.y - z) < CH * 0.71 + (b.w + b.h) * 0.5 + 170); return { open: roadEdge(x, z) > CH * 0.71 + 55, houses, paved: houses.length ? H.paved : [] }; }
+  const yard = (b, x, z) => { const f = b.front; if (!f || !(f.yard > 2)) return false; const dx = x - f.ox, dz = z - f.oz, u = dx * f.tx + dz * f.tz, v = dx * f.nx + dz * f.nz; return u > -3 && u < f.L + 3 && v > -3 && v < f.yard + 6; };   // (the bit of concrete in front)
+  function survey(x, z) { const houses = (H.near ? H.near(x, z) : buildings).filter(b => Math.hypot(b.x - x, b.y - z) < CH * 0.71 + (b.w + b.h) * 0.5 + 170); return { open: roadEdge(x, z) > CH * 0.71 + 55, houses, paved: houses.length ? H.paved : [] }; }
   function look(x, z, near = ALL) {
     const e = near.open ? 100 : roadEdge(x, z), g = groundH(x, z); spot.k = -1; spot.h = 5; spot.c = VERGE;
     if (H.bare && H.bare(x, z)) return spot;
@@ -35,8 +36,8 @@ export function createGrass({ THREE, H, U, patch }) {
     let k = Math.min(9, e - 3.5, sideClear(x, z) - 3), kind = 0;
     if (k > -9 && e < 50) { const r = roadNear(x, z); if (r && T[r.i].vil >= 0) k = Math.min(k, e - 41); }   // (footpaths)
     if (k <= -9) { spot.k = k; return spot; }
-    if (g < 42 && inRiver(x, z, 33)) k = -9; else if (H.atm?.decks?.some(d => { const X = x - d.x, Z = z - d.y; return Math.abs(X * d.ca + Z * d.sa) < d.l / 2 + 4 && Math.abs(Z * d.ca - X * d.sa) < d.w / 2 + 4; })) k = -9; else if (near.houses.some(b => inside(b, x, z))) k = -9; else if (near.paved.some(f => f({ x, y: z }))) k = -9;
-    else { kind = landAt(x, z); if (kind === 4 || kind === 7 || kind === 8) k = -9; }
+    if (g < 42 && inRiver(x, z, 33)) k = -9; else if (H.atm?.decks?.some(d => { const X = x - d.x, Z = z - d.y; return Math.abs(X * d.ca + Z * d.sa) < d.l / 2 + 4 && Math.abs(Z * d.ca - X * d.sa) < d.w / 2 + 4; })) k = -9; else if (near.houses.some(b => inside(b, x, z) || yard(b, x, z))) k = -9; else if (near.paved.some(f => f({ x, y: z }))) k = -9;
+    else { kind = landAt(x, z); if (kind === 4 || kind === 7 || kind === 8 || kind === 12 || kind === 13 || kind === 15) k = -9; }
     spot.k = k; if (k < -8) return spot;
     const vg = e < 13 + 16 * hash(Math.floor(x / 14), Math.floor(z / 14) + 5);   // (the mown strip's edge, not a ruled line)
     if (vg) spot.c = VERGE; else if (kind) { spot.c = REAL ? kind === 3 ? WOOD : LAWN : lin(LU[kind] || '#8a9a6a').map(v => v * 0.86); } else spot.c = field(x, z);
