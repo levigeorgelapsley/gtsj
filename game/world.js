@@ -202,10 +202,10 @@ export function makeWorld(R) {
   function draw(dt) {   // hats, umbrellas and whatever's in their hands
     props.wearBegin(); const wet = umb > 0.45;
     for (const p of all) {
-      const w = p.w; if (p.gone || !(w.hat || w.held || wet && w.brolly)) continue; const d = Math.hypot(p.x - hero.x, p.y - hero.y); if (d > 1500) continue; const up = p.state === 'walk', low = w.pose === 'cower' ? 0.58 : w.pose === 'sit' ? 0.72 : 1; if (!up) continue;
+      const w = p.w; p.umb = false; if (p.gone || !(w.hat || w.held || wet && w.brolly)) continue; const d = Math.hypot(p.x - hero.x, p.y - hero.y); if (d > 1500) continue; const up = p.state === 'walk', low = w.pose === 'cower' ? 0.58 : w.pose === 'sit' ? 0.72 : 1; if (!up) continue;
       const gy = groundH(p.x, p.y) + (p.z || 0), y = w.yaw, c = Math.cos(y), s = Math.sin(y), run = p.flee > 0 || w.foe ? 1 : 0, lean = p.kind === 'granny' ? 4.5 : 0.8 + run * 2.5; w.top ||= tall(p, w.i);
       if (w.hat) props.wear(w.hat, p.x + c * lean, gy + w.top * low - (p.kind === 'granny' ? 1.6 : 0.2) - run * 0.6 + (p.jump > 0 ? Math.sin(p.jump / 0.6 * Math.PI) * 11 : 0), p.y + s * lean, y, w.hatC, -0.04 - run * 0.15, E.creatures?.boneOf?.(p, 'HEAD', HM));
-      if (wet && w.brolly && !run && !w.held && low === 1 && !w.sc?.keep) props.wear('brolly', p.x + c * 3 - s * 4, gy + w.top - 4, p.y + s * 3 + c * 4, y, w.brolly, -0.08);
+      if (wet && w.brolly && !run && !w.held && low === 1 && !w.pose && !E.creatures?.wardrobeOf?.(p)?.prop && !w.sc?.keep) { p.umb = true; const q = E.creatures?.gripOf && R.moves?.hand?.(p, hv), k = q && Number.isFinite(q.x); props.wear('brolly', k ? q.x : p.x + c * 3 - s * 4, k ? q.y + 0.5 : gy + w.top - 4, k ? q.z : p.y + s * 3 + c * 4, y, w.brolly, -0.08); }
       if (w.held && d < 700) { const q = R.moves?.hand?.(p, hv); let X, H, Z; if (q && Number.isFinite(q.x)) { X = q.x; H = q.y; Z = q.z; } else { const f = w.held === 'phone' ? 6 : 4; X = p.x + c * f - s * 4; H = gy + w.top * (w.held === 'phone' ? 0.8 : w.held === 'pint' || w.held === 'chips' ? 0.62 : 0.4) * low; Z = p.y + s * f + c * 4; } if (w.held === 'shovel') { X = p.x + c * 10; Z = p.y + s * 10; H = gy + (w.dig ? Math.max(0, Math.sin(t * 2.6 + w.i)) * 7 : 0); } props.wear(w.held, X, H, Z, y, w.heldC || '#7a3a2a', w.held === 'shovel' ? (w.dig ? 0.5 : 0.12) : 0); }
     }
     props.wearEnd(); W.scenes.draw(dt); W.events.draw(dt); W.crews.draw?.(dt); aid.draw();

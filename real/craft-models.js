@@ -46,7 +46,7 @@ export function makeCraft(THREE, T) {
   const rail = (K, L, B, G, y, r, c, o, n = 12) => { for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = -1 + 2 * i / n, b = -1 + 2 * (i + 1) / n; K.put(bar([a * L / 2, G(a) + y, s * B(a)], [b * L / 2, G(b) + y, s * B(b)], r, r, 6), c, o); } };
   // somebody sitting where ye can see all of them
   function sitter(K, who, x, y, z, k = 1.3, wh = [6, 3], knee = 5) {
-    if (!who) return; if (who.empty) { const P = (a, b, c) => [x + a * k, y + b * k, z + c * k]; K.sat = { hip: P(-0.6, 0.5, 0), a0: 0, a1: 0.12, hand: P(wh[0] - 0.4, wh[1] + 0.2, 1.9), handL: P(wh[0] - 0.4, wh[1] + 0.2, -1.9), foot: P(knee + 0.9, -5.4, 2), footL: P(knee + 0.9, -5.4, -2), knee: 0.15, piv: [0, 0], turn: 0 }; return; }
+    if (!who) return; if (who.empty) { const P = (a, b, c) => [x + a * k, y + b * k, z + c * k]; K.sat = { hip: P(-0.6, 0.5, 0), a0: 0, a1: 0.12, hand: wh[0] < 0 ? P(knee - 0.8, 2, 2.2) : P(wh[0] - 0.4, wh[1] + 0.2, 1.9), handL: wh[0] < 0 ? P(wh[0] - 1.8, wh[1] - 1, -1.4) : P(wh[0] - 0.4, wh[1] + 0.2, -1.9), foot: P(knee + 0.9, -5.4, 2), footL: P(knee + 0.9, -5.4, -2), knee: 0.15, piv: [0, 0], turn: 0 }; return; }
     const Q = new Kit(); person(Q, 0, 0, 0, Object.assign({ wheel: wh, nowheel: true }, who));
     for (const s of [-1, 1]) { Q.put(bar([-0.6, 0.4, s * 1.7], [knee, 0.9, s * 2], 1.35, 1.1, 7), '#3b4046', { g: 0.05 }); Q.put(bar([knee, 0.9, s * 2], [knee + 0.7, -5, s * 2], 1.05, 0.8, 7), '#3b4046', { g: 0.05 }); Q.put(place(rbox(3, 1.3, 1.6, 0.5), knee + 1.5, -5.4, s * 2), '#1b1a19', { g: 0.3 }); }
     for (let i = 0; i < Q.p.length; i += 3) { K.p.push(Q.p[i] * k + x, Q.p[i + 1] * k + y, Q.p[i + 2] * k + z); K.n.push(Q.n[i], Q.n[i + 1], Q.n[i + 2]); } K.t.push(...Q.t); K.c.push(...Q.c); K.m.push(...Q.m);
@@ -85,6 +85,7 @@ export function makeCraft(THREE, T) {
       for (let i = 0; i < 9; i++) s(place(ball(8, 5), -56 + (i % 3) * 5, 10 + (i % 2) * 2, -8 + i * 1.1, 0, i, 0, 4.4, 2.2, 3.4), i % 2 ? '#2f8f86' : '#36746c'); s(place(ball(10, 8), -56, 14, -12, 0, 0, 0, 3, 3, 3), '#ff7a1a', { g: 0.9 });
       for (const [x, z] of [[-34, 1], [4, 1], [34, 1], [-14, -1], [24, -1]]) s(place(new THREE.TorusGeometry(4, 1.6, 7, 16), x, 6.5, z * (b(x / 65) + 1.4)), '#17181a');
       B.both('patience', 36, 5, 26, 17, 21.6); B.add('patience', 30, 4.2, -65.4, 10, 0, -PI / 2);
+      if (who) { s(place(rbox(9, 7.6, 10, 0.6), -9.4, 11.8, -5), '#e0662a'); s(place(box(9.2, 1, 10.2), -9.4, 12.6, -5), '#a8481a'); s(place(new THREE.TorusGeometry(3.6, 0.4, 6, 20), -2.4, 23.4, -5, 0, PI / 2), '#5a3a20', { g: 0.6 }); for (let i = 0; i < 3; i++) s(place(box(0.5, 9, 0.5), -2.4, 23.4, -5, i * PI / 3), '#5a3a20'); }   // (the helm's out the back: ye can smoke at it)
       if (who) sitter(K, who, -8, 16.5, -5, 1.4, [5, 5], 4.6); return {};
     },
     speedboat(K, B, who) {   // white, orange, and nowhere near paid for
