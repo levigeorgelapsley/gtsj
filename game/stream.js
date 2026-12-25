@@ -6,6 +6,9 @@
 //   makeBridges()   decks to drive over, with the river still going by below
 //   makeStream()    trees, chunks and the far country. See each one
 // The racing circuit and what hangs off it (game/places.js) are still built whole at the start, in index.html, as they were.
+import { makeFields, CROP } from './fields.js';
+import { makeGrowth } from './growth.js';
+import { makeGrime } from './grime.js';
 export const INSIDE = 90000;   // further east than anywhere: where the insides of buildings are kept (game/interiors.js)
 const S = 7.5, PI = Math.PI, NONE = [];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
@@ -158,8 +161,9 @@ function soften(c, k = 0.55) { const h = c.length === 4 ? [...c.slice(1)].map(v 
 
 // ---------------------------------------------------------------- the rest of it. c: what index.html draws with
 export function makeStream(c) {
-  const { THREE, F, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water, bridges, STATIC, fieldCol, furrow, tmats, depthM, HS, VILLAGES, demH, signs } = c;
+  const { THREE, F, scene, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, buildings, groundH, meshH, normAt, clipPoly, drape, groundMat, realGround, once, gOrd, Mesher, col, vcMat, stdM, photo, grassTex, asphaltTex, wallBuilder, housesInTurn, roadEdge, sideClear, onSide, inRiver, inBuilding, landAt, inPoly, PLX, WX, water, bridges, STATIC, depthM, HS, VILLAGES, demH, signs } = c;
   const NX = Math.ceil((TNX - 1) / 32), NY = Math.ceil((TNY - 1) / 32), key = (x, y) => clamp(Math.floor((x - TX0) / CHUNK), 0, NX - 1) * 256 + clamp(Math.floor((y - TY0) / CHUNK), 0, NY - 1), FL = F.FLAG;
+  const FLD = makeFields({ THREE, F, S, HS, TH, TNX, TNY, TG, TX0, TY0, SIDE, LANDUSE, VILLAGES, water, hash, STATIC, photo, photoLo: c.photoLo, once, gOrd, hedges: c.hedges, NX, NY, CHUNK, landAt, ROUND: FL.ROUND }), fieldM = FLD.material(false);   // (what grows where: game/fields.js)
   // ---- what's in each chunk
   const BY = new Map(), bin = k => { let b = BY.get(k); if (!b) BY.set(k, b = { road: [], ends: [], land: [], bld: [], line: [], lamp: [], pole: [], pylon: [], wire: [], bit: [], bus: [], stop: [], mast: [], brook: [], cross: [], gate: [], name: [], foot: [], mark: [] }); return b; }, put = (kind, x, y, o) => bin(key(x, y))[kind].push(o);
   const NODE = new Map(); F.ROADS.forEach((r, i) => { for (const e of [5, 6]) { const l = NODE.get(r[e]) || []; l.push(SIDE[i]); NODE.set(r[e], l); } });
@@ -200,9 +204,7 @@ export function makeStream(c) {
     const solo = SOLO.get(k); if (solo) for (let i = 0; i < solo.length; i += 2) add(solo[i], solo[i + 1], 20 + H(i, 1) * 18, 0.4, 14);
     for (const s of b.line) if (s.t === 3) { const L = Math.hypot(s.bx - s.ax, s.by - s.ay), n = Math.max(1, Math.round(L / 80)); for (let i = 0; i < n; i++) { const u = (i + H(i, s.ax | 0) * 0.5) / n; add(lerp(s.ax, s.bx, u), lerp(s.ay, s.by, u), 22 + H(i, s.ay | 0) * 16, 0.5, 20); } }
     for (const a of b.land) if (a.kind === 3 || a.kind === 11 || a.kind === 16) { const st = a.kind === 3 ? 118 : a.kind === 11 ? 230 : 380, bx = a.box; for (let i = Math.floor(Math.max(bx[0], x0) / st); i <= Math.min(bx[2], x0 + CHUNK) / st; i++) for (let j = Math.floor(Math.max(bx[1], y0) / st); j <= Math.min(bx[3], y0 + CHUNK) / st; j++) { const x = (i + hash(i, j) * 0.9) * st, y = (j + hash(j, i + 9) * 0.9) * st; if (inPoly(x, y, a.pts)) add(x, y, a.kind === 11 ? 12 + hash(i, j + 3) * 12 : 24 + hash(i, j + 3) * 20, 0.5); } }
-    for (let i = 0; i < 15; i++) {   // hedgerow trees, on the field lines
-      const across = H(i, 11) < 0.5, u = H(i, 12) * CHUNK, v = Math.floor(H(i, 13) * 4) * 640 + (H(i, 14) - 0.5) * 16, x = x0 + (across ? u : v), y = y0 + (across ? v : u), g = landAt(x, y); if (g && g !== 2 && g !== 10) continue; add(x, y, 22 + H(i, 15) * 20, 0.8, 80);
-    }
+    FLD.segs(k).forEach((s, i) => { if (s.t !== 1 && s.t !== 3 || s.g || H(i, 11) > (s.thin ? 0.3 : 0.07 + 0.24 * ((s.id * 7.7) % 1) ** 2)) return; const u = H(i, 12); add(lerp(s.ax, s.bx, u), lerp(s.ay, s.by, u), (s.thin ? 14 : 20) + H(i, 15) * 20, 0.8, 80); });   // hedgerow trees, on the field lines
     for (const e of b.road) if (e.r.code <= 3 && !e.r.foot && !(e.r.fl & 16) && H(e.i + e.t0, e.r.pts.length) < 0.5) { const a = e.r.pts[e.i], q = e.r.pts[e.i + 1], u = lerp(e.t0, e.t1, H(e.i, 21)), sd = H(e.i, 22) < 0.5 ? -1 : 1, r = 22 + H(e.i, 23) * 18, o = (e.r.hw + 40 + r * 0.6) * sd; add(lerp(a.x, q.x, u) + e.r.mx[e.i] * o, lerp(a.y, q.y, u) + e.r.my[e.i] * o, r, 0.8, 70); }
     return l;
   }
@@ -225,6 +227,8 @@ export function makeStream(c) {
   const solid = vcMat({ flatShading: true, roughness: 0.9 }), glassM = stdM({ color: '#cfe3df', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), wireM = c.STREET?.wireM || wireMat(THREE);
   const { lampG, lampM, poleG, poleM } = c.street, kit = makeKit(THREE, Mesher, col, vcMat, stdM);
   const blocked = [1, 4, 5, 6, 7, 12, 13, 15, 16], fence = (x, y) => roadEdge(x, y) > 70 && !zone(x, y, 20) && !inRiver(x, y, 45) && !inBuilding(x, y, 20) && sideClear(x, y) > 25 && !blocked.includes(landAt(x, y));
+  const GRIME = makeGrime({ THREE, hash, groundH, clipPoly, TX0, TY0, TG, onSide, roadEdge, inBuilding, sideClear, LOOP: STATIC.loop, HARD: [4, 7, 12, 13, 15], FL, Mesher, col, CHUNK, key });   // (wear and tear: game/grime.js)
+  const GRASSY = [1, 2, 3, 5, 10, 11, 14, 16];
   const chunks = new Map(), LOW = new Map(), LC = 160;
   function lowPut(q, own) { const n = Math.max(1, Math.ceil(Math.hypot(q.bx - q.ax, q.by - q.ay) / 80)); let last = null; for (let k = 0; k <= n; k++) { const i = Math.floor(lerp(q.ax, q.bx, k / n) / LC) * 8192 + Math.floor(lerp(q.ay, q.by, k / n) / LC); if (i === last) continue; last = i; let l = LOW.get(i); if (!l) LOW.set(i, l = []); if (!l.includes(q)) { l.push(q); if (own) own.push(i); } } }
 
@@ -232,21 +236,16 @@ export function makeStream(c) {
     const cx = k >> 8, cy = k & 255, x0 = TX0 + cx * CHUNK, y0 = TY0 + cy * CHUNK, x1 = x0 + CHUNK, y1 = y0 + CHUNK, b = bin(k), G = C.g;
     const mesh = (g, m, o, cast) => { if (!g.boundingSphere) g.computeBoundingSphere(); const q = new THREE.Mesh(g, m); q.renderOrder = o || 0; q.receiveShadow = true; q.castShadow = !!cast; q.matrixAutoUpdate = false; G.add(q); return q; };
     function* lay(n, tris) { if (tris.length) mesh(yield* drape(tris, 0.5), mats[n].m, mats[n].o); }
-    // the fields
-    { const pos = [], nrm = [], cl = [], uv = [], idx = [[], []], nn = [0, 1, 0], fx0 = cx * 4, fy0 = cy * 4, FX = (TNX - 1) / 8, FY = (TNY - 1) / 8;
-      for (let fy = fy0; fy < Math.min(FY, fy0 + 4); fy++) for (let fx = fx0; fx < Math.min(FX, fx0 + 4); fx++) {
-        const gx = Math.round(TX0 / 640) + fx, gy = Math.round(TY0 / 640) + fy, f = fieldCol(gx, gy), base = pos.length / 3;
-        for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) { const ni = fx * 8 + i, nj = fy * 8 + j, x = TX0 + ni * TG, z = TY0 + nj * TG; normAt(ni, nj, nn); pos.push(x, TH[nj * TNX + ni], z); nrm.push(nn[0], nn[1], nn[2]); cl.push(f.r, f.g, f.b); uv.push(x / 320, z / 320); }
-        const L = idx[furrow(gx, gy) ? 1 : 0]; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const a = base + j * 9 + i; L.push(a, a + 10, a + 1, a, a + 9, a + 10); }
-        // (a skirt round the edge of the chunk, so ye never see daylight between it and the coarse land beyond)
-        const skirt = (a, q, flip) => { const n = pos.length / 3; for (const v of [a, q]) { pos.push(pos[v * 3], pos[v * 3 + 1] - 70, pos[v * 3 + 2]); nrm.push(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]); cl.push(f.r, f.g, f.b); uv.push(uv[v * 2], uv[v * 2 + 1]); } if (flip) idx[0].push(a, n, q, q, n, n + 1); else idx[0].push(a, q, n, q, n + 1, n); };
-        for (let i = 0; i < 8; i++) { if (fy === fy0) skirt(base + i, base + i + 1, false); if (fy === fy0 + 3) skirt(base + 72 + i, base + 73 + i, true); if (fx === fx0) skirt(base + i * 9, base + i * 9 + 9, true); if (fx === fx0 + 3) skirt(base + i * 9 + 8, base + i * 9 + 17, false); }
-      }
-      const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', pos, 3], ['normal', nrm, 3], ['color', cl, 3], ['uv', uv, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); g.setIndex(idx.flat()); g.addGroup(0, idx[0].length, 0); if (idx[1].length) g.addGroup(idx[0].length, idx[1].length, 1);
-      mesh(g, tmats, gOrd(-25)); mesh(g, depthM, -50).receiveShadow = false; }
+    // the fields: one sheet of ground (game/fields.js colours it), with a skirt round it so ye never see daylight between it and the coarse land beyond
+    { const n = 32, v = n + 1, tot = v * v + 4 * v, pos = new Float32Array(tot * 3), nrm = new Float32Array(tot * 3), idx = [], nn = [0, 1, 0], at = (i, j) => j * v + i; let q = v * v;
+      const set = (k, i, j, dn) => { const ni = Math.min(TNX - 1, cx * 32 + i), nj = Math.min(TNY - 1, cy * 32 + j); normAt(ni, nj, nn); pos[k * 3] = TX0 + ni * TG; pos[k * 3 + 1] = TH[nj * TNX + ni] - dn; pos[k * 3 + 2] = TY0 + nj * TG; nrm.set(nn, k * 3); };
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { set(at(i, j), i, j, 0); if (i < n && j < n) { const a = at(i, j); idx.push(a, a + v + 1, a + 1, a, a + v, a + v + 1); } }
+      for (const [f, flip] of [[i => [i, 0], 0], [i => [i, n], 1], [i => [0, i], 1], [i => [n, i], 0]]) { for (let i = 0; i <= n; i++) { const [a, b] = f(i); set(q + i, a, b, 70); if (i < n) { const [e, g] = f(i + 1), A = at(a, b), B = at(e, g); if (flip) idx.push(A, q + i, B, B, q + i, q + i + 1); else idx.push(A, B, q + i, B, q + i + 1, q + i); } } q += v; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setIndex(idx);
+      mesh(g, fieldM, gOrd(-25)); mesh(g, depthM, -50).receiveShadow = false; }
     yield;
     // woods, yards, pitches: cut to the chunk, then laid on the ground
-    { const kinds = {}; for (const l of b.land) {
+    { const kinds = {}; for (const l of b.land) { if (GRASSY.includes(l.kind)) continue;   // (grass, woods and moor are the ground's own: game/fields.js)
         if (!l.tri) { const v = l.pts.map(p => new THREE.Vector2(p[0], p[1])); l.tri = []; for (const t of THREE.ShapeUtils.triangulateShape(v, [])) for (const i of t) l.tri.push(v[i].x, v[i].y); yield; }
         const t = l.tri, out = kinds[l.kind] ||= []; for (let i = 0; i < t.length; i += 6) { if (Math.max(t[i], t[i + 2], t[i + 4]) < x0 || Math.min(t[i], t[i + 2], t[i + 4]) > x1 || Math.max(t[i + 1], t[i + 3], t[i + 5]) < y0 || Math.min(t[i + 1], t[i + 3], t[i + 5]) > y1) continue;
           let p = [t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5]]; for (const f of [x => x - x0, x => x1 - x, (x, y) => y - y0, (x, y) => y1 - y]) { p = clipPoly(p, f); if (p.length < 6) break; } for (let q = 2; q + 3 < p.length; q += 2) out.push(p[0], 0, p[1], p[q], 0, p[q + 1], p[q + 2], 0, p[q + 3]); }
@@ -261,19 +260,21 @@ export function makeStream(c) {
     // houses
     yield* houses(b, G, mesh, lay);
     // hedges: the ones on the map, round the fields, and along the roads
-    const hedge = [], verge = [], walls = wallBuilder({ THREE, hash, tex: photo.stone }), fm = new Mesher(), low = q => { q.own = k; lowPut(q, C.low); }; let wn = 0, rn = 0;
+    const hedge = [], verge = [], gates = [], walls = wallBuilder({ THREE, hash, tex: photo.stone }), fm = new Mesher(), low = q => { q.own = k; lowPut(q, C.low); }; let wn = 0, rn = 0;
     const wall = (ax, ay, bx, by, run) => { const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L; walls.add((s, h, o) => { const x = ax + ux * s - uy * o, z = ay + uy * s + ux * o; return [x, h + groundH(x, z) - 1.5, z]; }, L, run, 7000 + Math.round(run), true); wn++; low({ ax, ay, bx, by, h: 16, w: 9 }); };
     const rails = (ax, ay, bx, by, wire) => { const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 40)), pc = col('#7b6a54'), y = u => groundH(lerp(ax, bx, u), lerp(ay, by, u)); for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n, X = lerp(ax, bx, u), Y = lerp(ay, by, u), Z = lerp(ax, bx, v), W = lerp(ay, by, v), h = y(u), g = y(v); fm.box(X, h + 6, Y, 2.4, 15, 2.4, pc); for (const r of wire ? [6, 11] : [4, 8, 12]) { const t = wire ? 0.3 : 1; fm.quad([X, h + r, Y], [Z, g + r, W], [Z, g + r + t, W], [X, h + r + t, Y], wire ? col('#8c9094') : pc); } } low({ ax, ay, bx, by, h: 13, w: 3 }); };
     const sprout = (ax, ay, bx, by, kind, u, det) => hedge.push({ ax, ay, bx, by, kind, u, det });
     for (const s of b.line) { if (++rn % 16 === 0) yield; if (s.t > 2) continue; const L = Math.hypot(s.bx - s.ax, s.by - s.ay), n = Math.max(1, Math.round(L / 80)); for (let i = 0; i < n; i++) { const ax = lerp(s.ax, s.bx, i / n), ay = lerp(s.ay, s.by, i / n), bx = lerp(s.ax, s.bx, (i + 1) / n), by = lerp(s.ay, s.by, (i + 1) / n), mx = (ax + bx) / 2, my = (ay + by) / 2; if (roadEdge(mx, my) < 45 || sideClear(mx, my) < 9 || inBuilding(mx, my, 6) || inRiver(mx, my, 8)) continue; if (s.t === 1) sprout(ax, ay, bx, by, 'field', i * 80, sideClear(mx, my) < 500); else if (s.t === 0) wall(ax, ay, bx, by, i * 80); else rails(ax, ay, bx, by, true); } }
-    for (let fx = 0; fx < 4; fx++) for (let fy = 0; fy < 4; fy++) { const gx = x0 + fx * 640, gy = y0 + fy * 640; for (const [bx, by] of [[gx + 640, gy], [gx, gy + 640]]) { let was = fence(gx, gy); for (let s = 0; s < 8; s++) { const ax = lerp(gx, bx, s / 8), ay = lerp(gy, by, s / 8), qx = lerp(gx, bx, (s + 1) / 8), qy = lerp(gy, by, (s + 1) / 8), ok = fence(qx, qy); if (was && ok && fence((ax + qx) / 2, (ay + qy) / 2)) sprout(ax, ay, qx, qy, 'field', s * 80, sideClear(ax, ay) < 400); was = ok; } } yield; }
+    for (const s of FLD.segs(k)) { if (++rn % 24 === 0) yield; if (s.thin || !fence(s.ax, s.ay) || !fence(s.bx, s.by) || !fence((s.ax + s.bx) / 2, (s.ay + s.by) / 2)) continue; if (s.g) { gates.push(s); continue; } if (s.t === 1) sprout(s.ax, s.ay, s.bx, s.by, 'field', s.u, sideClear(s.ax, s.ay) < 500); else if (s.t === 0) wall(s.ax, s.ay, s.bx, s.by, s.u); else if (s.t === 2) rails(s.ax, s.ay, s.bx, s.by, true); }
     for (const e of b.road) { const r = e.r; if (r.foot || r.bridge || r.code > 3 || r.fl & (16 | FL.ROUND)) continue; const a = r.pts[e.i], q = r.pts[e.i + 1], len = e.L * (e.t1 - e.t0), n = Math.max(1, Math.round(len / 64)); if (++rn % 6 === 0) yield;
       for (const sd of [-1, 1]) { const o = (r.hw + 36) * sd, P = u => { const f = u; return [lerp(a.x + r.mx[e.i] * o, q.x + r.mx[e.i + 1] * o, f), lerp(a.y + r.my[e.i] * o, q.y + r.my[e.i + 1] * o, f)]; };
         for (let i = 0; i < n; i++) { const [ax, ay] = P(lerp(e.t0, e.t1, i / n)), [bx, by] = P(lerp(e.t0, e.t1, (i + 1) / n)), mx = (ax + bx) / 2, my = (ay + by) / 2, run = e.run + e.L * lerp(e.t0, e.t1, i / n), z = hash(Math.floor(run / 420) + r.pts.length * 3, sd + 5);
           if (z > 0.86 || roadEdge(mx, my) < 60 || sideClear(ax, ay) < 24 || sideClear(bx, by) < 24 || inBuilding(mx, my, 24) || inRiver(mx, my, 60) || zone(mx, my, 10)) continue; const g = landAt(mx, my); if (g > 3 && g !== 10 && g !== 11 && g !== 14) continue;
           if (z < 0.14) wall(ax, ay, bx, by, run); else if (z < 0.2) rails(ax, ay, bx, by, false); else sprout(ax, ay, bx, by, 'road', run);
           if (hash(run | 0, sd + 31) < 0.4) verge.push({ x: mx - r.mx[e.i] * sd * (10 + hash(run | 0, 3) * 16), y: my - r.my[e.i] * sd * (10 + hash(run | 0, 3) * 16) }); } } }
+    for (const s of gates) { if (s.g !== 1) continue; const L = Math.hypot(s.bx - s.ax, s.by - s.ay), ux = (s.bx - s.ax) / L, uy = (s.by - s.ay) / L, g0 = groundH(s.ax, s.ay), g1 = groundH(s.bx, s.by), P = (u, h, o) => [s.ax + ux * u - uy * o, lerp(g0, g1, u / L) + h, s.ay + uy * u + ux * o], gc = col('#a9afb3'), pc = col('#6d6050'); fm.xf = v => P(v[0], v[1], v[2]); fm.box(3, 11, 0, 5, 26, 5, pc); fm.box(L - 3, 11, 0, 5, 26, 5, pc); for (let i = 0; i < 6; i++) fm.box(L / 2, 4 + i * 3.1, 0, L - 11, 0.9, 0.9, gc); for (const u of [6, L / 2, L - 6]) fm.box(u, 11.5, 0, 1, 16.5, 1, gc); fm.xf = null; low({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, h: 20, w: 5, gate: true }); }
     if (wn) for (const w of walls.meshes()) { w.matrixAutoUpdate = false; w.receiveShadow = true; G.add(w); } if (fm.p.length) mesh(fm.geo(), solid, 0, false); yield;
+    { const ys = []; for (const h of b.bld) { const f = h.front; if (h.church || h.odd || !(f.yard > 12)) continue; for (const u of [0, f.L]) ys.push([f.ox + f.tx * u, f.oz + f.tz * u, f.ox + f.tx * u + f.nx * f.yard, f.oz + f.tz * u + f.nz * f.yard]); } const g = yield* GRIME.chunk(b, k, { gates, trees: cell(k), yards: ys }); if (g.decals) mesh(g.decals, GRIME.material(), -9); if (g.kerbs) mesh(g.kerbs, solid, 0); }
     for (const h of hedge) low({ ax: h.ax, ay: h.ay, bx: h.bx, by: h.by, h: h.kind === 'field' ? 17 : 22, w: h.kind === 'field' ? 11 : 14, leafy: true });
     if (c.foliage()) yield* c.foliage().addHedges(hedge, verge, k); yield;
     // lamps, poles, wires and the bits and pieces
@@ -367,8 +368,12 @@ export function makeStream(c) {
   function plan(x, y) { queue.length = 0; const n = Math.ceil(R1 / CHUNK) + 1, cx = Math.floor((x - TX0) / CHUNK), cy = Math.floor((y - TY0) / CHUNK); for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) { if (i < 0 || j < 0 || i >= NX || j >= NY) continue; const k = i * 256 + j, d = gap(k, x, y); if (d < R1 && !chunks.get(k)?.ready && now?.k !== k) queue.push([d, k]); } queue.sort((a, b) => b[0] - a[0]); }
   function trees(x, y, all) { const f = c.foliage(); if (!f) return; const TR = 8200; sown.length = 0; const n = Math.ceil(TR / CHUNK) + 1, cx = Math.floor((x - TX0) / CHUNK), cy = Math.floor((y - TY0) / CHUNK); for (let i = Math.max(0, cx - n); i <= Math.min(NX - 1, cx + n); i++) for (let j = Math.max(0, cy - n); j <= Math.min(NY - 1, cy + n); j++) { const k = i * 256 + j, d = gap(k, x, y); if (d < TR && !grown.has(k) && (all === undefined || d < all)) sown.push([d, k]); } for (const k of grown) if (gap(k, x, y) > TR + 1500) { grown.delete(k); f.dropTrees('t' + k); } sown.sort((a, b) => b[0] - a[0]); }
   const sow = () => { const [, k] = sown.pop(); if (grown.has(k)) return; grown.add(k); c.foliage().addTrees(cell(k), 't' + k); };
+  // the plants round the camera (game/growth.js)
+  const yardAt = (x, y) => { for (const b of PLX.nearBlds(buildings, x, y)) { const f = b.front; if (!f || !f.street && !f.yard) continue; const u = (x - f.ox) * f.tx + (y - f.oz) * f.tz, v = (x - f.ox) * f.nx + (y - f.oz) * f.nz; if (u > -4 && u < f.L + 4 && v > -3 && v < (f.yard === undefined ? 74 : f.yard + 6)) return true; } return false; };
+  const GROW = makeGrowth({ THREE, scene, F: FLD, hash, groundH, meshH, roadEdge, sideClear, inRiver, inBuilding, PLX, yardAt, CROP, water, INSIDE, msaa: c.msaa, on: !!photo.grass, empty: (x, y) => x > TX0 + NX * CHUNK || x < TX0 || y < TY0 || y > TY0 + NY * CHUNK || water.dist(x, y) < -150 });
   // x, y: where he is; up: how high; ms: how long there is for it this frame
   function update(x, y, up = 0, ms = 3.2) {
+    { const [cam, q, t, w] = c.look(); GROW.setQuality(q); GROW.update(cam, t, w); }
     if (x > INSIDE) return; const t0 = performance.now(); R1 = up > 500 ? 3400 : 4300;
     const under = chunks.get(key(x, y)), jump = Math.hypot(x - lastX, y - lastY) > 3000 && !(under && under.ready);
     if (jump) { fill(x, y, up > 900 ? 300 : 1500); }
@@ -388,17 +393,14 @@ export function makeStream(c) {
   const MK = new Uint8Array(NX * NY), WANT = new Uint8Array(NX * NY), maskT = new THREE.DataTexture(MK, NX, NY, THREE.RedFormat); maskT.minFilter = maskT.magFilter = THREE.NearestFilter; maskT.unpackAlignment = 1; maskT.needsUpdate = true; let fading = false;
   function mask(k, on) { WANT[(k & 255) * NX + (k >> 8)] = on ? 255 : 0; if (!on) { MK[(k & 255) * NX + (k >> 8)] = 0; maskT.needsUpdate = true; } fading = true; }
   function fade() { if (!fading) return; fading = false; for (let i = 0; i < MK.length; i++) if (MK[i] !== WANT[i]) { MK[i] = Math.min(255, MK[i] + 16); fading = true; } maskT.needsUpdate = true; }
-  const U = { uMask: { value: maskT }, uBox: { value: new THREE.Vector4(TX0, TY0, 1 / (NX * CHUNK), 1 / (NY * CHUNK)) }, uOver: { value: null }, uPh: { value: photo.grass } }, far = new THREE.Group(); far.name = 'far country';
+  const U = { uMask: { value: maskT }, uBox: { value: new THREE.Vector4(TX0, TY0, 1 / (NX * CHUNK), 1 / (NY * CHUNK)) }, uOver: { value: null } }, far = new THREE.Group(); far.name = 'far country';
   const over = paint(); U.uOver.value = over.tex;
   { const n = 64, vn = n + 1, idx = {}; const topo = s => { const l = [], at = (i, j) => j * vn + i; for (let j = 0; j < n; j += s) for (let i = 0; i < n; i += s) l.push(at(i, j), at(i + s, j + s), at(i + s, j), at(i, j), at(i, j + s), at(i + s, j + s)); const sk = vn * vn, edge = [[i => at(i, 0), 0, 0], [i => at(i, n), 1, 1], [i => at(0, i), 2, 1], [i => at(n, i), 3, 0]]; for (const [f, e, flip] of edge) for (let i = 0; i < n; i += s) { const a = f(i), b = f(i + s), c1 = sk + e * vn + i, d = c1 + s; if (flip) l.push(a, c1, b, b, c1, d); else l.push(a, b, c1, b, d, c1); } return new THREE.BufferAttribute(new Uint16Array(l), 1); };
     for (const s of [1, 2, 4, 8]) idx[s] = topo(s);
-    const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6 });
-    mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.vertexShader = 'varying vec2 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = position.xz;');
-      sh.fragmentShader = 'varying vec2 vWP; uniform sampler2D uMask, uOver, uPh; uniform vec4 uBox;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
-        vec2 fu = (vWP - uBox.xy) * uBox.zw; if (fu.x > 0.0 && fu.y > 0.0 && fu.x < 1.0 && fu.y < 1.0) { float mk = texture2D(uMask, fu).r; if (mk > 0.0 && mk > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00583))))) discard; }
-        vec3 oc = texture2D(uOver, fu).rgb, ph = texture2D(uPh, vWP / 58.0, 2.0).rgb; float gy = 1.0 - smoothstep(0.02, 0.09, max(oc.r, max(oc.g, oc.b)) - min(oc.r, min(oc.g, oc.b)));
-        vec3 g3 = ph * vec3(0.174, 0.279, 0.144) * (0.72 + 0.75 * oc.g); g3 = mix(g3, oc * (dot(g3, vec3(0.2126, 0.7152, 0.0722)) * 1.5 / max(oc.g, 0.05)), 0.35 + 0.4 * smoothstep(0.95, 1.2, oc.r / max(oc.g, 0.01)));
-        diffuseColor.rgb = mix(g3, oc * 0.8, gy);`); };
+    const mat = FLD.material(true); Object.assign(mat.userData, { uni: U, head: 'uniform sampler2D uMask, uOver; uniform vec4 uBox;\n', first: `
+        vec2 fu = (vWP - uBox.xy) * uBox.zw; bool fIn = fu.x > 0.0 && fu.y > 0.0 && fu.x < 1.0 && fu.y < 1.0; if (fIn) { float mk = texture2D(uMask, fu).r; if (mk > 0.0 && mk > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00583))))) discard; }`,
+      where: `if (!fIn) { vec2 m = abs(mod(fu + 1.0, 2.0) - 1.0); fP = uBox.xy + m / uBox.zw; }`,   // (past the edge of the map: the same again, backwards)
+      last: `float fR = texture2D(uFNear, (fP - uFBox.xy) * uFBox.z / uFSize).g; fCol = mix(fCol, vec3(0.17, 0.17, 0.175), fR); fCol = mix(fCol, texture2D(uOver, (fP - uBox.xy) * uBox.zw).rgb, smoothstep(45.0, 130.0, fPx));` });
     c.farMat = mat; const tiles = [], TNi = 10, TNj = 15;
     const H = (x, y) => { const i = Math.round((x - TX0) / TG), j = Math.round((y - TY0) / TG); if (i < 0 || j < 0 || i >= TNX || j >= TNY) return demH(clamp(x, TX0, TX0 + (TNX - 1) * TG), clamp(y, TY0, TY0 + (TNY - 1) * TG)); let h = TH[j * TNX + i]; const d = water.dist(x, y); if (d < 60) h = Math.min(h, water.z - (d < 0 ? 24 : 3)); return h; };
     const tile = (X, Y, w, coarse) => { const st = w / n, P = new Float32Array((vn * vn + 4 * vn) * 3), N = new Int8Array((vn * vn + 4 * vn) * 4), hs = new Float32Array(vn * vn); for (let j = 0; j < vn; j++) for (let i = 0; i < vn; i++) hs[j * vn + i] = H(X + i * st, Y + j * st);
@@ -418,16 +420,15 @@ export function makeStream(c) {
 
   // the whole map as a picture: the fields in their colours, the land, the water and the roads. For the far country, and the map when it's zoomed right out
   function paint() {
-    const K = 1 / 92, w = Math.round(NX * CHUNK * K), h = Math.round(NY * CHUNK * K), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'), fx = NX * 4, fy = NY * 4, f = document.createElement('canvas'); f.width = fx; f.height = fy; const g = f.getContext('2d'), im = g.createImageData(fx, fy), gx = Math.round(TX0 / 640), gy = Math.round(TY0 / 640), t = new THREE.Color();
-    for (let j = 0; j < fy; j++) for (let i = 0; i < fx; i++) { t.copy(fieldCol(gx + i, gy + j)).convertLinearToSRGB(); im.data.set([t.r * 255, t.g * 255, t.b * 255, 255], (j * fx + i) * 4); } g.putImageData(im, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(f, 0, 0, w, h); x.imageSmoothingEnabled = true;
-    x.setTransform(w / (NX * CHUNK), 0, 0, h / (NY * CHUNK), -TX0 * w / (NX * CHUNK), -TY0 * h / (NY * CHUNK)); x.strokeStyle = 'rgba(38,62,26,.55)'; x.lineWidth = 34; x.beginPath(); for (let i = 0; i <= fx; i++) { x.moveTo(TX0 + i * 640, TY0); x.lineTo(TX0 + i * 640, TY0 + fy * 640); } for (let j = 0; j <= fy; j++) { x.moveTo(TX0, TY0 + j * 640); x.lineTo(TX0 + fx * 640, TY0 + j * 640); } x.stroke();
+    const im = FLD.picture(), w = im.width, h = im.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.putImageData(im, 0, 0);
+    x.setTransform(w / (NX * CHUNK), 0, 0, h / (NY * CHUNK), -TX0 * w / (NX * CHUNK), -TY0 * h / (NY * CHUNK));
     const LC2 = { 1: '#7f9a66', 2: '#80b85a', 3: '#2f5524', 4: '#8f8b74', 5: '#6f9757', 6: '#5daf45', 7: '#6f6f72', 10: '#9a7f55', 11: '#5f7340', 12: '#85837c', 13: '#928e84', 14: '#75653f', 15: '#858580', 16: '#78b552' };
-    for (const l of LANDUSE) { x.fillStyle = LC2[l.kind] || '#80b85a'; x.beginPath(); for (const p of l.pts) x.lineTo(p[0], p[1]); x.fill(); }
+    for (const l of LANDUSE) { if (GRASSY.includes(l.kind)) continue; x.fillStyle = LC2[l.kind] || '#80b85a'; x.beginPath(); for (const p of l.pts) x.lineTo(p[0], p[1]); x.fill(); }
     x.fillStyle = '#35617c'; for (const q of water.polys) { x.beginPath(); for (const P of [q.P, ...q.holes]) { for (let i = 0; i < P.length; i += 2) i ? x.lineTo(P[i], P[i + 1]) : x.moveTo(P[i], P[i + 1]); x.closePath(); } x.fill('evenodd'); }
     x.strokeStyle = '#77787b'; x.lineJoin = x.lineCap = 'round'; for (const r of [...SIDE, STATIC.loop]) if (r.code < 5 && !(r.fl & 16)) { x.lineWidth = Math.max(80, r.hw * 2); x.beginPath(); for (const p of r.pts) x.lineTo(p.x, p.y); x.stroke(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; return { tex, cv };
   }
-  return { update, fill, marks: KEPT, treesBy, lod: cam => c.lod(cam), lowsAt: (x, y) => LOW.get(Math.floor(x / LC) * 8192 + Math.floor(y / LC)) || NONE, addLow: q => lowPut(q, null), chunks, picture: over.cv, box: [TX0, TY0, NX * CHUNK, NY * CHUNK], get busy() { return queue.length + (now ? 1 : 0); }, get count() { return done; }, far, root: ROOT, cell };
+  return { fields: FLD, growth: GROW, update, fill, marks: KEPT, treesBy, lod: cam => c.lod(cam), lowsAt: (x, y) => LOW.get(Math.floor(x / LC) * 8192 + Math.floor(y / LC)) || NONE, addLow: q => lowPut(q, null), chunks, picture: over.cv, box: [TX0, TY0, NX * CHUNK, NY * CHUNK], get busy() { return queue.length + (now ? 1 : 0); }, get count() { return done; }, far, root: ROOT, cell };
 }
 
 // ---------------------------------------------------------------- the small things that stand about, one shape of each

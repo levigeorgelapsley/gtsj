@@ -41,7 +41,7 @@ export function makeBigMap(R, { text, F, UI, box, fill, blip, ground, look, town
     if (cur.at) { cur.at = false; cur.x = clamp(toX(h), 4, W - 4); cur.y = clamp(toY(h), 4, H - 4); }   // (it comes up with the cursor on him)
     const k = view.k, ox = ax - cx * k, oy = ay - cy * k;
     x.save(); x.fillStyle = 'rgba(8,14,10,.9)'; x.fillRect(0, 0, W, H); x.save(); x.beginPath(); x.rect(Math.max(0, B[0] * k + ox), Math.max(top, B[1] * k + oy), Math.min(W - side, (B[2] - B[0]) * k), Math.min(H - top - foot, (B[3] - B[1]) * k)); x.clip(); x.fillStyle = '#4d6242'; x.fillRect(0, 0, W, H); x.save(); x.translate(ox, oy); x.scale(k, k);
-    if (WIDE) { const q = E.STR.box; x.globalAlpha = 0.6; x.drawImage(E.STR.picture, q[0], q[1], q[2], q[3]); x.globalAlpha = 1; } if (!WIDE || k > 0.0075) look(-ox / k, (top - oy) / k, (W - side - ox) / k, (H - foot - oy) / k); else look(0, 0, -1, -1); ground(x, k, true); x.restore();
+    if (WIDE) { const q = E.STR.box; x.globalAlpha = 0.85; x.drawImage(E.STR.picture, q[0], q[1], q[2], q[3]); x.globalAlpha = 1; } if (!WIDE || k > 0.0075) look(-ox / k, (top - oy) / k, (W - side - ox) / k, (H - foot - oy) / k); else look(0, 0, -1, -1); ground(x, k, true); x.restore();
     // everything he wants shown: the wee ones first, so the ones that matter are on top. Names when he's close in, or pointing at it
     shown = marks.filter(m => shows(kindOf(m))); const near = k > 0.05, big = m => m.main || m.way || m.route || m.fresh || m.car, hot = cur.on ? over() : null, used = [];
     for (const c of G.cars) if (c.copOn && !c.dead) { x.save(); x.translate(toX(c), toY(c)); blip(x, { col: '#6aa8ff' }, 5); x.restore(); }
