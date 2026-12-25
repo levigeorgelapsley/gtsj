@@ -10,5 +10,6 @@ try day q=low "const r=await W.ALL.soak(W,30,13); return [Object.keys(r.bad), r.
 try night q=low "const r=await W.ALL.soak(W,30,23); return [Object.keys(r.bad), r.out.filter(s=>s.includes('NAN'))]" '^c_night: \[\[\[\],\[\]\],\[\]\]$' & wait
 try lifted q=low "const r=await W.GT.lifted(W); return r.k" '^c_lifted: \["LIFTED!",\[\]\]$' &
 try lose q=low "const r=await W.GT.lose(W); return r.stars" '^c_lose: \[0,\[\]\]$' &
-try cars q=high "const r=await W.STEAL(W,Math.floor(Math.random()*20),40,13); return [r.err, r.nan, Object.keys(r.kinds).length>3]" '^c_cars: \[\[\{\},"",true\],\[\]\]$' & wait
+try cars q=high "const r=await W.STEAL(W,Math.floor(Math.random()*20),40,13); return [r.err, r.nan, Object.keys(r.kinds).length>3]" '^c_cars: \[\[\{\},"",true\],\[\]\]$' & 
+try pad q=low "return await W.PADTEST(W)" '^c_pad: \[\[\],\[\]\]$' & wait
 if [ -s "$D/failed" ]; then echo "$(wc -l < "$D/failed" | tr -d ' ') failed"; exit 1; fi; echo "all passed"

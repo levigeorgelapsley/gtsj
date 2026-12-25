@@ -132,7 +132,7 @@ export function makeRounds(A) {
         if (D.folk) for (const q of s.left) { const p = take(); if (p) { put(p, q.x + Math.cos(q.a) * 8, q.y + Math.sin(q.a) * 8, q.a); q.p = p; } }
       },
       goal: () => `Throw one to every ring: ${s.left.length} left`, lines: () => [`${D.what[0].toUpperCase() + D.what.slice(1)}${D.what === 'chip' ? ' bags' : 's'} ${s.ammo}`, `Done ${s.done}/${s.n}`, s.streak > 1 ? `${s.streak} in a row` : ''],
-      hint: () => act.age < 14 || s.left.some(q => dist(q, c) < 230) ? E.TOUCH() ? 'HIT: throw one' : '{horn}: throw one'.replace('{horn}', E.pads.some(p => p.used) ? E.padName('horn') : 'Q or click') : null,
+      hint: () => act.age < 14 || s.left.some(q => dist(q, c) < 230) ? E.TOUCH() ? 'HIT: throw one' : '{horn}: throw one'.replace('{horn}', E.pads.some(p => p.used) ? E.padName('shoot') : 'Q or click') : null,
       marks: () => [...s.left].sort((a, b) => dist(a, c) - dist(b, c)).map((q, i) => ({ x: q.x, y: q.y, r: 40, ring: true, col: i ? '#ffb84a' : '#ffd400', main: !i, name: '' })),
       fire() {
         if (s.cd > 0) return; if (!s.ammo) { R.HUD.note('None left!', '#ff9a8a'); return; } s.cd = 0.4; s.ammo--; const q = shots[shotN++ % shots.length], t = s.left.map(q => [dist(q, c), q]).sort((a, b) => a[0] - b[0])[0], T = 0.55, v = speed(c);
@@ -163,7 +163,7 @@ export function makeRounds(A) {
       id: 'icecream', name: 'POKES! GET YER POKES!', sub: 'It\'s all meltin\'. Sell what ye can', car: c, clock: 110, col: '#ffb3d1', begin() { s.to = pitch(); act.clock += Math.min(40, dist(c, s.to) / 260); },
       goal: () => s.q.length ? s.ready ? 'Stop the swirl in the pink!' : 'Here they come...' : dist(c, s.to) < 170 ? 'Pull up and sound the chime' : `Drive to ${s.to.name}`,
       lines: () => [`Sold ${s.n}`, `€${s.money}`, s.perfect ? `Perfect ${s.perfect}` : ''], bar: () => s.ready ? { label: `${FOLK[s.q[0].p.kind]} wants ${s.q[0].what}`, v: s.m, zone: [0.69, 0.87], col: '#ffe3ee' } : null,
-      hint: () => { const b = E.TOUCH() ? 'HIT' : E.pads.some(p => p.used) ? E.padName('horn') : 'Q or click'; return s.ready ? `${b}: hand it over` : !s.q.length && dist(c, s.to) < 170 ? speed(c) < 30 ? `${b}: chime` : 'Pull up' : null; },
+      hint: () => { const b = E.TOUCH() ? 'HIT' : E.pads.some(p => p.used) ? E.padName('shoot') : 'Q or click'; return s.ready ? `${b}: hand it over` : !s.q.length && dist(c, s.to) < 170 ? speed(c) < 30 ? `${b}: chime` : 'Pull up' : null; },
       marks: () => [{ x: s.to.x, y: s.to.y, r: 90, ring: !s.q.length, main: true, col: '#ff8fbd', name: s.to.name }],
       fire() {
         if (s.ready) { const e = Math.abs(s.m - 0.78), q = s.q.shift(), good = e < 0.09, ok = e < 0.24, pay = good ? 8 : ok ? 4 : 1; s.ready = false; s.n++; s.money += pay; if (good) s.perfect++; R.earn(pay, q.p.x, q.p.y); q.p.say = { text: pick(good ? ['Would ye look at that!', 'It\'s a work of art!', 'That\'s a POKE!'] : ok ? ['Grand.', 'That\'ll do rightly.'] : ['It\'s on me shoe!', 'There\'s more on the road!', 'Is that it?']), t: 2.2 }; sfx(good ? 'ok' : 'tick'); (s.off ||= []).push({ p: q.p, t: 3.5, a: Math.random() * 6.3 }); if (good) act.clock += 2; if (!s.q.length) { s.dry.add(s.to); s.to = pitch(); act.clock += 10; R.HUD.note('That\'s them fed. On to the next', '#ffb3d1'); } return; }
@@ -216,7 +216,7 @@ export function makeRounds(A) {
     const act = {
       id: 'slurry', name: 'THE SCARECROW FESTIVAL', sub: 'Packie came second. AGAIN. Slurry the lot', car: c, col: '#c9a06a',
       begin() { let at = c, l = 0; for (let i = 0; i < N; i++) { const q = spot(300, 1700 + L * 250, { from: c, gap: 34, apart: s.left, by: 280 }); if (!q) break; const m = crows[i]; m.traverse(o => { if (o.isMesh && o.userData.m) o.material = o.userData.m; }); A.stand(m, q.x, q.y, Math.atan2(q.ry - q.y, q.rx - q.x)); m.visible = true; s.left.push({ x: q.x, y: q.y, m, f: 0 }); } const Q = [...s.left]; while (Q.length) { Q.sort((a, b) => dist(a, at) - dist(b, at)); l += dist(at, Q[0]) * 1.4; at = Q.shift(); } act.clock = l / 190 + s.left.length * 9; },
-      goal: () => `Slurry the scarecrows: ${s.left.length} still clean`, lines: () => [`Done ${s.n}`], bar: () => ({ label: 'SLURRY', v: s.tank, col: '#8a6230' }), hint: () => s.left.some(q => dist(q, c) < 260) || act.age < 9 ? `Hold ${E.TOUCH() ? 'HIT' : E.pads.some(p => p.used) ? E.padName('horn') : 'Q or click'}: it goes out the back` : null,
+      goal: () => `Slurry the scarecrows: ${s.left.length} still clean`, lines: () => [`Done ${s.n}`], bar: () => ({ label: 'SLURRY', v: s.tank, col: '#8a6230' }), hint: () => s.left.some(q => dist(q, c) < 260) || act.age < 9 ? `Hold ${E.TOUCH() ? 'HIT' : E.pads.some(p => p.used) ? E.padName('shoot') : 'Q or click'}: it goes out the back` : null,
       marks: () => [...s.left].sort((a, b) => dist(a, c) - dist(b, c)).map((q, i) => ({ x: q.x, y: q.y, r: 34, ring: true, main: !i, col: '#c9a06a', label: 'S', name: '' })), fire() {},
       update(dt) {
         const on = R.car === c && A.held() && s.tank > 0; if (!on) { s.tank = Math.min(1, s.tank + dt * 0.05); return; } s.tank -= dt * 0.13; const ca = Math.cos(c.angle), sa = Math.sin(c.angle);

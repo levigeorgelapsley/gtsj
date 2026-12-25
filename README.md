@@ -7,16 +7,18 @@ To play it, open `index.html` through any web server.
 
 | | Keyboard and mouse | Controller (Xbox names) |
 |---|---|---|
-| Walk, drive | WASD or arrows | left stick; A goes, B brakes |
-| Run, boost | Shift | LB or LT (A also runs) |
+| Walk, drive | WASD or arrows | left stick; RT goes, LT brakes |
+| Run, boost | Shift | A |
 | Look about | mouse (click first) | right stick |
 | Get in, get out, steal it | F | Y |
-| A dig | click, or Q | X or B |
-| Jump, handbrake | Space | RB or RT |
-| Buy chips, horn | E, H | A, X |
-| Map, pause, mute | M, P, N | Back, Start, right stick click |
+| Aim, fire | right mouse, left mouse | LT, RT (LB from a car) |
+| Pick a weapon | wheel, 1-0 | hold LB (X in a car) and point |
+| A dig | Q | B |
+| Jump, handbrake | Space | X, RB |
+| Use things, horn | E, H | A (D-pad right in a car), left stick in |
+| Map, pause, mute | M, P, N | Back, Start, (none) |
 
-The full list of controls (weapons, crouching, work, touch) is under the title screen's help and on the pause screen.
+The full list of controls (weapons, crouching, work, touch) is on the pause screen: SHOW CONTROLS.
 
 Seven jobs, over thirty places to go, eight buildings ye can walk into, fifteen or so kinds of odd job, races and larks, property to buy,
 daft weapons, crews with a grudge, day, night and weather, boats and light aircraft, twenty lost bingo dabbers, five stars' worth of guards. Lose the guards by keeping out of sight, or with a
@@ -30,6 +32,7 @@ games differ, that file asks `ROAM` first. The rest is in `game/`:
 - `roam.js`: Dezzie on foot, vehicles, traffic, guards, damage, the world's comings and goings
 - `story.js`: the jobs, as plain lists of steps, plus the chipper and the garage
 - `roamhud.js`: radar, big map and everything else on the screen
+- `controls.js`: SHOW CONTROLS on the pause screen (says what `padGTA` in `roam.js` does)
 - `graph.js`: the road network and route finding
 - `atmos.js` (light, clouds, haze and grading by the hour), `river.js` (the Foyle), `fx.js` (smoke, fire, sparks, bangs, wakes: `R.fx.blast`, `fire`, `light`, `smoke`, `scorch`, `foam`, `splash`).
 - `glow.js`: the rooms behind lit windows, the extra street lamps, the rings that show the way.

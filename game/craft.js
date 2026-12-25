@@ -284,7 +284,7 @@ export function makeCraft(R) {
   // ================================================================ every step
   function fly(c, inp, dt) { if (c.sunk > 0) return false; if (c.boat) { sail(c, inp, dt); return true; } if (c.air) { if (c.dead) { c.zz = surf(c.x, c.y, (c.zz || 0) + 5); return true; } soar(c, inp, dt); return true; } return false; }
   // getting stuck less: hard at it and going nowhere, it gets a bit narrower till it's out
-  function unstick(c, dt) { const R0 = c.r0 ||= c.r, go = keysGo() && !R.activities?.cur?.freeze; if (go && abs(c.speed) < 45 && hypot(c.x - (c.sx ?? c.x), c.y - (c.sy ?? c.y)) < 26) { c.jamT = (c.jamT || 0) + dt; } else { c.jamT = 0; c.sx = c.x; c.sy = c.y; } if (c.jamT > 1) c.r = max(R0 * 0.55, c.r - 14 * dt); else if (c.r < R0) c.r = min(R0, c.r + 5 * dt); if (c.jamT > 3.5 && !c.toldR) { c.toldR = true; R.HUD.note(E.TOUCH() ? 'Stuck? R puts ye back on the road' : 'Stuck? R puts ye back on the road', '#ffe9a0'); } }
+  function unstick(c, dt) { const R0 = c.r0 ||= c.r, go = keysGo() && !R.activities?.cur?.freeze; if (go && abs(c.speed) < 45 && hypot(c.x - (c.sx ?? c.x), c.y - (c.sy ?? c.y)) < 26) { c.jamT = (c.jamT || 0) + dt; } else { c.jamT = 0; c.sx = c.x; c.sy = c.y; } if (c.jamT > 1) c.r = max(R0 * 0.55, c.r - 14 * dt); else if (c.r < R0) c.r = min(R0, c.r + 5 * dt); if (c.jamT > 3.5 && !c.toldR) { c.toldR = true; R.HUD.note(E.TOUCH() ? 'Stuck? R puts ye back on the road' : padOn() ? 'Stuck? D-pad left puts ye back on the road' : 'Stuck? R puts ye back on the road', '#ffe9a0'); } }
   const keysGo = () => { const k = E.keys; return k.w || k.s || k.arrowup || k.arrowdown || E.pads.some(p => p.up > 0.4 || p.down > 0.4); };
   function update(dt) {
     RAMPS = R.places?.RAMPS?.length ? R.places.RAMPS : TEST;
@@ -300,7 +300,7 @@ export function makeCraft(R) {
   const told = {}; let tip = 0;
   const padOn = () => E.pads.some(p => p.used), say = (key, pad, touch) => E.TOUCH() ? touch : padOn() ? pad : key;
   function hint() {
-    const c = R.car; if (!c || R.down) return null; if (c.towing) return '{press}: let go the rope'; if (c.air) { if (c.hp <= 0) return null; if (c.alt < 1 && abs(c.speed) > (c.air === 'gyro' ? 62 : 205)) return say('SHIFT: up!', 'Pull the stick back: up!', 'BOOST: up!'); if (tip > 0 || (c.alt < 1 && abs(c.speed) < 30)) return say('W go · A D turn · SHIFT up · SPACE down', 'Left stick: turn, pull back to climb, push to come down', 'GO · BOOST up · DRIFT down') + (c.type === 'duster' && c.alt > 5 ? say(' · H slurry', ' · horn: slurry', ' · HIT: slurry') : ''); return null; }
+    const c = R.car; if (!c || R.down) return null; if (c.towing) return '{press}: let go the rope'; if (c.air) { if (c.hp <= 0) return null; if (c.alt < 1 && abs(c.speed) > (c.air === 'gyro' ? 62 : 205)) return say('SHIFT: up!', 'Pull the stick back: up!', 'BOOST: up!'); if (tip > 0 || (c.alt < 1 && abs(c.speed) < 30)) return say('W go · A D turn · SHIFT up · SPACE down', 'Left stick: turn, pull back to climb, push to come down', 'GO · BOOST up · DRIFT down') + (c.type === 'duster' && c.alt > 5 ? say(' · H slurry', ` · ${E.padName('brake')}: slurry`, ' · HIT: slurry') : ''); return null; }
     if (c.boat) return c.aground > 0 ? say('Aground. S: back her off', 'Aground. Back her off', 'Aground. BRAKE: back her off') : null; const o = hookable(c); return o ? `{press}: put a rope on ${o.name}` : null;
   }
 
@@ -335,7 +335,7 @@ export function makeCraft(R) {
   const C = { yaw: 0, h: 0, d: 0, c: null };
   function view(dt, v) {
     const c = R.car; if (!c || !c.air || c.sunk > 0) { C.c = null; return false; } const port = v.h > v.w; if (C.c !== c) { C.c = c; C.yaw = v.yaw ?? c.angle; C.h = c.zz; C.d = c.air === 'gyro' ? 175 : 215; }
-    C.yaw += wrapA(c.angle - C.yaw) * min(1, dt * 3.1); C.h += (c.zz - C.h) * min(1, dt * 7); const s = clamp(c.speed / c.maxSpeed, 0, 1), hi = clamp(c.alt / 260, 0, 1), D = ((c.air === 'gyro' ? 172 : 212) + s * 34) * (port ? 1.2 : 1), fx = cos(C.yaw), fy = sin(C.yaw), sh = (c.shake || 0) * 0.35, x = c.x - fx * D, y = c.y - fy * D;
+    C.yaw += wrapA(c.angle - C.yaw) * min(1, dt * 3.1); C.h += (c.zz - C.h) * min(1, dt * 7); const s = clamp(c.speed / c.maxSpeed, 0, 1), hi = clamp(c.alt / 260, 0, 1), D = ((c.air === 'gyro' ? 172 : 212) + s * 34) * (port ? 1.2 : 1), fx = cos(C.yaw + (v.off || 0)), fy = sin(C.yaw + (v.off || 0)), sh = (c.shake || 0) * 0.35, x = c.x - fx * D, y = c.y - fy * D;
     let Y = C.h + 62 + hi * 22 - clamp(c.vz, -200, 200) * 0.1; Y = max(Y, surf(x, y, Y) + 16); v.yaw = C.yaw; v.yawV = 0; v.cy = undefined; v.gy = undefined;
     v.cam.position.set(x + rand(-sh, sh), Y, y + rand(-sh, sh)); v.cam.lookAt(c.x + fx * 150, C.h + 24 - hi * 34 + c.vz * 0.12, c.y + fy * 150); if (!E.CALM) v.cam.rotateZ(-c.rol * 0.22); v.fov = (v.fov || 60) + ((port ? 76 : 62) + s * 8 - (v.fov || 60)) * min(1, dt * 3); v.cam.fov = v.fov; v.cam.aspect = v.w / v.h; v.cam.updateProjectionMatrix();
     E.skyFollow(v.cam); E.placeSun(c.x + fx * 320, c.y + fy * 320, 950 + min(700, c.alt * 0.6)); R.cam.x = x; R.cam.y = y; R.cam.yaw = C.yaw; return true;

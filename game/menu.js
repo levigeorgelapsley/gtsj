@@ -2,6 +2,7 @@
 // buttons. The buttons themselves mostly live in index.html; this puts them in rows and lets the arrows walk about them.
 import { CONDS, COND_IDS } from './conditions.js';
 import { DIFFS, trophySVG } from './cup.js';
+import { makeControls } from './controls.js';
 
 const CSS = `
 #title .panel{max-width:1200px}
@@ -90,12 +91,12 @@ export function buildMenu(o) {
   if (innerWidth >= 700) panel.insertBefore(about, menu);
   addEventListener('resize', () => { if (innerWidth >= 700 ? menu.nextSibling === about : about.nextSibling === menu) innerWidth >= 700 ? panel.insertBefore(about, menu) : panel.insertBefore(menu, about); });
   // the pause screen: back to the start of this one, or out of it. (In the .gfxpick part of it, where a click doesn't mean "go on")
-  const pb = el('div', 'gfxpick pausebtns'), on = el('button', 'small', 'CARRY ON (P)'), re = el('button', 'small', 'BACK TO THE HOUSE'), qu = el('button', 'small quit', 'TITLE SCREEN'); on.onclick = o.resume; re.onclick = o.restart; qu.onclick = o.quit; pb.append(on, re, qu); $('#pause .panel').append(pb);
-  $('#pauseKeys').append($('#title .keys').cloneNode(true)); $('#pauseKeys').append($('#title .touchhelp').cloneNode(true)); $('#pause .panel').append($('#pauseKeys'), $('#padHelp2'));   // (what does what, again)
+  const pb = el('div', 'gfxpick pausebtns'), on = el('button', 'small', 'CARRY ON (P)'), sc = el('button', 'small', 'SHOW CONTROLS'), re = el('button', 'small', 'BACK TO THE HOUSE'), qu = el('button', 'small quit', 'TITLE SCREEN'); on.onclick = o.resume; re.onclick = o.restart; qu.onclick = o.quit; sc.id = 'ctlBtn'; pb.append(on, sc, re, qu); $('#pause .panel').append(pb);
+  $('#pauseKeys').append($('#title .keys').cloneNode(true)); $('#pauseKeys').append($('#title .touchhelp').cloneNode(true));   // (what does what, again: on the controls page)
   const cupEl = el('div', 'overlay hidden', '<div class="panel"></div>'); cupEl.id = 'cup'; document.body.append(cupEl);
-  const nav = makeNav($('#title')), cupNav = makeNav(cupEl), pauseNav = makeNav($('#pause'));
+  const nav = makeNav($('#title')), cupNav = makeNav(cupEl), pauseNav = makeNav($('#pause')), controls = makeControls($('#pause'), on, { ...o.pad, button: sc, select: b => pauseNav.select(o.pad.touch() ? null : b) }); sc.onclick = controls.open;
   return {
-    nav, cupNav, pauseNav, resumeBtn: on, quitBtn: qu,
+    nav, cupNav, pauseNav, controls, resumeBtn: on, quitBtn: qu,
     cond(id) { for (const b of conds) b.classList.toggle('on', b.id === 'cond-' + id); },
     mayhem(v) { $('#mayOn').classList.toggle('on', v); $('#mayOff').classList.toggle('on', !v); },
     canRestart(v) { re.style.display = v ? '' : 'none'; },

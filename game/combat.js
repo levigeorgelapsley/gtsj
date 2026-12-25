@@ -89,7 +89,7 @@ export function makeCombat(R) {
     if (!document.pointerLockElement || G.state !== 'race' || G.paused || R.busy()) return; mouseT = R.t;
     if (R.car) { sx = clamp(sx + e.movementX / (G.W || 1000) * 2, -0.95, 0.95); sy = clamp(sy + e.movementY / (G.H || 600) * 2, -0.8, 0.8); } else if (A.on) { const k = R.gore?.sens ?? 1; yawW += e.movementX * 0.0016 * k; pitchW = clamp(pitchW + e.movementY * 0.0013 * k, -0.6, 0.9); }
   });
-  function stick() { for (const P of E.pads) { const g = E.padOf(P); if (g && g.mapping === 'standard') { const z = v => Math.abs(v) < 0.18 ? 0 : v; return [z(g.axes[2] || 0), z(g.axes[3] || 0)]; } } return [0, 0]; }
+  function stick() { if (wheel) return [0, 0]; for (const P of E.pads) { const g = E.padOf(P); if (g && g.mapping === 'standard') { const z = v => Math.abs(v) < 0.18 ? 0 : v; return [z(g.axes[2] || 0), z(g.axes[3] || 0)]; } } return [0, 0]; }
   // what the camera sees through the crosshair (at X, Y, -1 to 1 each way): goes into A
   function look(X, Y, reach = 1100) {
     const c = eye(); O.copy(c.position); D.set(X, Y, 0.5).unproject(c).sub(O).normalize(); const h = R.human(); let u = Math.max(0, (h.x - O.x) * D.x + (h.y - O.z) * D.z) + 4; A.it = null; A.far = false;   // (from level with him, not from the camera: never what's behind him)
@@ -337,7 +337,7 @@ export function makeCombat(R) {
   // pick a target, turn to it and let go. After this LV is how it leaves and MZ from where
   function sight(id) {
     const c = R.car, s = SHOT[W[id].shot], m = R.human(); let them = null;
-    if (soft() || !document.pointerLockElement && R.t - mouseT > 1.5) { const yaw = A.on ? yawW : c ? E.VIEWS[0].yaw ?? c.angle : R.cam.yaw; them = A.on ? lock : nearest(yaw, c ? 560 : 420, c ? 1.1 : 0.6); if (!them && c) them = nearCar(yaw); if (them) { A.x = them.x; A.y = them.y; A.h = them.len > 20 ? groundH(them.x, them.y) + 14 : chest(them); A.far = false; } else if (A.on) look(0, 0); else { A.x = m.x + Math.cos(yaw) * 330; A.y = m.y + Math.sin(yaw) * 330; A.h = groundH(A.x, A.y) + 8; A.far = false; } }
+    if (soft() || !document.pointerLockElement && R.t - mouseT > 1.5) { const yaw = A.on ? yawW : c ? (E.VIEWS[0].yaw ?? c.angle) + (E.VIEWS[0].off || 0) : R.cam.yaw; them = A.on ? lock : nearest(yaw, c ? 560 : 420, c ? 1.1 : 0.6); if (!them && c) them = nearCar(yaw); if (them) { A.x = them.x; A.y = them.y; A.h = them.len > 20 ? groundH(them.x, them.y) + 14 : chest(them); A.far = false; } else if (A.on) look(0, 0); else { A.x = m.x + Math.cos(yaw) * 330; A.y = m.y + Math.sin(yaw) * 330; A.h = groundH(A.x, A.y) + 8; A.far = false; } }
     else { look(c ? sx : 0, c ? -sy : 0); them = A.it; }
     if (!c) { me().face = R.foot.angle = Math.atan2(A.y - m.y, A.x - m.x); } muzzle(id);
     if (A.far && s.g < 300) { const d = hyp(A.x - MZ.x, A.y - MZ.y, A.h - MZ.h); LV.x = (A.x - MZ.x) / d * s.v; LV.y = (A.y - MZ.y) / d * s.v; LV.h = (A.h - MZ.h) / d * s.v; aimPitch = Math.asin(clamp(LV.h / s.v, -1, 1)); if (c) { LV.x += c.vx; LV.y += c.vy; } } else aimPitch = lob(s, MZ.x, MZ.y, MZ.h, A.x, A.y, A.h, them && them !== R.car ? them : null, c);
@@ -390,6 +390,24 @@ export function makeCombat(R) {
   const blots = []; const mess = col => { if (blots.length > 5) blots.shift(); blots.push({ x: rand(0.1, 0.9), y: rand(0.08, 0.75), s: rand(0.09, 0.2), col, t: 4.5, k: Math.random() * 50 | 0 }); };
   function blot(x, X, Y, s, k) { x.beginPath(); for (let i = 0; i < 7; i++) { const a = gear.rnd(k, i) * 6.3, d = gear.rnd(k, i + 9) * s * 0.45, r = s * (0.3 + 0.25 * gear.rnd(k, i + 18)); x.moveTo(X + Math.cos(a) * d + r, Y + Math.sin(a) * d); x.arc(X + Math.cos(a) * d, Y + Math.sin(a) * d, r, 0, 7); } for (let i = 0; i < 10; i++) { const a = gear.rnd(k, i + 30) * 6.3, d = s * (0.75 + gear.rnd(k, i + 45) * 0.6), r = s * (0.04 + 0.08 * gear.rnd(k, i + 60)); x.moveTo(X + Math.cos(a) * d + r, Y + Math.sin(a) * d); x.arc(X + Math.cos(a) * d, Y + Math.sin(a) * d, r, 0, 7); } x.fill(); }
   let hudT = 0;
+  // who he'd hit out of the window (looked for a few times a second)
+  let markP = null, markT = 0; function carMark() { if (R.t > markT || R.t < markT - 1) { markT = R.t + 0.12; const yaw = (E.VIEWS[0].yaw ?? R.car.angle) + (E.VIEWS[0].off || 0); markP = nearest(yaw, 560, 1.1) || nearCar(yaw); } return markP && !markP.gone && !markP.dead ? markP : null; }
+  // ---- the weapon wheel, for a controller: held up, everything slows, either stick points, letting go takes it
+  let wheel = null; const slots = () => { const l = owned(); return l.map((w, i) => [w, -Math.PI / 2 + i / l.length * Math.PI * 2]); };
+  function wheelPad(down, ax, tap) {
+    const now = performance.now(); if (R.busy() || R.down || R.map) { wheel = null; press = 0; return; }
+    if (!down) { if (wheel) { choose(wheel.id); stripT = 0; wheel = null; } else if (press > 0 && now - press < 260) ctl[tap < 0 ? 'prev' : 'next'] = true; press = 0; return; }
+    if (!press) press = now; if (press > 0 && !wheel && now - press > 200) { wheel = { id: SV.cur, t: now }; R.sfx('tick', { g: 0.5 }); } if (!wheel) return; wheel.seen = now;
+    let x = ax[2] || 0, y = ax[3] || 0; if (Math.hypot(x, y) < 0.5 && !R.car && Math.hypot(ax[0] || 0, ax[1] || 0) > 0.7) { x = ax[0]; y = ax[1]; } if (Math.hypot(x, y) < 0.5) return;
+    const a = Math.atan2(y, x); let b = null, bd = 9; for (const [w, q] of slots()) { const d = Math.abs(wrapA(q - a)); if (d < bd) { bd = d; b = w; } } if (b && b.id !== wheel.id) { wheel.id = b.id; R.sfx('tick', { g: 0.5 }); }
+  }
+  let press = 0;
+  function drawWheel(x, WW, HH, text, F, UI) {
+    const X = WW / 2, Y = HH / 2, r1 = Math.min(WW, HH) * 0.4, r0 = r1 * 0.45, l = slots(), h = Math.PI / Math.max(1, l.length), pw = Math.min(r1 * 0.42, l.length < 3 ? 1e9 : 2 * Math.sin(h) * (r0 + r1) / 2 * 0.86), k = Math.min(1, (performance.now() - wheel.t) / 90); x.save(); x.globalAlpha = 0.35 * k; x.fillStyle = '#000'; x.fillRect(0, 0, WW, HH); x.globalAlpha = k;
+    for (const [w, a] of l) { const on = w.id === wheel.id, gap = l.length > 1 ? 0.02 : 0; x.beginPath(); x.arc(X, Y, on ? r1 * 1.04 : r1, a - h + gap, a + h - gap); x.arc(X, Y, r0, a + h - gap, a - h + gap, true); x.closePath(); x.fillStyle = on ? 'rgba(255,212,0,.88)' : 'rgba(10,16,12,.78)'; x.fill(); x.lineWidth = 2; x.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.25)'; x.stroke();
+      const n = SV.have[w.id], cx = X + Math.cos(a) * (r0 + r1) / 2, cy = Y + Math.sin(a) * (r0 + r1) / 2; if (w.shot && !n) x.globalAlpha = 0.4 * k; x.drawImage(gear.pic(w.id), cx - pw / 2, cy - pw * 0.34, pw, pw * 0.545); x.globalAlpha = k; if (w.shot) text(x, String(n), cx, cy + pw * 0.36, n ? '#fff' : '#ff6a5a', UI(Math.max(12, r1 * 0.055), 'bold '), 'center', 4); }
+    x.beginPath(); x.arc(X, Y, r0 * 0.96, 0, 7); x.fillStyle = 'rgba(6,10,8,.85)'; x.fill(); const w = W[wheel.id]; let fs = r0 * 0.28; x.font = F(fs); while (fs > 11 && x.measureText(w.name).width > r0 * 1.7) x.font = F(--fs); text(x, w.name, X, Y, '#ffd400', F(fs), 'center', 4); text(x, w.shot ? `${SV.have[w.id]} left` : 'For hittin\' with', X, Y + r0 * 0.28, '#e8e8e0', UI(Math.max(11, r0 * 0.13), 'bold '), 'center', 3); x.restore();
+  }
   function hud(x, WW, HH, { small, touch, text, F, UI, star, box, fill }) {
     const now = performance.now(), dt = Math.min(0.1, (now - hudT) / 1000); hudT = now; for (let i = blots.length - 1; i >= 0; i--) { const b = blots[i]; b.t -= dt; b.y += dt * 0.012; if (b.t <= 0) { blots.splice(i, 1); continue; } x.globalAlpha = Math.min(0.85, b.t * 0.6); x.fillStyle = b.col; blot(x, b.x * WW, b.y * HH, b.s * HH, b.k); }
     if (inCloud) { x.globalAlpha = inCloud.kind === 'flour' ? 0.3 : 0.2; x.fillStyle = inCloud.kind === 'flour' ? '#f6f2e8' : '#8a9a34'; x.fillRect(0, 0, WW, HH); } x.globalAlpha = 1;
@@ -398,8 +416,8 @@ export function makeCombat(R) {
     if (call) { const s = E.proj(call.p.x, 46, call.p.y); if (s) { const X = clamp(s[0], 30, WW - 30), Y = clamp(s[1], 60, HH - 90); x.beginPath(); x.arc(X, Y, 13, -1.57, -1.57 + 6.283 * (1 - call.t / 5)); x.lineWidth = 4; x.strokeStyle = '#ff5a4a'; x.stroke(); text(x, 'RINGIN\' THE GUARDS', X, Y - 20, '#ff9a8a', UI(12, 'bold '), 'center', 3); x.beginPath(); x.save(); x.translate(X, Y); x.rotate(-0.7 + Math.sin(now * 0.03) * 0.2); x.fillStyle = '#fff'; x.fillRect(-7, -2.5, 14, 4); x.fillRect(-8, -2.5, 4.5, 7); x.fillRect(3.5, -2.5, 4.5, 7); x.restore(); } }
     const w = W[SV.cur]; if (R.map || R.menu?.open || R.busy()) return;
     // the crosshair
-    const shoots = w.shot && (!w.melee || A.on), mx = WW / 2, my = HH / 2; if (A.on || R.car && shoots && !touch && R.t - mouseT < 3 || w.gun && !R.car && !R.busy()) {
-      let X = R.car ? (sx + 1) / 2 * WW : mx, Y = R.car ? (sy + 1) / 2 * HH : my; const on = A.on ? lock : null;
+    const shoots = w.shot && (!w.melee || A.on), mx = WW / 2, my = HH / 2; const inCar = R.car && shoots && !touch && padOn() && soft() && (ctl.fire || cd > 0 || Math.abs(E.VIEWS[0].off || 0) > 0.15) ? carMark() : null; if (A.on || inCar || R.car && shoots && !touch && R.t - mouseT < 3 || w.gun && !R.car && !R.busy()) {
+      let X = R.car ? (sx + 1) / 2 * WW : mx, Y = R.car ? (sy + 1) / 2 * HH : my; const on = A.on ? lock : inCar;
       if (on) { const s = E.proj(on.x, 21, on.y); if (s) { X = s[0]; Y = s[1]; const q = clamp(s[2] * 11, 13, 40), k = clamp((on.hp > 0 ? on.hp : 50) / (on.maxHp || 60), 0, 1); x.lineWidth = 3; for (const [c, l] of [['rgba(0,0,0,.7)', 5], [k > 0.5 ? '#8fe08a' : k > 0.25 ? '#ffc83a' : '#ff5a4a', 2.5]]) { x.strokeStyle = c; x.lineWidth = l; x.beginPath(); for (let i = 0; i < 4; i++) { const a = now * 0.0012 + i * 1.571; x.moveTo(X + Math.cos(a - 0.42) * q, Y + Math.sin(a - 0.42) * q); x.arc(X, Y, q, a - 0.42, a + 0.42); } x.stroke(); } } }
       else if (shoots) { const g = 5 + recoil * 7 + (w.thrown ? 4 : 0), l = A.on || R.car ? 7 : 4, warm = A.on && A.hot; for (const [c, q] of [['rgba(0,0,0,.75)', 4.5], [warm ? '#ff6a5a' : '#fff', 2]]) { x.strokeStyle = c; x.lineWidth = q; x.lineCap = 'round'; x.beginPath(); if (w.thrown || w.id === 'rocket') { x.arc(X, Y, g + 3, 0, 7); } else for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(X + a * g, Y + b * g); x.lineTo(X + a * (g + l), Y + b * (g + l)); } x.stroke(); x.beginPath(); x.arc(X, Y, q * 0.5, 0, 7); x.fillStyle = c; x.fill(); } }
       if (marked > 0 && (shoots || on)) { x.strokeStyle = markCol; x.lineWidth = 3; x.beginPath(); for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.moveTo(X + a * 8, Y + b * 8); x.lineTo(X + a * 15, Y + b * 15); } x.stroke(); }
@@ -407,13 +425,14 @@ export function makeCombat(R) {
     // what he has in his hand: right hand side, under the stars
     const r = WW - 18, iw = small || touch ? 66 : 92, ih = iw * 96 / 176, y0 = touch ? HH > WW ? 186 : 136 : small ? 92 : 118; if (w.id !== 'fists' || stripT > 0 || owned().length > 1) {
       box(x, r - iw - 6, y0, iw + 6, ih + (small ? 4 : 6), 8); x.fillStyle = 'rgba(0,0,0,.34)'; x.fill(); x.drawImage(gear.pic(w.id), r - iw - 3, y0 + 2, iw, ih); if (w.shot) { const n = ammo(); text(x, String(n), r - iw - 14, y0 + ih * 0.72, n ? '#fff' : '#ff6a5a', F(small ? 20 : 27), 'right', 5); } if (stripT > 0 || tip > 0) text(x, w.name, r, y0 + ih + (small ? 18 : 24), '#ffe27a', UI(small ? 11 : 13, 'bold '), 'right', 3); }
+    if (wheel) { drawWheel(x, WW, HH, text, F, UI); buttons(); return; }
     // all he has, while he's choosing
     if (stripT > 0 && owned().length > 1) { const l = owned(), n = l.length, sw = Math.min(small ? 56 : 84, (WW - 40) / n - 5), sh = sw * 0.72, X0 = WW / 2 - (n * (sw + 5) - 5) / 2, Y = touch ? HH * 0.2 : (small ? 64 : 74) + (R.activities?.on ? 44 : 0); x.globalAlpha = Math.min(1, stripT * 2.5); l.forEach((q, i) => { const X = X0 + i * (sw + 5), on = q.id === SV.cur; box(x, X, Y, sw, sh, 7); x.fillStyle = on ? 'rgba(70,58,8,.85)' : 'rgba(10,14,10,.6)'; x.fill(); if (on) { x.lineWidth = 2.5; x.strokeStyle = '#ffd400'; x.stroke(); } if (q.shot && !SV.have[q.id]) x.globalAlpha *= 0.4; x.drawImage(gear.pic(q.id), X + 4, Y + sh / 2 - (sw - 8) * 0.2725, sw - 8, (sw - 8) * 0.545); x.globalAlpha = Math.min(1, stripT * 2.5); if (!touch) text(x, String(q.slot), X + 5, Y + 13, on ? '#ffd400' : '#cfcfcf', UI(11, 'bold '), 'left', 3); if (q.shot) text(x, String(SV.have[q.id]), X + sw - 4, Y + sh - 4, '#fff', UI(11, 'bold '), 'right', 3); }); x.globalAlpha = 1; }
     buttons();
   }
   function hint() {
-    if (R.down || R.busy()) return null; const t = E.TOUCH(), p = padOn() && !t; if (tip > 0 && R.onFoot()) return t ? 'AIM, then HIT. Tap the picture for another weapon' : p ? 'Hold LT to aim, RT to let fly. LB and RB to switch' : 'Hold the right mouse button to aim, left to let fly. Wheel or number keys to switch';
-    if (R.car && carTip > 0) return t ? 'CHUCK: let fly out the window' : p ? 'D-pad down: let fly out the window. Left stick in: something else' : 'Mouse to aim out the window, click (or G) to let fly'; return null;
+    if (R.down || R.busy()) return null; const t = E.TOUCH(), p = padOn() && !t; if (tip > 0 && R.onFoot()) return t ? 'AIM, then HIT. Tap the picture for another weapon' : p ? `Hold ${E.padName('lt')} to aim, ${E.padName('rt')} to let fly. Hold ${E.padName('lb')} for yer weapons` : 'Hold the right mouse button to aim, left to let fly. Wheel or number keys to switch';
+    if (R.car && carTip > 0) return t ? 'CHUCK: let fly out the window' : p ? `${E.padName('shoot')}: let fly out the window. Right stick looks about. Hold ${E.padName('horn')} for yer weapons` : 'Mouse to aim out the window, click (or G) to let fly'; return null;
   }
   let carTip = 0; R.on('enterCar', () => { touchAim = false; sx = 0; sy = -0.12; const w = W[SV.cur]; if (SV.cartip < 3 && w.shot && !w.melee && ammo() > 0) { SV.cartip++; carTip = 7; } }); R.on('lifted', () => strip()); R.on('backUp', () => { pend = null; touchAim = touchFire = false; blots.length = 0; for (const p of [...fights.keys()]) calm(p); });
 
@@ -425,13 +444,13 @@ export function makeCombat(R) {
   // ---------------------------------------------------------------- the hooks
   let last = null;
   return {
-    WEAPONS, give, has, current, holster, strip, fight, shoot, blast, choose, ammo: id => SV.have[idOf(id || SV.cur)] || 0, calm: p => calm(p), fighting: p => fights.has(p), blocking: a => guard(a), takes, get thumb() { return touchAim && E.TOUCH() && !R.car; }, pic: id => gear.pic(idOf(id) || 'fists'), cloud: (kind, x, y, owner) => cloud(kind, x, y, groundH(x, y) + 14, owner), get aiming() { return A.on; }, get hidden() { return !!inCloud && inCloud.kind === 'flour'; }, get lying() { return lying; }, trace, HIT, at: A, level(p) { pitchW = p; }, mark(down) { marked = 0.16; markCol = down ? '#ff5a4a' : '#fff'; }, dropped, drop, fights, shots: SHOTS, gear,
+    WEAPONS, give, has, current, holster, strip, fight, shoot, blast, choose, ammo: id => SV.have[idOf(id || SV.cur)] || 0, calm: p => calm(p), fighting: p => fights.has(p), blocking: a => guard(a), takes, get thumb() { return touchAim && E.TOUCH() && !R.car; }, pic: id => gear.pic(idOf(id) || 'fists'), cloud: (kind, x, y, owner) => cloud(kind, x, y, groundH(x, y) + 14, owner), get aiming() { return A.on; }, wheelPad, get wheel() { return !!wheel; }, get hidden() { return !!inCloud && inCloud.kind === 'flour'; }, get lying() { return lying; }, trace, HIT, at: A, level(p) { pitchW = p; }, mark(down) { marked = 0.16; markCol = down ? '#ff5a4a' : '#fff'; }, dropped, drop, fights, shots: SHOTS, gear,
     reset() {
-      SV = R.slot('combat', DEF); if (!has(SV.cur)) SV.cur = 'fists'; fights.clear(); slows.clear(); recent.clear(); clouds.length = dirty.length = hops.length = blots.length = 0; call = null; callT = 0; inCloud = null; pend = null; lock = null; A.on = touchAim = touchFire = false; dash.t = 0; cd = comboT = stripT = tip = carTip = shake = recoil = 0; for (const p of SHOTS) p.on = false; for (const d of dropped) d.t = 0; if (lying) for (const o of lying) o.off = 0; else lie(); gear.clear(); R.cam.want = { d: 86, side: 9, fov: 62 }; last = null;
+      SV = R.slot('combat', DEF); if (!has(SV.cur)) SV.cur = 'fists'; fights.clear(); slows.clear(); recent.clear(); clouds.length = dirty.length = hops.length = blots.length = 0; call = null; callT = 0; inCloud = null; pend = null; lock = null; A.on = touchAim = touchFire = false; wheel = markP = null; press = -1; dash.t = 0; cd = comboT = stripT = tip = carTip = shake = recoil = 0; for (const p of SHOTS) p.on = false; for (const d of dropped) d.t = 0; if (lying) for (const o of lying) o.off = 0; else lie(); gear.clear(); R.cam.want = { d: 86, side: 9, fov: 62 }; last = null;
     },
     // how fast people are going, for leading a throw; then everything else
     update(dt) {
-      if (R.G.state !== 'race') return; if (carTip > 0) carTip -= dt; for (const p of G.peds) if (!p.gone) { if (p.lx !== undefined && dt > 0) { p.mvx = clamp((p.x - p.lx) / dt, -150, 150); p.mvy = clamp((p.y - p.ly) / dt, -150, 150); } p.lx = p.x; p.ly = p.y; }
+      if (R.G.state !== 'race') return; if (wheel && performance.now() - wheel.seen > 400) { wheel = null; press = -1; } if (carTip > 0) carTip -= dt; for (const p of G.peds) if (!p.gone) { if (p.lx !== undefined && dt > 0) { p.mvx = clamp((p.x - p.lx) / dt, -150, 150); p.mvy = clamp((p.y - p.ly) / dt, -150, 150); } p.lx = p.x; p.ly = p.y; }
       aiming(dt); hero(dt); brawl(dt); fly(dt); hang(dt); drag(dt); phone(dt); gather(dt); if (shake > 0) shake = Math.max(0, shake - dt * 2.6);
       if (A.on && !soft()) { A.k = (A.k || 0) - 1; if (A.k <= 0 && W[SV.cur].shot) { A.k = 4; look(0, 0, 700); A.hot = !!A.it; } } else A.hot = false;
     },
@@ -445,7 +464,6 @@ export function makeCombat(R) {
       lastIn = i; if (dash.t <= 0) return false; const m = me(), f = R.foot, x = f.x, y = f.y, v = 330 * (0.4 + dash.t / 0.26 * 0.8); m.x = x; m.y = y; R.step(m, Math.cos(dash.a) * v * dt, Math.sin(dash.a) * v * dt, 7); if (R.inRiver(m.x, m.y, 4) && !R.inRiver(x, y, 4) || !R.inB(m.x, m.y)) { m.x = x; m.y = y; } f.vx = (m.x - x) / Math.max(dt, 1e-3); f.vy = (m.y - y) / Math.max(dt, 1e-3); f.x = m.x; f.y = m.y; m.wait = 0; return true;
     },
     key(k) { if (R.busy()) return false; if (R.car && k === '0') { const l = owned().filter(w => w.slot === 10); if (l.length) choose(l[(l.findIndex(w => w.id === SV.cur) + 1) % l.length].id); else stripT = 2; return true; } if (R.car && /^[1-9]$/.test(k)) { const w = WEAPONS[+k - 1]; if (!choose(w.id)) stripT = 2; return true; } if (R.car && k === 'g') { ctl.fireHit = true; return true; } if (k === 'x') { if (SV.cur !== 'fists') { last = SV.cur; choose('fists'); } else if (last && has(last)) choose(last); else cycle(1); return true; } return false; },
-    pad(hit, down1) { if (R.car) { if (down1(13)) ctl.fireHit = true; if (down1(10)) cycle(1); } return false; },
     hud, hint,
   };
 }

@@ -50,7 +50,7 @@ export function makeActivities(R) {
   const best = (id, v, low) => { const b = sv().best, o = b[id]; if (o !== undefined && (low ? v >= o : v <= o)) return false; b[id] = v; R.keep(); return true; };
   const mmss = t => { t = Math.max(0, t); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; }, mms = t => `${mmss(t)}.${Math.floor(t * 10 % 10)}`;
   const padBtn = i => E.pads.some(P => { const g = P.id !== null && E.padOf(P); return g && g.mapping === 'standard' && g.buttons[i]?.pressed; });
-  const held = () => !!(E.keys.q || E.keys.h || E.keys.e || R.ctl.fire || padBtn(2) || (R.onFoot() && padBtn(0)));   // (leaning on the button: spraying, reeling in)
+  const held = () => !!(E.keys.q || E.keys.h || E.keys.e || R.ctl.fire || padBtn(R.car ? 4 : 2) || (R.onFoot() && padBtn(0)));   // (leaning on the button: spraying, reeling in)
   // canvas pictures for signs, and solid shapes
   function sign(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
   const mats = {}, mat = (c, e = 0) => mats[c + e] ||= new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, emissive: e ? c : '#000', emissiveIntensity: e });
@@ -147,7 +147,7 @@ export function makeActivities(R) {
       if (cur?.fire && R.car && (k === 'q' || k === 'h' || k === 'e')) { cur.fire(); return true; }
       return false;
     },
-    pad(hit, down1) { if (R.car && down1(12)) { toggle(); return true; } if (cur?.fire && R.car && hit('horn')) { cur.fire(); return true; } return false; },
+    pad(hit, down1) { if (R.car && down1(12)) { toggle(); return true; } if (cur?.fire && R.car && (R.padStd ? down1(4) : hit('horn'))) { cur.fire(); return true; } return false; },
     use() { if (cur) return !!(cur.use && !R.car && cur.use()); const s = starter(); if (!s) return false; if (R.stars && !s.wanted) { R.HUD.note('Lose the guards first', '#ff9a8a'); return true; } s.run(); return true; },
     percent() {   // how much of it all he has done, 0 to 1 (the book's "Odd jobs and larks")
       const s = sv(), of = [[s.jumps.length, RAMPS().length], [s.caps.length, A.mad?.length], [s.wells.length, A.wells?.length], [s.gnomes.length, A.gnomes?.length], [Object.values(s.races).filter(r => r.won).length, A.races?.length]].filter(p => p[1]);

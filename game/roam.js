@@ -208,8 +208,7 @@ export function makeRoam(E) {
     for (const P of E.pads) {
       const g = E.padOf(P); if (!g) continue; const dz = v => Math.abs(v) < 0.2 ? 0 : Math.sign(v) * (Math.abs(v) - 0.2) / 0.8, ax = i => { const v = g.axes[i] || 0; return Math.abs(v) <= 1.01 ? dz(v) : 0; };
       r += P.steer; f += -ax(1); if (P.up > 0.3 || P.boost && g.mapping !== 'standard') run = true; const raw = g.mapping !== 'standard', xpad = raw && g.axes.length === 8;   // (Linux's raw Xbox pads have the triggers on 2 and 5)
-      P.lookX = ax(xpad ? 3 : 2); P.lookY = ax(xpad ? 4 : raw && g.axes.length > 5 ? 5 : 3); lx += P.lookX; ly += P.lookY;
-      if (g.mapping === 'standard') f += (g.buttons[12]?.pressed ? 1 : 0) - (g.buttons[13]?.pressed ? 1 : 0);
+      P.lookX = ax(xpad ? 3 : 2); P.lookY = ax(xpad ? 4 : raw && g.axes.length > 5 ? 5 : 3); if (!R.combat.wheel) { lx += P.lookX; ly += P.lookY; }
     }
     const l = Math.hypot(f, r); if (l > 1) { f /= l; r /= l; } return { f, r, run, lx, ly };
   }
@@ -389,13 +388,19 @@ export function makeRoam(E) {
 
   // ---- the camera, on foot (in a car it's the racer's own chase camera)
   const V3 = new THREE.Vector3();
+  // from a car, the right stick looks about and pressing it in looks behind, as long as it's held
+  let glanceA = 0, back = false;
+  function glance(dt, v) {
+    if (!car || G.paused) { v.off = glanceA = 0; back = false; return; } let x = 0, y = 0; if (!R.combat.wheel) for (const P of E.pads) { const g = E.padOf(P); if (g && g.mapping === 'standard') { x = g.axes[2] || 0; y = g.axes[3] || 0; if (Math.hypot(x, y) > 0.3) break; x = y = 0; } }
+    const want = x || y ? Math.atan2(x, -y) * Math.min(1, Math.hypot(x, y)) : 0; glanceA += clamp(want - glanceA, -1, 1) * Math.min(1, dt * 7); v.off = back ? Math.PI : Math.abs(glanceA) < 0.004 ? 0 : glanceA;
+  }
   function camera(dt, v) {
     if (G.state !== 'race' && G.state !== 'title') return false;
     if (G.state === 'title') { // round and round the village, slowly
       const p = VILLAGES[1], a = G.now * 0.00004, x = p.x + Math.cos(a) * 1050, y = p.y + Math.sin(a) * 1050; v.cam.position.set(x, groundH(x, y) + 330, y); v.cam.lookAt(p.x, groundH(p.x, p.y) + 30, p.y); lens(v, 55); E.skyFollow(v.cam); E.placeSun(p.x, p.y, 950); cam.x = x; cam.y = y; cam.yaw = a + Math.PI; return true;
     }
-    if (car && R.craft?.view?.(dt, v)) { if (G.paused || down) quietSiren(); return true; }
-    if (car) { cam.x = v.cam.position.x; cam.y = v.cam.position.z; cam.yaw = v.yaw ?? car.angle; if (G.paused || down) quietSiren(); return false; }
+    glance(dt, v); if (car && R.craft?.view?.(dt, v)) { if (G.paused || down) quietSiren(); return true; }
+    if (car) { cam.x = v.cam.position.x; cam.y = v.cam.position.z; cam.yaw = (v.yaw ?? car.angle) + (v.off || 0); if (G.paused || down) quietSiren(); return false; }
     if (G.paused) quietSiren();
     if (first('camera', dt, v)) return true;
     const px = me.x, py = me.y, gy = groundH(px, py) + (me.z || 0) * (me.state === 'walk' ? 1 : 0.6); if (!cam.init) { cam.init = true; cam.gx = px; cam.gy = gy; cam.gz = py; cam.d = 86; }
@@ -424,7 +429,7 @@ export function makeRoam(E) {
   function key(k) {
     if (G.state === 'title') { if (k === 'enter' || k === '1') { if (!document.querySelector('#title button.sel') || k === '1') { E.startRace(false); return true; } return false; } return ['t', 'p', 'z', '2', 'o', 'c', 'g', 'k'].includes(k); }
     if (G.state !== 'race') return false;
-    if (G.paused) { map = false; if (k === 'escape') { E.onPress('p'); return true; } return false; }
+    if (G.paused) { map = false; if (k === 'escape') { if (!E.controlsShut()) E.onPress('p'); return true; } return false; }
     if (k === 'escape') { if (map) map = false; else if (menu.open) menu.close(); else if (!first('back')) E.onPress('p'); return true; }
     if (map && k !== 'p' && k !== 'n') { if (k === 'm' || k === 'tab') map = false; else if (k === 'j' || k === 'e' && E.TOUCH()) first('book'); else if (!/^code:/.test(k)) HUD.big.key(k); return true; }
     if (k === 'p') { map = false; unlock(); quietSiren(); return false; }
@@ -442,12 +447,29 @@ export function makeRoam(E) {
   function openMap() { map = !map; held.aim = held.fire = padHeld.aim = padHeld.fire = false; }   // (the world waits while it's up: index.html)
   function shout() { if (car.bubble) return; car.bubble = { text: who.yock, t: 2.8 }; car.arm = 2.8; E.say(who.yock, who.pitch); }
   function use() { if (map) { first('book'); return; } if (busy() || down) return; ctl.use = true; story.press() || first('use'); }   // E, A or the USE button: whatever's in front of him
-  const PB = [];
+  const PB = []; let padStd = false;
+  // a proper one: laid out like GTA V on an Xbox. (Which pedal's which is in padStep in index.html, looking about in footInput and glance, the page that shows it in game/controls.js: keep them the same)
+  let honk = false; const back2horn = () => { const h = honk; honk = false; return h ? 'horn' : undefined; };
+  function padGTA(hit, g, bt, down1, dx, dy) {
+    const foot = onFoot(), W = R.combat; padHeld.aim = foot && !!bt[6]; padHeld.fire = !!bt[foot ? 7 : 4]; back = !foot && !!bt[11];
+    // held: the weapon wheel, and whatever the stick's at when it's let go. Tapped: the one before (on foot) or the next (in a car)
+    const X = E.padSwap() ? 3 : 2; W.wheelPad(!!bt[foot ? 4 : X], g.axes, foot ? -1 : 1);
+    if (first('pad', hit, down1, dx, dy)) return; if (busy() || down) return;
+    if (hit('yock')) inOut(); if (hit('reset')) openMap(); if (down1(15)) use();
+    if (down1(13)) { if (!story.skip()) first('key', 'b'); }   // (hurries the talk on, or eats what's in his pocket)
+    if (foot) {
+      if (down1(7)) ctl.fireHit = true; if (down1(5)) ctl.next = true; if (down1(10)) ctl.crouch = true; if (hit('horn')) ctl.jump = true; if (hit('gas')) use();
+      if (hit('brake') && !(bt[6] && first('key', 'r'))) ctl.melee = true; if (down1(12)) first('key', 'j'); if (down1(14)) first('key', 'x');
+    } else {
+      if (down1(4)) ctl.fireHit = true; if (down1(10)) honk = true; if (hit('brake')) { if (car.air) honk = true; else shout(); }
+      if (down1(14) && Math.abs(car.speed) < 60 && !car.air && !car.boat) toRoad(car, 'Back on the road');
+    }
+  }
   function pad(hit, P, dx = 0, dy = 0) {   // the controller, while he's out and about
-    const g = P && E.padOf(P), std = g && g.mapping === 'standard', was = PB[P ? P.slot : 0] || [], bt = std ? g.buttons.map(b => b.pressed || b.value > 0.4) : [], down1 = i => bt[i] && !was[i]; PB[P ? P.slot : 0] = bt;
+    const g = P && E.padOf(P), std = g && g.mapping === 'standard', was = PB[P ? P.slot : 0] || [], bt = std ? g.buttons.map(b => b.pressed || b.value > 0.4) : [], down1 = i => bt[i] && !was[i]; PB[P ? P.slot : 0] = bt; if (bt.some(Boolean)) padStd = true; else if (g && !std) padStd = false;
     if (menu.open) { menu.pad(hit, dx, dy); return; } if (hit('pause')) return; if (map) { padHeld.aim = padHeld.fire = false; HUD.big.pad(hit); return; }
-    if (std && onFoot()) { padHeld.aim = bt[6]; padHeld.fire = bt[7]; if (down1(7)) ctl.fireHit = true; if (down1(4)) ctl.prev = true; if (down1(5)) ctl.next = true; if (down1(10)) ctl.crouch = true; if (first('pad', hit, down1, dx, dy)) return; if (hit('yock')) inOut(); if (hit('reset')) openMap(); if (hit('horn')) ctl.jump = true; if (hit('brake')) ctl.melee = true; if (hit('gas')) use(); return; }
-    if (std) padHeld.aim = padHeld.fire = false; if (first('pad', hit, down1, dx, dy)) return;
+    if (std) { padGTA(hit, g, bt, down1, dx, dy); return back2horn(); }
+    if (first('pad', hit, down1, dx, dy)) return;
     if (hit('yock')) inOut(); if (hit('reset')) openMap(); if (hit('mute')) return;
     if (hit('gas') && (onFoot() || Math.abs(car.speed) < 30)) use(); if (hit('horn')) { if (onFoot()) ctl.melee = true; else return 'horn'; } if (hit('brake') && onFoot()) ctl.melee = true; if (hit('drift') && onFoot()) ctl.jump = true;
   }
@@ -475,7 +497,7 @@ export function makeRoam(E) {
     else { s = AC.createOscillator(); s.type = o.type || 'square'; s.frequency.setValueAtTime(o.f0 || 440, t0); s.frequency.exponentialRampToValueAtTime(o.f1 || o.f0 || 440, t0 + T); s.connect(a); } s.start(t0); s.stop(t0 + T + 0.03);
   }
 
-  const R = { INSIDE, outdoors, law: LAW, LINES, on, emit, slot, ctl, clock, here, busy, use, marks, first, hurtPlayer, hurtPed, hurtCar, moveTo, synth, step, pushOut, knock, bang, locate, inB, sendHome, scare, floor: (x, y) => first('floor', x, y) || 0, get inside() { return inside; }, set inside(v) { inside = v; }, get armour() { return armour; }, set armour(v) { armour = clamp(v, 0, 100); }, set wind(v) { wind = v; }, get menu() { return menu; }, get mods() { return mods; }, get spares() { return spares; }, inBuilding, inRiver, roadEdge, onSide, pick, rand, clamp, lerp, wrapA, groundH, THREE, scene, sfx, puff, addText,
+  const R = { INSIDE, outdoors, law: LAW, LINES, on, emit, slot, ctl, clock, here, busy, use, marks, first, hurtPlayer, hurtPed, hurtCar, moveTo, synth, step, pushOut, knock, bang, locate, inB, sendHome, scare, floor: (x, y) => first('floor', x, y) || 0, get inside() { return inside; }, set inside(v) { inside = v; }, get armour() { return armour; }, set armour(v) { armour = clamp(v, 0, 100); }, set wind(v) { wind = v; }, get menu() { return menu; }, get mods() { return mods; }, get spares() { return spares; }, inBuilding, inRiver, roadEdge, onSide, get padStd() { return padStd; }, pick, rand, clamp, lerp, wrapA, groundH, THREE, scene, sfx, puff, addText,
     E, G, S, KMH: 0.19, T, N, ND, graph, PLACES, TAPES, save, keep, dist, SPEC, spawn, scrap, fit, putOnRoad, follow, ahead, enter, leave, toRoad, kerb, at, earn, crime, clearHeat, inOut, turf, edge, dig, start, update, draw, camera, far, live, hit, key, pad, trafficDrive, offstage, seenByCam, cam, laneOf,
     get car() { return car; }, get foot() { return foot; }, get me() { return me; }, get officers() { return officers; }, human, onFoot, nearestCar, get hp() { return hp; }, set hp(v) { hp = v; }, get wind() { return wind; }, get stars() { return stars; }, get heat() { return heat; }, get unseen() { return unseen; }, get down() { return down; }, get getting() { return gettingT; }, headStart(s) { copT = s; }, get map() { return map; }, set map(v) { map = v; }, get t() { return t; },
     get HUD() { return HUD; }, get story() { return story; }, wipe() { Object.assign(save, blank()); keep(); }, flattened, lifted, unlock, grab, hud: () => HUD.draw() };
