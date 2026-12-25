@@ -271,7 +271,7 @@ export function makeCraft(R) {
   // ================================================================ every step
   function fly(c, inp, dt) { if (c.sunk > 0) return false; if (c.boat) { sail(c, inp, dt); return true; } if (c.air) { if (c.dead) { c.zz = surf(c.x, c.y, (c.zz || 0) + 5); return true; } soar(c, inp, dt); return true; } return false; }
   // getting stuck less: hard at it and going nowhere, it gets a bit narrower till it's out
-  function unstick(c, dt) { const R0 = c.r0 ||= c.r, go = keysGo(); if (go && abs(c.speed) < 45 && hypot(c.x - (c.sx ?? c.x), c.y - (c.sy ?? c.y)) < 26) { c.jamT = (c.jamT || 0) + dt; } else { c.jamT = 0; c.sx = c.x; c.sy = c.y; } if (c.jamT > 1) c.r = max(R0 * 0.55, c.r - 14 * dt); else if (c.r < R0) c.r = min(R0, c.r + 5 * dt); if (c.jamT > 3.5 && !c.toldR) { c.toldR = true; R.HUD.note(E.TOUCH() ? 'Stuck? R puts ye back on the road' : 'Stuck? R puts ye back on the road', '#ffe9a0'); } }
+  function unstick(c, dt) { const R0 = c.r0 ||= c.r, go = keysGo() && !R.activities?.cur?.freeze; if (go && abs(c.speed) < 45 && hypot(c.x - (c.sx ?? c.x), c.y - (c.sy ?? c.y)) < 26) { c.jamT = (c.jamT || 0) + dt; } else { c.jamT = 0; c.sx = c.x; c.sy = c.y; } if (c.jamT > 1) c.r = max(R0 * 0.55, c.r - 14 * dt); else if (c.r < R0) c.r = min(R0, c.r + 5 * dt); if (c.jamT > 3.5 && !c.toldR) { c.toldR = true; R.HUD.note(E.TOUCH() ? 'Stuck? R puts ye back on the road' : 'Stuck? R puts ye back on the road', '#ffe9a0'); } }
   const keysGo = () => { const k = E.keys; return k.w || k.s || k.arrowup || k.arrowdown || E.pads.some(p => p.up > 0.4 || p.down > 0.4); };
   function update(dt) {
     RAMPS = R.places?.RAMPS?.length ? R.places.RAMPS : TEST;

@@ -288,8 +288,8 @@ export function makeGarda(R) {
   function endStop() { if (!S1) return; const { cop, car, v0 } = S1; S1 = null; if (car.ai === pulled) { car.ai = R.trafficDrive; car.dodge = 0; car.v0 = v0; } if (cop.law && cop.law.mode === 'stop') { cop.lit = false; for (const o of cop.law.out) if (o.mode === 'stop') o.mode = 'back'; if (!cop.law.out.length && !L.stars) patrolling(cop); else if (L.stars) after(cop); else cop.law.mode = 'patrol'; } }
   // somebody else fighting: whoever's nearest runs over and puts a stop to it
   function trouble(x, y, who) {
-    if (L.stars || R.down) return; const at = { x, y }; let o = null, bd = 950; for (const q of R.officers) if (!q.gone && q.mode === 'beat' && q.state === 'walk' && dist(q, at) < bd) { bd = dist(q, at); o = q; }
-    if (!o) { const c = fleet().filter(c => c.law.mode === 'patrol' && !c.law.out.length && dist(c, at) < 420)[0]; if (c && getOut(c, 1, 'nab')) o = c.law.out[0]; } if (!o || R.officers.some(q => q.mode === 'nab' && q !== o)) return;
+    if (L.stars || R.down || R.officers.some(q => !q.gone && q.mode === 'nab')) return; const at = { x, y }; let o = null, bd = 950; for (const q of R.officers) if (!q.gone && q.mode === 'beat' && q.state === 'walk' && dist(q, at) < bd) { bd = dist(q, at); o = q; }
+    if (!o) { const c = fleet().filter(c => c.law.mode === 'patrol' && !c.law.out.length && dist(c, at) < 420)[0]; if (c && getOut(c, 1, 'nab')) o = c.law.out[0]; } if (!o) return;
     o.mode = 'nab'; o.at = at; o.perp = who; o.nabT = 18; o.say = { text: SAY.nab[0], t: 2 };
   }
   function nab(o, dt) {

@@ -16,7 +16,7 @@ export function makeOdd(A) {
   const SOMEBODY = ['A voice', 'A woman with a cold', 'Somebody\'s mammy', 'A man in a hurry', 'The other Packie', 'Him again'];
   function answer(p) {
     const rang = p.ring > 0; p.ring = 0; phoneT = rand(50, 110); sfx('tick'); const L = Object.keys(CALLS).filter(k => k !== lastJob); let j = null; for (let k = 0; k < 8 && !j; k++) { const n = pick(L); j = CALLS[n](p, pick(SOMEBODY)); if (j) lastJob = n; }
-    if (!j) { R.HUD.note('"Wrong number."', '#fff'); return; } j.sub = j.sub || (rang ? 'It was for you' : 'Ask and ye shall receive'); A.begin(j);
+    if (!j) { R.HUD.note('"Wrong number."', '#fff'); return; } j.sub = j.sub || (rang ? 'It was for you' : 'Ask and ye shall receive'); if (!A.begin(j)) j.tidy?.();
   }
   const wage = (n = 1) => Math.round((45 + Math.min(12, sv().calls) * 6 + rand(0, 15)) * n), paid = (big, sub, n) => { sv().calls++; win(big, `${sub}  ·  €${n}`, n); if (sv().calls === 15) { R.HUD.note('Fifteen odd jobs done! +€500', '#ffd400'); R.earn(500); } };
   const placeFar = (p, lo, hi) => A.byRoad(pick(Object.values(P).filter(q => q.name && dist(q, p) > lo && dist(q, p) < hi)) || P.home), named = c => c.type === 'hatch' ? 'the wee hatchback' : c.name.replace(/^(a|an) /, 'the ');
@@ -112,7 +112,7 @@ export function makeOdd(A) {
   mesh(cyl(0.35, 0.8, 46, 6), '#3a2a18', 0, 23, 0, rod); mesh(ball(1.7), '#c8102e', 0, 1, 0, float3); mesh(ball(1.6), '#ffffff', 0, -0.4, 0, float3); mesh(cyl(0.25, 0.25, 5, 5), '#c8102e', 0, 3.5, 0, float3);
   const FISH = [['an oul\' boot', 0.7, 1.4, 2, 0.25], ['a wee trout', 0.3, 1.8, 8, 0.4], ['a flounder', 0.4, 2.4, 10, 0.45], ['a sea trout', 1, 5, 18, 0.65], ['a salmon', 3, 14, 40, 0.95], ['Packie\'s other wellie', 1.1, 1.1, 5, 0.2], ['a shoppin\' trolley', 11, 13, 15, 0.6], ['a pike with an attitude', 4, 16, 45, 1.15], ['somebody\'s false teeth', 0.1, 0.1, 25, 0.15], ['the biggest salmon in the Foyle', 15, 24, 120, 1.35]];
   { const p = P.pier || P.foyle; if (p) {   // the nearest dry spot on the bank to there
-      const r = E.riverNear(p.x, p.y), a = Math.atan2(r.y - p.y, r.x - p.x); let x = p.x, y = p.y, k = 0; if (R.inRiver(x, y, 0)) while (R.inRiver(x, y, 8) && k++ < 400) { x -= Math.cos(a) * 6; y -= Math.sin(a) * 6; } else while (!R.inRiver(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 0) && k++ < 900) { x += Math.cos(a) * 6; y += Math.sin(a) * 6; } if (k < 900 && !R.inBuilding(x, y, 10)) fish = { x, y, a };
+      const r = E.riverNear(p.x, p.y), a = p.end ? p.a : Math.atan2(r.y - p.y, r.x - p.x); let { x, y } = p.end || p, k = 0; if (p.end) { x += Math.cos(a) * 12; y += Math.sin(a) * 12; } else if (R.inRiver(x, y, 0)) while (R.inRiver(x, y, 8) && k++ < 400) { x -= Math.cos(a) * 6; y -= Math.sin(a) * 6; } else while (!R.inRiver(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 0) && k++ < 900) { x += Math.cos(a) * 6; y += Math.sin(a) * 6; } if (k < 900 && !R.inBuilding(x, y, 10)) fish = { x, y, a };
       if (fish) { const g = new THREE.Group(); mesh(box(12, 8, 9), '#2a6a8a', -10, 4, -16, g); mesh(box(12.6, 1.4, 9.6), '#e8e4da', -10, 8.6, -16, g); const q = mesh(cyl(0.35, 0.8, 46, 6), '#3a2a18', 2, 18, 34, g); q.rotation.z = -0.8; mesh(cyl(4.5, 3.6, 8), '#7a8a92', -14, 4, 22, g); A.prop(g, fish.x, fish.y, fish.a, 1200); A.starters.push({ x: fish.x, y: fish.y, r: 42, foot: true, hint: '{press}: fish', run: () => A.begin(angling()) }); } } }
   function angling() {
     const s = { st: 'cast', m: 0, ph: -1.57, n: 0, kg: 0 }, water = () => 0.5, nx = -Math.sin(fish.a), ny = Math.cos(fish.a); let f = null;
