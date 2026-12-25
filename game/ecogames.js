@@ -19,7 +19,7 @@ export function makeGames(R, eco) {
     const mine = card(), dab = new Set(), bag = shuffle(Array.from({ length: 24 }, (_, i) => i + 1)), called = []; let t = 2.2, line = null, house = null, won = 0, lock = 0, msg = 'Eyes down...', endT = 0;
     const others = RIVALS.map(([n]) => ({ n, c: card() })), pays = { line: Math.round(stake * 1.5), house: stake * 4 };
     const el = eco.panel({ cls: 'bingo', html: `<h3>EYES DOWN</h3><div class="sub">Stake €${stake} · a line pays €${pays.line} · FULL HOUSE €${pays.house}</div><div class="call"><div class="ball">?</div><div><b>Settle yerselves, ladies.</b><div class="last"></div></div></div><div class="card">${mine.map((n, i) => `<button id="bg${i}" data-n="${n}">${n}</button>`).join('')}</div><div class="riv"></div><div class="msg"></div>`,
-      tick, back: () => { if (house) return false; R.HUD.note('Ye can\'t walk out in the middle of a game! They\'d never let ye back', '#ffb0a0'); return true; } });
+      tick, back: () => { if (house) { eco.shut(); over(won, house); return true; } R.HUD.note('Ye can\'t walk out in the middle of a game! They\'d never let ye back', '#ffb0a0'); return true; } });
     const $ = q => el.querySelector(q), say = m => { msg = m; $('.msg').textContent = m; }, bs = [...el.querySelectorAll('.card button')]; eco.nav.select(bs[0]); say(msg);
     bs.forEach(b => b.onclick = () => {
       if (house || lock > 0) return; const n = +b.dataset.n; if (dab.has(n)) return;
@@ -56,7 +56,7 @@ export function makeGames(R, eco) {
   }
   function darts(stake, foe, over) {   // foe: { name, avg (a visit) }
     board ||= drawBoard(); let t = Math.random() * 20, visit = 0, me = 0, them = 0, stuck = [], state = 'throw', wait = 0, last = '', flash = 0, ox = 0, oy = 0; const wob = 0.36 + Math.min(1, eco.drunk() / 5) * 0.55, hit = { x: 0, y: 0 };
-    const el = eco.panel({ cls: 'darts', html: `<h3>ARROWS AGAINST ${foe.name.toUpperCase()}</h3><canvas width="700" height="480"></canvas><button id="dThrow">THROW</button>`, tick, back: () => { eco.shut(); over(false, me, them, true); return true; } }), cv = el.querySelector('canvas'), x = cv.getContext('2d'), b = el.querySelector('#dThrow'); eco.nav.select(b); b.onclick = cv.onclick = throwIt;
+    const el = eco.panel({ cls: 'darts', html: `<h3>ARROWS AGAINST ${foe.name.toUpperCase()}</h3><canvas width="700" height="480"></canvas><button id="dThrow">THROW</button>`, tick, back: () => { const done = state === 'end'; eco.shut(); over(done && me > them, me, them, !done); return true; } }), cv = el.querySelector('canvas'), x = cv.getContext('2d'), b = el.querySelector('#dThrow'); eco.nav.select(b); b.onclick = cv.onclick = throwIt;
     function throwIt() { if (state !== 'throw') return; const [n, name] = score(hit.x, hit.y); stuck.push([hit.x, hit.y]); me += n; last = `${name}${n ? '' : '!'}`; flash = 1; R.sfx(n ? 'thud' : 'bump', { g: 0.35, rate: 1.9 }); if (n >= 50) R.sfx('cheer', { g: 0.35 }); t += 3 + Math.random() * 9; if (stuck.length === 3) { state = 'them'; wait = 1.5; b.disabled = true; } }
     function tick(dt) {
       t += dt; if (flash > 0) flash -= dt;
