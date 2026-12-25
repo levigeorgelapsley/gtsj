@@ -645,7 +645,7 @@ export function makeBikes(H) {
         ph += dt * (3 + wNow * 11); const am = 0.25 + wNow * 0.55;
         inf[M.steer] = a / 0.16; inf[M.limp] = 1 - sm(wNow * 1.4); inf[M.waveA] = Math.cos(ph) * am * sm(wNow * 2); inf[M.waveB] = Math.sin(ph) * am * sm(wNow * 2); inf[M.noArm] = arm.visible ? 1 : 0;
       };
-      const rider = { mesh: rd, lean(a) { const k = clamp(a / 0.6, -1, 1); inf[M.right] = Math.max(0, k); inf[M.left] = Math.max(0, -k); }, tuck(t) { inf[M.tuck] = clamp(t, 0, 1) * (1 - inf[M.fly]); }, fly(f) { inf[M.fly] = clamp(f, 0, 1); inf[M.tuck] *= 1 - inf[M.fly]; }, wind(v) { wind = v; } };
+      const rider = { mesh: rd, seat: { ...b.pose, piv: b.head[0], turn: b.wide ? 0.6 : TURN }, lean(a) { const k = clamp(a / 0.6, -1, 1); inf[M.right] = Math.max(0, k); inf[M.left] = Math.max(0, -k); }, tuck(t) { inf[M.tuck] = clamp(t, 0, 1) * (1 - inf[M.fly]); }, fly(f) { inf[M.fly] = clamp(f, 0, 1); inf[M.tuck] *= 1 - inf[M.fly]; }, wind(v) { wind = v; } };
       return { arm, tail: mat.userData.tail, rider };
     };
   }

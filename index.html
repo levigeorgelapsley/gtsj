@@ -408,6 +408,7 @@ const DGCARS = MAP_ID !== 'capetown' ? await import('./real/cars.js') : null;   
 const CAPE = MAP_ID === 'capetown' && !/[?&]real=0/.test(location.search) ? Object.assign({}, ...await Promise.all(['capetown-scenery', 'capetown-buildings', 'palms', 'capetown-cars', 'cars', '../people/capetown'].map(n => import(`./real/${n}.js`)))) : null;
 // the realistic look's own parts (today's maps, not Cape Town in 1975): walls, bales, lights; houses; 3D people, cows and sheep
 const [{ wallBuilder, baleModel, potholeModel, lampInto, tube }, { buildHouses, housesInTurn }, { makeCreatures }] = MAP_ID !== 'capetown' || CAPE ? await Promise.all([import('./real/props.js'), import('./real/houses.js'), import('./people/people.js')]) : [{}, {}, {}];
+const LOOKS = MAP_ID !== 'capetown' && !/[?&](looks|people)=0/.test(location.search) ? await import('./real/people.js') : null;   // (the people, up close: ?looks=0 for the plain ones)
 const ISL = MD.ISLAND ? await Promise.all([import('./maps/inishyock-play.js'), import('./real/island.js')]) : null;   // Inishyock only: its rules (sand, tide, flight, the pier) and its landmarks, sea and cliffs
 const { RAW_M, MARKS, RIVER_M, OSM_BUILDINGS, OSM_SIDE, OSM_LANDUSE, OSM_WALLS, OSM_STOPS, OSM_POLES, DEM_GRID, ROAD_HDM, ROAD_HW, ROAD_JUNC } = MD;
 const PLX = await import('./game/places.js');   // (what's been added to the real map)
@@ -4753,7 +4754,8 @@ skidMesh.renderOrder = -3; skidMesh.frustumCulled = false; scene.add(skidMesh);
 const BLOOD = /[?&]blood=0/.test(location.search) ? null : makeBlood({ THREE, hash, groundH, groundN, scene });
 
 // Donegal: 3D people, cows and sheep (?people=0 puts the old drawings back). Cape Town keeps its sprites, gulls and penguins.
-const CREAT = (!THEME.sea || CAPE) && !/[?&]people=0/.test(location.search) ? makeCreatures({ THREE, hash, groundH, sunDir: SUN_DIR, anisotropy: Math.min(4, ANISO), crew: CAPE && CAPE.CAPE_CREW }) : null;
+const CREAT0 = (!THEME.sea || CAPE) && !/[?&]people=0/.test(location.search) ? makeCreatures({ THREE, hash, groundH, sunDir: SUN_DIR, anisotropy: Math.min(4, ANISO), crew: CAPE && CAPE.CAPE_CREW }) : null;
+const CREAT = LOOKS && CREAT0 ? LOOKS.makePeople({ THREE, hash, groundH, sunDir: SUN_DIR, anisotropy: Math.min(4, ANISO), old: CREAT0, tier: () => QL, puff: (x, y, h) => puff(x, y, 1, 'rgba(222,226,230,.4)', 8, 2.4, 1.5, 0, 'puff', h) }) : CREAT0;
 if (CREAT) { scene.add(CREAT.group); sheepBody.visible = sheepDark.visible = false; }
 
 // per-race objects, rebuilt by newRace()
@@ -4836,6 +4838,7 @@ function sync3D() {
     else v.sh.visible = !sun.castShadow;
   }
   if (R.ghost) syncGhost();
+  if (ROAM && CREAT && CREAT.ride) CREAT.ride(ROAM.me, ROAM.car && R.cars.get(ROAM.car), ROAM.car);
   if (CREAT) CREAT.sync(now, peds, sheep, cows, { cams: TWO ? VIEWS.map(v => v.cam) : [camera], player });
   else {
   peds.forEach((p, i) => {
