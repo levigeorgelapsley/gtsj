@@ -100,12 +100,12 @@ export function makeRoam(E) {
   }
   // its model, as it is now: with whoever's in it (built again whenever that changes)
   const char = new THREE.MeshStandardMaterial({ color: '#1d1916', roughness: 0.95 });
-  function fit(c) {
-    const old = G.R.cars.get(c); if (old) { scene.remove(old.G); const k = G.R.objs.indexOf(old.G); if (k >= 0) G.R.objs.splice(k, 1); }
+  function fit(c, keep) {   // keep: only a change of driver, so its dents stay. Otherwise one that's been mended (hp 100) comes out like new
+    if (!keep && c.hp >= 100 && !c.dead) R.craft?.mend?.(c); const old = G.R.cars.get(c); if (old) { scene.remove(old.G); const k = G.R.objs.indexOf(old.G); if (k >= 0) G.R.objs.splice(k, 1); }
     const v = E.buildCar(c); G.R.cars.set(c, v); G.R.objs.push(v.G);
     if (v.rider && c.driver === 'nobody') { v.rider.mesh.visible = false; }
-    if (c.garda) dressGarda(v, c);
-    if (c.dead) v.G.traverse(o => { if (o.isMesh && o !== v.sh) o.material = char; });
+    if (c.garda && !c.ownLamps) dressGarda(v, c);
+    R.craft?.fitted?.(c, v); if (c.dead) v.G.traverse(o => { if (o.isMesh && o !== v.sh) o.material = char; });
     E.onePass(v.G);
   }
   const lampOn = [new THREE.MeshBasicMaterial({ color: '#2f6bff' }), new THREE.MeshBasicMaterial({ color: '#2f6bff' })], lampBase = new THREE.MeshStandardMaterial({ color: '#dfe6ee', roughness: 0.4 });
@@ -296,9 +296,9 @@ export function makeRoam(E) {
 
   // ---------------------------------------------------------------- in and out of things
   const edgeD = (c, p) => { const dx = p.x - c.x, dy = p.y - c.y, ca = Math.cos(c.angle), sa = Math.sin(c.angle); return Math.hypot(Math.max(0, Math.abs(dx * ca + dy * sa) - c.len / 2), Math.max(0, Math.abs(-dx * sa + dy * ca) - c.wid / 2)); };
-  function nearestCar(max = 34) { let b = null, bd = max; for (const c of G.cars) { if (c.dead || c.sunk > 0 || c.locked || Math.abs(c.x - foot.x) > 150 || Math.abs(c.y - foot.y) > 150) continue; const d = edgeD(c, foot); if (d < bd) { bd = d; b = c; } } return b; }
+  function nearestCar(max = 34) { let b = null, bd = max; for (const c of G.cars) { if (c.dead || c.sunk > 0 || c.locked || Math.abs(c.x - foot.x) > 150 || Math.abs(c.y - foot.y) > 150) continue; const d = edgeD(c, foot); if (d - (c.boat ? 34 : 0) < bd) { bd = d; b = c; } } return b; }
   function inOut() {
-    if (busy() || inside) return;
+    if (busy() || inside || car && R.craft?.noExit?.(car)) return;   // (not at 300 feet)
     if (R.moves.getting) { R.moves.hurry(); slow = 0.35; return; }   // (pressed again: get on with it)
     if (down || slow > 0) return; slow = 0.35;
     if (car) { if (Math.hypot(car.vx, car.vy) > 190 && !(car.alt > 20)) R.moves.bail(); else leave(); return; }   // (still going? He throws himself out)
@@ -319,13 +319,13 @@ export function makeRoam(E) {
     } else if (!c.mine && !c.story && !c.stolen && G.peds.some(p => !p.me && !p.gone && p.state === 'walk' && dist(p, c) < 300)) crime(0.45, 'Somebody seen ye');
     c.ai = null; c.copOn = false; c.stolen = true; c.parked = false; c.siren = false; c.way = null; c.dodge = 0; c.driver = 'dezzie'; c.turn = Math.min(c.turn, 2.2);
     Object.assign(c, { player: true, pi: 0, who, stats, banner: null, bubble: null, quip: null, hintT: 0, lastLap: 1, lastVillage: -2, shake: 0, fx: null, topKmh: 0, driftT: 0, boost: Math.max(c.boost, 0.6), speed: c.vx * Math.cos(c.angle) + c.vy * Math.sin(c.angle), pvx: c.vx, pvy: c.vy });
-    car = c; G.player = c; G.humans = [c]; me.gone = true; me.x = me.y = GONE; fit(c); E.VIEWS[0].yaw = cam.init ? c.angle + clamp(wrapA(cam.yaw - c.angle), -1.2, 1.2) : null; sfx('bump', { g: 0.3, rate: 1.3 }); HUD.vehicle(c.name); story.got(c); emit('enterCar', c, had);
+    car = c; G.player = c; G.humans = [c]; me.gone = true; me.x = me.y = GONE; fit(c, true); E.VIEWS[0].yaw = cam.init ? c.angle + clamp(wrapA(cam.yaw - c.angle), -1.2, 1.2) : null; sfx('bump', { g: 0.3, rate: 1.3 }); HUD.vehicle(c.name); story.got(c); emit('enterCar', c, had);
   }
   function leave(quiet) {
-    const c = car; if (!c) return; car = null; emit('leaveCar', c); c.player = false; c.driver = 'nobody'; c.boosting = false; c.idleT = 0; c.quip = c.bubble = null; if (!c.dead) fit(c);
+    const c = car; if (!c) return; car = null; emit('leaveCar', c); c.player = false; c.driver = 'nobody'; c.boosting = false; c.idleT = 0; c.quip = c.bubble = null; if (!c.dead) fit(c, true);
     // on the driver's side, or whichever other one's clear
     const s = Math.sin(c.angle), k = Math.cos(c.angle), w = c.wid / 2 + 13, l = c.len / 2 + 13; let q = null;
-    for (const [a, b] of [[0, w], [0, -w], [-l, 0], [l, 0]]) { const x = c.x + k * a - s * b, y = c.y + s * a + k * b; if (!inBuilding(x, y, 8) && !inRiver(x, y, 6) && inB(x, y)) { q = [x, y]; break; } } if (!q) q = [c.x - s * w, c.y + k * w];
+    for (const [a, b] of [[0, w], [0, -w], [-l, 0], [l, 0]]) { const x = c.x + k * a - s * b, y = c.y + s * a + k * b; if (!inBuilding(x, y, 8) && !inRiver(x, y, 6) && inB(x, y)) { q = [x, y]; break; } } if (!q || c.boat) q = R.craft?.ashore?.(c, q) || q || [c.x - s * w, c.y + k * w];
     foot.x = me.x = q[0]; foot.y = me.y = q[1]; foot.angle = c.angle; foot.vx = foot.vy = foot.speed = 0; foot.sunk = 0; foot.shake = 0; me.gone = false; me.state = 'walk'; me.wait = 1; me.z = 0; me.face = c.angle; locate(foot, true); foot.lastVillage = foot.rd < 900 ? T[foot.idx].vil : -2;
     G.player = foot; G.humans = [foot]; cam.yaw = E.VIEWS[0].yaw ?? c.angle; cam.pitch = 0.28; cam.init = false; if (!quiet) { sfx('bump', { g: 0.25, rate: 1.2 }); R.moves.gotOut(c); }
   }
@@ -338,6 +338,7 @@ export function makeRoam(E) {
   // ---------------------------------------------------------------- damage
   function wear(c, dt) {
     const dv = Math.hypot(c.vx - (c.pvx ?? c.vx), c.vy - (c.pvy ?? c.vy)); c.pvx = c.vx; c.pvy = c.vy;
+    if (dv > 85 && !c.dead) R.craft?.thump?.(c, c.vx - (c.wvx ?? c.vx), c.vy - (c.wvy ?? c.vy), dv); c.wvx = c.vx; c.wvy = c.vy;
     if (dv > 150 && !c.dead) { const k = (dv - 135) * (c.type === 'tractor' ? 0.02 : 0.05); c.hp -= k; if (c === car) { hp -= Math.max(0, dv - 210) * (c.bike ? 0.07 : 0.035); if (hp <= 0) flattened(); } }
     if (c.dead) { c.burn -= dt; if (c.burn > 0 && Math.random() < 0.4 && !far(c)) puff(c.x, c.y, 1, Math.random() < 0.5 ? '#ff7a10' : 'rgba(30,30,30,.6)', 40, 12, 1, -60, 'puff', 22); return; }
     if (c.hp < 45 && !far(c) && Math.random() < (c.hp < 20 ? 0.45 : 0.16)) puff(c.x + Math.cos(c.angle) * c.len * 0.4, c.y + Math.sin(c.angle) * c.len * 0.4, 1, c.hp < 20 ? 'rgba(25,25,25,.7)' : 'rgba(170,170,170,.5)', 22, 9, 1.1, -40, 'puff', 24);
@@ -349,7 +350,7 @@ export function makeRoam(E) {
     for (const o of G.cars) if (o !== c && dist(o, c) < 190) { const a = Math.atan2(o.y - c.y, o.x - c.x), k = (1 - dist(o, c) / 190) * 300 / o.mass; o.vx += Math.cos(a) * k; o.vy += Math.sin(a) * k; o.speed = o.vx * Math.cos(o.angle) + o.vy * Math.sin(o.angle); o.hp -= 25; }
     for (const p of G.peds) if (!p.gone && !p.me && p.state === 'walk' && dist(p, c) < 120) { const a = Math.atan2(p.y - c.y, p.x - c.x); p.state = 'fly'; p.vx = Math.cos(a) * 200; p.vy = Math.sin(a) * 200; p.vz = 420; p.z = 1; p.spin = rand(-10, 10); p.hitBy = null; }
     if (mine) { leave(true); hp = 0; knock(Math.random() * 6, 240); flattened(); } else if (near < 130 && !down) { hp -= (1 - near / 130) * 70; knock(Math.atan2(foot.y - c.y, foot.x - c.x), 220); if (hp <= 0) flattened(); }
-    fit(c); if (c.stolen) crime(1.5, 'The whole parish heard that'); scare(c, 700); story.wrecked(c);
+    fit(c, true); if (c.stolen) crime(1.5, 'The whole parish heard that'); scare(c, 700); story.wrecked(c);
   }
   function knock(a, v) { me.state = 'fly'; me.vx = Math.cos(a) * v; me.vy = Math.sin(a) * v; me.vz = 280 + v * 0.5; me.z = 1; me.spin = rand(-9, 9); me.hitBy = null; }
 
@@ -397,12 +398,12 @@ export function makeRoam(E) {
     const sh = []; for (let k = 0; k < 40; k++) { const i = Math.floor(Math.random() * N), q = T[i], s = Math.random() < 0.5 ? -1 : 1, o = q.hw + rand(80, 300), x = q.x + q.nx * s * o, y = q.y + q.ny * s * o; if (q.vil >= 0 || roadEdge(x, y) < 40 || inRiver(x, y, 60) || E.sideClear(x, y) < 60 || inBuilding(x, y, 60)) continue; for (let j = 0; j < 3; j++) sh.push({ hx: x, hy: y, x: x + rand(-40, 40), y: y + rand(-40, 40), tx: x, ty: y, state: 'walk', z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, t: rand(0, 4), wait: rand(0, 3), downT: 0, dir: 1 }); }
     G.sheep = sh; G.cows = [0.22, 0.47, 0.7, 0.88].map(f => ({ i: Math.floor(N * f), lat: -T[Math.floor(N * f)].hw - 50, dirn: 1, wait: rand(0, 4), x: 0, y: 0, mooT: 0, r: 24 }));
     locate(foot, true); cam.yaw = foot.angle; cam.pitch = 0.28; cam.init = false; E.VIEWS[0].yaw = null; E.resetScene(); building = false;
-    for (const c of G.cars) { const v = G.R.cars.get(c); if (v) { if (v.rider && c.driver === 'nobody') v.rider.mesh.visible = false; if (c.garda) dressGarda(v, c); } }
+    for (const c of G.cars) { const v = G.R.cars.get(c); if (v) { if (v.rider && c.driver === 'nobody') v.rider.mesh.visible = false; if (c.garda && !c.ownLamps) dressGarda(v, c); } }
     story.reset(); each('reset'); emit('start');
   }
 
   // ---------------------------------------------------------------- every frame
-  const far = c => { if (c === car) return false; const h = here(); return Math.abs(c.x - h.x) > HIDE || Math.abs(c.y - h.y) > HIDE || dist(c, h) > HIDE; };
+  const far = c => { if (c === car) return false; const h = here(), D = HIDE + (car && car.alt || 0) * 1.7; return Math.abs(c.x - h.x) > D || Math.abs(c.y - h.y) > D || dist(c, h) > D; };   // (further from up in the air)
   function update(dt) {
     t += dt; if (slow > 0) slow -= dt;
     ctl.aim = !busy() && !down && (held.aim || padHeld.aim); ctl.fire = !busy() && !down && (held.fire || padHeld.fire);
@@ -453,6 +454,7 @@ export function makeRoam(E) {
     if (G.state === 'title') { // round and round the village, slowly
       const p = VILLAGES[1], a = G.now * 0.00004, x = p.x + Math.cos(a) * 1050, y = p.y + Math.sin(a) * 1050; v.cam.position.set(x, groundH(x, y) + 330, y); v.cam.lookAt(p.x, groundH(p.x, p.y) + 30, p.y); lens(v, 55); E.skyFollow(v.cam); E.placeSun(p.x, p.y, 950); cam.x = x; cam.y = y; cam.yaw = a + Math.PI; return true;
     }
+    if (car && R.craft?.view?.(dt, v)) { if (G.paused || down) quietSiren(); return true; }
     if (car) { cam.x = v.cam.position.x; cam.y = v.cam.position.z; cam.yaw = v.yaw ?? car.angle; if (G.paused || down) quietSiren(); return false; }
     if (G.paused) quietSiren();
     if (first('camera', dt, v)) return true;

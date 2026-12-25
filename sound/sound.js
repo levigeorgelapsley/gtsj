@@ -18,6 +18,10 @@ const ENG = {
   racer: { bank: 'subaru', lo: 48, hi: 330, g: 1, top: 9000, gears: 5 }, tourer: { bank: 'subaru', lo: 26, hi: 172, g: 1.05, top: 5200 }, vintage: { bank: 'tractor', lo: 22, hi: 104, g: 1.15, top: 4200, gears: 4 },
   fifty: { bank: 'micra', lo: 34, hi: 196, g: 0.6, top: 7000, gears: 3 }, quad: { bank: 'van', lo: 28, hi: 132, g: 1, top: 4600, gears: 4 }, corolla: { bank: 'polo', lo: 29, hi: 192, g: 1.1, top: 6600 },
   hiace: { bank: 'van', lo: 24, hi: 88, g: 1.2, top: 3300 }, landy: { bank: 'tractor', lo: 26, hi: 92, g: 1.15, top: 3400, gears: 4 }, icecream: { bank: 'van', lo: 23, hi: 74, g: 1.05, top: 3000, gears: 4 }, hearse: { bank: 'polo', lo: 22, hi: 90, g: 0.75, top: 2400, gears: 4 },
+  // what floats, flies or oughtn't to be on the road (game/craft.js). One gear: the pitch just follows the speed
+  outboard: { bank: 'micra', lo: 30, hi: 108, g: 0.8, top: 4200, gears: 1 }, trawler: { bank: 'tractor', lo: 20, hi: 58, g: 1.1, top: 2400, gears: 1 }, speedboat: { bank: 'subaru', lo: 32, hi: 210, g: 1.1, top: 6200, gears: 1 },
+  gyro: { bank: 'van', lo: 42, hi: 112, g: 0.95, top: 4600, gears: 1 }, duster: { bank: 'lada', lo: 34, hi: 98, g: 1.35, top: 3400, gears: 1 }, scooter: { bank: 'micra', lo: 60, hi: 150, g: 0.16, top: 1900, gears: 1 }, trolley: { bank: 'micra', lo: 20, hi: 24, g: 0.004, top: 400, gears: 1 },
+  lorry: { bank: 'tractor', lo: 23, hi: 74, g: 1.35, top: 3000, gears: 5 },
 };
 // each map only fetches its own recordings: the nearest thing on the other one, for a vehicle that's away from home
 const ALT = { polo: 'lada', micra: 'beetle', subaru: 'lada', tractor: 'beetle', van: 'beetle', lada: 'polo', beetle: 'van' };
@@ -74,7 +78,7 @@ export function makeSound(AC, out, map) {
     return { E, steps, sum, lp, vol, pan, live: false, rpm: 0, gear: 0, cut: 0, load: 0, sp: 0, v0: 0, type: c.type };
   }
   function drop(e) { for (const q of e.steps) try { q.s.stop(); } catch (_) {} e.pan.disconnect(); }
-  const GEARS = { 3: [0.3, 0.6, 1.02], 4: [0.2, 0.4, 0.66, 1.02], 5: [0.15, 0.3, 0.48, 0.7, 1.02] };
+  const GEARS = { 1: [1.02], 3: [0.3, 0.6, 1.02], 4: [0.2, 0.4, 0.66, 1.02], 5: [0.15, 0.3, 0.48, 0.7, 1.02] };
   function driveEngine(c, e, dt, st) {
     const E = e.E, v = Math.abs(c.speed) / c.maxSpeed, G = GEARS[E.gears || 5], n = G.length, acc = (Math.abs(c.speed) - e.v0) / Math.max(dt, 1e-3) / (c.accel || 250); e.v0 = Math.abs(c.speed);
     let gas = st.countdown ? (c.gas ? 1 : 0) : c.finished ? (c.player ? 0 : 0.3) : c.gas === undefined ? clamp(0.55 + acc, 0, 1) : c.gas ? 1 : 0;
