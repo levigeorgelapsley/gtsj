@@ -113,7 +113,7 @@ export function makeStory(R) {
     svcT -= dt; if (!hintTxt) {
       if (R.onFoot() && P.chipper && dist(P.chipper, h) < 60 && R.hp < 99) hintTxt = 'Press {press} for a bag of chips (€6)';
       const c = R.car; if (c && P.garage && dist(P.garage, c) < 62 && svcT <= 0) {
-        const need = c.hp < 92 || R.stars; if (!need) { /* nothing doing */ } else if (v > 30) hintTxt = 'Pull in for a respray (€50)'; else if (R.officers.some(o => !o.gone) || G.cars.some(o => o.copOn && !o.dead && dist(o, c) < 260)) hintTxt = 'Not with the guards lookin\' at me!';
+        const need = c.hp < 92 || R.stars; if (!need) { /* nothing doing */ } else if (v > 30) hintTxt = 'Pull in for a respray (€50)'; else if (R.officers.some(o => !o.gone && dist(o, c) < 300) || G.cars.some(o => o.copOn && !o.dead && dist(o, c) < 260)) hintTxt = 'Not with the guards lookin\' at me!';
         else if (save.money < 50) hintTxt = 'Fifty euro, Dezzie. Cash.'; else spray(c);
       }
     }

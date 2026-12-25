@@ -114,7 +114,7 @@ export function makeRoam(E) {
     x.fillStyle = '#123a8c'; x.font = 'bold 48px Arial'; x.textAlign = 'center'; x.fillText('GARDA', 256, 56); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
     return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.45 });
   })();
-  function dressGarda(v, c) {
+  function dressGarda(v, c) { if (c.type !== 'polo') return;   // (their bigger ones come dressed)
     for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(27, 5.2), livery); m.position.set(-7.5, 12.4, s * 17.35); if (s < 0) m.rotation.y = Math.PI; v.L.add(m);
       const b = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 8), lampOn[s < 0 ? 0 : 1]); b.position.set(-3, 27.6, s * 5.2); v.L.add(b); }
     const base = new THREE.Mesh(new THREE.BoxGeometry(4, 1.2, 20), lampBase); base.position.set(-3, 26.2, 0); v.L.add(base);
@@ -174,66 +174,17 @@ export function makeRoam(E) {
     return { up: c.speed < v, down: c.speed > v + 25, steer: f.steer, hand: false, boost: false };
   }
 
-  // ---------------------------------------------------------------- the guards
-  const wantedCars = () => [0, 1, 2, 3, 4, 5][stars];
+  // ---------------------------------------------------------------- the guards: how much trouble he's in is kept here, what they do about it is game/garda.js
   const cops = () => G.cars.filter(c => c.garda && !c.dead && c.copOn);
   function crime(h, note) {
-    if (down || story.immune) return; heat = Math.min(18, heat + h); unseen = 0; seenAt = { x: human().x, y: human().y };
+    if (down || story.immune) return; heat = Math.min(18, heat + h); unseen = 0; seenAt = { x: here().x, y: here().y };
     const s = STARS.filter(v => heat >= v).length; if (s > stars) { stars = s; copT = Math.min(copT, 1.2); if (note) HUD.note(note, '#8fb8ff'); emit('stars', stars); } emit('crime', h, note);
   }
-  function clearHeat(msg) { if (msg && stars) HUD.note(msg, '#9fe8a0'); const had = stars; heat = stars = 0; if (had) emit('stars', 0); unseen = 0; for (const c of G.cars) if (c.copOn) c.copOn = false; for (const o of officers) sendHome(o); }
-  function copDrive(c, dt) {
-    const h = here(), d = dist(c, h); c.siren = true; if (d < 1000 && (!seenAt || d < 620 || unseen < 1)) c.sees = !inside; else c.sees = false;
-    if (c.back > 0) { c.back -= dt; return { up: false, down: true, steer: c.backS, hand: false, boost: false }; }
-    const tgt = c.sees || !seenAt ? h : seenAt; let steer, v = (430 + stars * 36), close = false;
-    if (d < 330 && c.sees) {   // right behind: straight at them, a bit ahead of where they are
-      const k = clamp(d / 500, 0, 0.6), want = Math.atan2(h.y + (h.vy || 0) * k - c.y, h.x + (h.vx || 0) * k - c.x), diff = wrapA(want - c.angle); steer = clamp(diff * 2.4, -1, 1); close = true;
-      const hv = Math.hypot(h.vx || 0, h.vy || 0); v = onFoot() ? (d < 170 ? 0 : 160) : hv < 40 && d < 150 ? 0 : Math.max(150, hv + 90 + d * 0.3); if (Math.abs(diff) > 1.1) v = Math.min(v, 130);
-    } else {
-      c.pathT = (c.pathT || 0) - dt;
-      if (c.pathT <= 0 || !c.way || c.way.length < 2) { c.pathT = 1.3 + Math.random() * 0.5; const a = graph.nearest(c.x, c.y), b = graph.nearest(tgt.x, tgt.y), p = graph.path(a, b); c.way = p.length > 1 ? p : [a, ND[a].to[0]]; if (c.way.length > 2) { const A = ND[c.way[0]], Q = ND[c.way[1]]; if ((c.x - A.x) * (Q.x - A.x) + (c.y - A.y) * (Q.y - A.y) > 0) { /* past the first point already: follow() deals with it */ } } }
-      const f = follow(c, false); steer = f.steer; v *= 1 - 0.6 * Math.min(1, f.bend * 1.15); if (f.left < 120 && !c.sees) v = 60;
-      const [gap, what] = ahead(c, 60 + c.speed * 0.35); if (what && what !== h && !what.garda) v = Math.min(v, Math.max(60, gap * 2.4)); c.dodge = lerp(c.dodge || 0, what && what !== h ? 50 : 0, Math.min(1, dt * 3));
-    }
-    if (Math.abs(c.speed) < 14 && v > 60) { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 1.3) { c.stuck = 0; c.back = 0.9; c.backS = -Math.sign(steer || 1); } } else c.stuck = 0;
-    return { up: c.speed < v, down: c.speed > v + (close ? 10 : 40), steer, hand: false, boost: false };
-  }
+  function clearHeat(msg) { if (msg && stars) HUD.note(msg, '#9fe8a0'); const had = stars; heat = stars = 0; unseen = 0; seenAt = null; gettingT = 0; if (had) emit('stars', 0); for (const c of G.cars) if (c.copOn) c.copOn = false; }
+  function dropStar(msg) { if (stars < 2) { clearHeat(msg); return; } if (msg) HUD.note(msg, '#9fe8a0'); stars--; heat = STARS[stars - 1] + 0.05; emit('stars', stars); }   // (a bribe: one star off)
   function sendHome(o) { o.gone = true; o.x = o.y = GONE; o.wait = 1; o.from = null; o.state = 'walk'; o.z = 0; }
-  function guards(dt) {
-    if (!stars) heat = Math.max(0, heat - dt * 0.03);   // (people forget)
-    // cars in the game, one for every star; the rest come out of nowhere in particular
-    let on = cops(); if (stars && !down) {
-      copT -= dt; if (on.length < Math.min(4, wantedCars()) && copT <= 0) {
-        copT = 3.2; let c = G.cars.find(c => c.garda && !c.dead && !c.copOn && c !== car && !c.story && !c.stolen && !seenByCam(c.x, c.y)); if (!c && G.cars.filter(c => c.garda).length < 6) c = spawnGarda();
-        if (c) { if (dist(c, human()) > 900) { const i = offstage(1000, 2100, 90); if (i >= 0) putOnRoad(c, i); } c.copOn = true; c.parked = false; c.driver = 'garda'; c.pathT = 0; c.outT = 0; fit(c); }
-      }
-    }
-    for (const c of on) {   // too far off to matter: they turn up somewhere nearer
-      if (dist(c, human()) > 3000 && !seenByCam(c.x, c.y)) { const i = offstage(1000, 2000, 60); if (i >= 0) { putOnRoad(c, i); c.pathT = 0; } }
-      // out they get, if he's on foot or stopped
-      const h = here(), d = dist(c, h); if (onFoot() && !inside && d < 260 && Math.abs(c.speed) < 60 && !c.out && !down) { const o = officers.find(o => o.gone); if (o) { c.out = o; o.from = c; o.gone = false; o.state = 'walk'; o.z = 0; const s = Math.sin(c.angle), k = Math.cos(c.angle); o.x = c.x - s * 30; o.y = c.y + k * 30; o.say = { text: pick(LINES.garda), t: 2 }; } }
-      if (c.out && (c.out.gone || c.out.from !== c)) c.out = null;
-    }
-    // on foot
-    let hand = false;
-    for (const o of officers) {
-      if (o.gone) continue; if (o.state !== 'walk' || o.busy) continue; const h = here(), c = o.from;
-      if (!stars || down) { if (!seenByCam(o.x, o.y) || dist(o, h) > 1500) sendHome(o); o.wait = 1; continue; }
-      const back = car && c && !c.dead && dist(c, h) > 90, g = back ? c : h, dx = g.x - o.x, dy = g.y - o.y, d = Math.hypot(dx, dy) || 1;
-      if (back && d < 44) { sendHome(o); continue; } if (d > 1500) { sendHome(o); continue; }
-      const reach = car ? 46 : 21; if (d > reach) { const v = Math.min(1, dt) * (back ? 125 : 104 + stars * 3); step(o, dx / d * v, dy / d * v, 7); o.wait = 0; } else { o.wait = 1; if (!back && !inside && Math.hypot(h.vx || 0, h.vy || 0) < 60) hand = true; }
-    }
-    if (!car && me.state !== 'walk') hand = officers.some(o => !o.gone && dist(o, me) < 60);
-    if (car && stars && Math.hypot(car.vx, car.vy) < 26 && on.some(c => dist(c, car) < 105)) hand = true;
-    gettingT = hand && !down ? gettingT + dt : Math.max(0, gettingT - dt * 1.5);
-    if (gettingT > (car ? 2.8 : 1.0)) { lifted(); return; }
-    // lost them?
-    if (stars && !down) {
-      const h = here(), sees = !inside && (on.some(c => c.sees && dist(c, h) < 900) || officers.some(o => !o.gone && dist(o, h) < 520) || first('sees'));
-      if (sees) { unseen = 0; seenAt = { x: h.x, y: h.y }; } else { unseen += dt; if (unseen > 9 + stars * 3.5) clearHeat('YE LOST THEM'); }
-    }
-  }
-  function spawnGarda() { const i = offstage(1000, 2300, 90); if (i < 0) return null; const c = spawn('polo', 0, 0, 0, { paint: '#f1f4f6', garda: true, driver: 'garda', name: 'the Garda car', maxSpeed: 680, accel: 300, turn: 2.8, mass: 1.25 }); putOnRoad(c, i); return c; }
+  const LAW = { crime, dropStar, get heat() { return heat; }, set heat(v) { heat = v; }, get stars() { return stars; }, get unseen() { return unseen; }, set unseen(v) { unseen = v; }, get seenAt() { return seenAt; }, set seenAt(v) { seenAt = v; }, get getting() { return gettingT; }, set getting(v) { gettingT = v; }, get copT() { return copT; }, set copT(v) { copT = v; } };
+  const copDrive = (c, dt) => R.garda.steer(c, dt), guards = dt => R.garda.think(dt);
 
   // ---------------------------------------------------------------- getting lifted, and getting flattened
   function lifted() { if (down) return; emit('lifted'); save.lifted++; const fine = Math.min(save.money, Math.max(25, Math.round(save.money * 0.1))); down = { t: 3.6, kind: 'LIFTED!', sub: fine ? `Lifford took €${fine} off ye for the biscuit fund` : 'Not a penny on ye. They made ye a cup of tea', at: 'station', fine }; if (car) car.gasOff = true; me.up = 1; sfx('bump'); story.fail('Ye got lifted.'); }
@@ -391,7 +342,7 @@ export function makeRoam(E) {
     VILLAGES.forEach((v, vi) => { const l = []; for (let i = 0; i < N; i++) if (T[i].vil === vi) l.push(i); for (let k = 0; k < (few ? 12 : 22) && l.length; k++) peds.push(adult(E.makePed(vi, pick(l), Math.random() < 0.5 ? -1 : 1, false))); });
     for (let k = 0; k < 10; k++) peds.push(adult(E.makePed(-1, Math.floor(Math.random() * N), 1, true)));
     spares = [0, 1, 2, 3].map(() => { const p = adult(E.makePed(0, 0, 1, true)); p.gone = true; p.x = p.y = GONE; return p; });
-    officers = [0, 1, 2, 3].map(() => { const p = E.makePed(0, 0, 1, true); p.kind = 'garda'; p.roam = true; sendHome(p); return p; });
+    officers = R.garda.UNITS.map(u => { const p = E.makePed(0, 0, 1, true); p.kind = 'garda'; p.unit = u; p.roam = true; sendHome(p); return p; });
     me = E.makePed(0, 0, 1, true); Object.assign(me, { kind: 'dezzie', roam: true, me: true, x: foot.x, y: foot.y, wait: 1, face: foot.angle }); peds.push(...spares, ...officers, ...story.people(k => { const p = E.makePed(0, 0, 1, true); p.kind = k; p.roam = true; return p; }));
     const extra = every('people', (kind, roam = true) => { const p = E.makePed(0, 0, 1, true); p.kind = kind; p.roam = roam; p.gone = true; p.x = p.y = GONE; p.z = 0; p.state = 'walk'; p.wait = 1; return p; }); peds.push(...extra.slice(0, 245 - peds.length), me); G.peds = peds;
     const sh = []; for (let k = 0; k < 40; k++) { const i = Math.floor(Math.random() * N), q = T[i], s = Math.random() < 0.5 ? -1 : 1, o = q.hw + rand(80, 300), x = q.x + q.nx * s * o, y = q.y + q.ny * s * o; if (q.vil >= 0 || roadEdge(x, y) < 40 || inRiver(x, y, 60) || E.sideClear(x, y) < 60 || inBuilding(x, y, 60)) continue; for (let j = 0; j < 3; j++) sh.push({ hx: x, hy: y, x: x + rand(-40, 40), y: y + rand(-40, 40), tx: x, ty: y, state: 'walk', z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, t: rand(0, 4), wait: rand(0, 3), downT: 0, dir: 1 }); }
@@ -433,7 +384,7 @@ export function makeRoam(E) {
     for (const k in ctl) if (k !== 'aim' && k !== 'fire') ctl[k] = k === 'slot' ? 0 : false;
   }
   function draw(dt) {   // things that only show
-    const on = Math.floor(t * 5) % 2; lampOn[0].color.set(stars ? on ? '#5a9bff' : '#0a1a4a' : '#24509a'); lampOn[1].color.set(stars ? on ? '#0a1a4a' : '#5a9bff' : '#24509a');
+    const on = Math.floor(t * 5) % 2; const lit = stars || R.garda.lit; lampOn[0].color.set(lit ? on ? '#5a9bff' : '#0a1a4a' : '#24509a'); lampOn[1].color.set(lit ? on ? '#0a1a4a' : '#5a9bff' : '#24509a');
     each('draw', dt); const h = human(); TAPES.forEach((p, i) => { const m = tape3[i]; m.visible = !save.tapes.includes(p.id) && Math.hypot(p.x - h.x, p.y - h.y) < 1500; if (m.visible) { m.rotation.y = G.now * 0.002; m.position.y = groundH(p.x, p.y) + 18 + Math.sin(G.now * 0.003 + i) * 3; } });
     const L = G.state === 'race' && !down ? marks().filter(m => m.ring).slice(0, rings.length) : []; rings.forEach((m, i) => { const q = L[i]; m.visible = !!q && Math.hypot(q.x - h.x, q.y - h.y) < 3000; if (m.visible) { const r = (q.r || 42) * 0.8; m.position.set(q.x, groundH(q.x, q.y) + 20, q.y); m.scale.set(r, 1 + 0.12 * Math.sin(G.now * 0.004), r); m.material.color.set(q.col || '#ffd400'); m.material.opacity = 0.26 + 0.1 * Math.sin(G.now * 0.004); } });
   }
@@ -505,7 +456,7 @@ export function makeRoam(E) {
   }
   // a pedestrian's been hit: by whom?
   function hit(p, c, sp) { if (c !== car || p.cast) return;   // (whoever's waiting on him has seen worse)
-    p.hits = 0; save.knocked++; crime(p.kind === 'garda' ? 3 : 0.6, 'Somebody rang the guards'); scare(c, 420); }
+    p.hits = 0; save.knocked++; crime(p.kind === 'garda' ? 1.6 : 0.6, 'Somebody rang the guards'); scare(c, 420); }
   const live = n => { const h = here(), l = G.cars.filter(c => (c === car || ((c.ai || c.copOn) && !c.dead)) && dist(c, h) < (n ? 1500 : 2600)); if (!n) return l; return l.sort((a, b) => dist(a, h) - dist(b, h)).slice(0, n); };
 
   // ---------------------------------------------------------------- what the modules use to hurt people, and to be told about it
@@ -527,7 +478,7 @@ export function makeRoam(E) {
     else { s = AC.createOscillator(); s.type = o.type || 'square'; s.frequency.setValueAtTime(o.f0 || 440, t0); s.frequency.exponentialRampToValueAtTime(o.f1 || o.f0 || 440, t0 + T); s.connect(a); } s.start(t0); s.stop(t0 + T + 0.03);
   }
 
-  const R = { INSIDE, on, emit, slot, ctl, clock, here, busy, use, marks, first, hurtPlayer, hurtPed, hurtCar, moveTo, synth, step, pushOut, knock, bang, locate, inB, sendHome, scare, floor: (x, y) => first('floor', x, y) || 0, get inside() { return inside; }, set inside(v) { inside = v; }, get armour() { return armour; }, set armour(v) { armour = clamp(v, 0, 100); }, set wind(v) { wind = v; }, get menu() { return menu; }, get mods() { return mods; }, get spares() { return spares; }, inBuilding, inRiver, roadEdge, onSide, pick, rand, clamp, lerp, wrapA, groundH, THREE, scene, sfx, puff, addText,
+  const R = { INSIDE, law: LAW, LINES, on, emit, slot, ctl, clock, here, busy, use, marks, first, hurtPlayer, hurtPed, hurtCar, moveTo, synth, step, pushOut, knock, bang, locate, inB, sendHome, scare, floor: (x, y) => first('floor', x, y) || 0, get inside() { return inside; }, set inside(v) { inside = v; }, get armour() { return armour; }, set armour(v) { armour = clamp(v, 0, 100); }, set wind(v) { wind = v; }, get menu() { return menu; }, get mods() { return mods; }, get spares() { return spares; }, inBuilding, inRiver, roadEdge, onSide, pick, rand, clamp, lerp, wrapA, groundH, THREE, scene, sfx, puff, addText,
     E, G, S, KMH: 0.19, T, N, ND, graph, PLACES, TAPES, save, keep, dist, SPEC, spawn, scrap, fit, putOnRoad, follow, ahead, enter, leave, toRoad, kerb, at, earn, crime, clearHeat, inOut, dig, start, update, draw, camera, far, live, hit, key, pad, trafficDrive, offstage, seenByCam, cam, laneOf,
     get car() { return car; }, get foot() { return foot; }, get me() { return me; }, get officers() { return officers; }, human, onFoot, nearestCar, get hp() { return hp; }, set hp(v) { hp = v; }, get wind() { return wind; }, get stars() { return stars; }, get heat() { return heat; }, get unseen() { return unseen; }, get down() { return down; }, get getting() { return gettingT; }, headStart(s) { copT = s; }, get map() { return map; }, set map(v) { map = v; }, get t() { return t; },
     get HUD() { return HUD; }, get story() { return story; }, wipe() { Object.assign(save, blank()); keep(); }, flattened, lifted, unlock, hud: () => HUD.draw() };
