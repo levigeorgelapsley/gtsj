@@ -30,7 +30,7 @@ export function makeRounds(A) {
   function taxi(c) {
     const s = { hail: [], who: null, to: null, tip: 0, talkT: 0, streak: 0, strikes: 0, n: 0, money: 0, slowT: 0, best: 0 };
     const mult = () => 1 + Math.min(10, s.streak) * 0.1;
-    const hailers = () => { for (let i = 0; i < 3; i++) { const q = s.hail[i]; if (q && dist(q.p, c) < 2700) continue; if (q) free(q.p); s.hail[i] = null; const w = spot(i ? 700 : 350, i ? 2100 : 1300, { from: c, gap: 17, apart: s.hail.filter(Boolean).map(h => h.p), by: 420 }), p = w && take(); if (p) { put(p, w.x, w.y, Math.atan2(w.ry - w.y, w.rx - w.x)); s.hail[i] = { p, t: rand(0, 2) }; } } };
+    const hailers = () => { for (let i = 0; i < 3; i++) { const q = s.hail[i]; if (q && dist(q.p, c) < 2700) continue; if (q) free(q.p); s.hail[i] = null; const w = spot(i ? 700 : 350, i ? 2100 : 1300, { from: c, gap: 17, apart: s.hail.filter(Boolean).map(h => h.p), by: 420 }), p = w && take(); if (p) { put(p, w.x, w.y, Math.atan2(w.ry - w.y, w.rx - w.x)); s.hail[i] = { p, x: w.x, y: w.y, t: rand(0, 2) }; } } };
     function ride(p) {
       s.who = { kind: p.kind, p }; s.hail.forEach((q, i) => { if (q && q.p !== p) free(q.p); s.hail[i] = null; }); free(p); p.used = true;
       const L = Object.values(P).filter(q => q.name && !q.water).map(q => [q, dist(q, c)]).filter(q => q[1] > 1400 && q[1] < 6500 + s.n * 700), q = A.byRoad((pick(L) || [P.home])[0]), l = road(c, q); s.to = { x: q.x, y: q.y, a: q.a, rx: q.rx, ry: q.ry, name: q.name };
@@ -51,6 +51,7 @@ export function makeRounds(A) {
           s.lookT = (s.lookT || 0) - dt; if (s.lookT <= 0) { s.lookT = 1; hailers(); }
           for (const q of s.hail) { if (!q) continue; const p = q.p, d = dist(p, c); if (p.state !== 'walk') continue;
             if (R.car === c && !R.stars && d < 105 && speed(c) < 50) { q.go = true; const b = beside(c, dist(p, beside(c, 1)) < dist(p, beside(c, -1)) ? 1 : -1, 5); if (walkTo(p, b.x, b.y, 95, dt) || dist(p, c) < c.wid / 2 + 16) { ride(p); return; } }
+            else if (dist(p, q) > 40 && d > 130) walkTo(p, q.x, q.y, 60, dt, true);   // (sent flying: back to the roadside)
             else { p.wait = 1; p.face = Math.atan2(c.y - p.y, c.x - p.x); q.t -= dt; if (q.t <= 0) { q.t = rand(1.1, 2); if (d < 900) { p.jump = 0.6; if (d < 600 && Math.random() < 0.6) p.say = { text: pick(T.hail), t: 1.4 }; } } } }
           return;
         }
@@ -73,7 +74,7 @@ export function makeRounds(A) {
     const H = P.health, s = { list: [], in: [], saved: 0, load: 0, money: 0 };
     function level(first) {
       const n = Math.min(10, 1 + L); s.list = []; let far = 0; for (let i = 0; i < n; i++) { const q = spot(420, 1500 + L * 330, { from: H, gap: 19, apart: s.list, by: 260 }), p = q && take(); if (!p) break; put(p, q.x, q.y, rand(0, 6)); Object.assign(p, { state: 'down', downT: 1e9, lieA: i % 2 ? 1.57 : -1.57 }); s.list.push({ p, x: q.x, y: q.y, what: HURT[(i * 3 + L) % HURT.length] }); far += dist(q, H); }
-      const t = 26 + far * (n > 3 ? 1.55 : 2.3) / 270 * Math.max(0.72, 1.12 - L * 0.035) + n * 5; act.clock = first ? t + Math.min(35, dist(c, H) / 300) : act.clock + t; s.lit = true;
+      const t = 26 + far * (n > 3 ? 1.55 : 2.3) / 270 * Math.max(0.72, 1.12 - L * 0.035) + n * 5; if (s.list.length) act.clock = first ? t + Math.min(35, dist(c, H) / 300) : act.clock + t; s.lit = true;
     }
     const act = {
       id: 'ambulance', name: 'AMBULANCE, SORT OF', sub: `Level ${L}: fetch them in to the health centre`, car: c, col: '#8fe08a', begin() { level(true); }, get level() { return L; },
@@ -81,6 +82,7 @@ export function makeRounds(A) {
       lines: () => [`Level ${L}`, `In the back ${s.in.length}/3`, `Saved ${s.saved}`], hint: () => { const q = s.list.find(q => dist(q, c) < 125) || (s.in.length && dist(c, H) < 140 ? H : null); return q && s.in.length >= 3 && q !== H ? 'Full up! Health centre first' : q ? pullUp(c, q, 85) : null; },
       marks() { const full = s.in.length >= 3 || !s.list.length, L = full ? [] : [...s.list].sort((a, b) => dist(a, c) - dist(b, c)).map((q, i) => ({ x: q.x, y: q.y, r: 55, ring: true, col: '#ff6a5a', label: '+', main: !i, name: q.what })); if (s.in.length) L.push({ x: H.x, y: H.y, r: 80, ring: true, col: '#8fe08a', label: 'H', main: full, name: H.name }); return L; },
       update(dt) {
+        if (!s.list.length && !s.in.length && A.pool.some(p => !p.used)) level();   // (nobody to spare a moment ago)
         const hit = bump(s, c); if (hit > 3 && s.in.length) { act.clock -= Math.min(6, hit * 0.35); R.addText(c.x, c.y, pick(['MIND ME LEG!', 'WE\'RE SICK BACK HERE!', 'EASY!']), '#ff9a8a', 24, 1.3); }
         s.moan = (s.moan || 0) - dt; if (s.moan <= 0) { s.moan = 1.6; const q = pick(s.list); if (q && dist(q, c) < 900) R.addText(q.x, q.y, pick(['Ohhh...', 'HELP!', 'Nurse!', 'Is that a van?', 'Me hip!']), '#fff', 20, 1.4); }
         if (R.car !== c) return; const q = s.in.length < 3 && s.list.find(q => near(c, q, 85, 50));
@@ -112,7 +114,7 @@ export function makeRounds(A) {
   const itemG = { chips: new THREE.BoxGeometry(6, 4, 5), paper: new THREE.CylinderGeometry(1.7, 1.7, 9, 8).rotateX(Math.PI / 2), milk: new THREE.CylinderGeometry(1.4, 1.9, 8, 8) }, itemM = { chips: mat('#d8b27a'), paper: mat('#f0ede2'), milk: mat('#ffffff', 0.15) };
   const shots = Array.from({ length: 8 }, () => { const m = mesh(itemG.chips, itemM.chips); m.visible = false; scene.add(m); return { m, on: false }; }); let shotN = 0;
   // front doors: the side of a house that faces the road it's on, if it's near enough to reach from a van
-  let doors = null; const allDoors = () => doors ||= E.buildings.filter(b => !b.shed && !b.church && b.w < 330 && b.h < 330).map(b => { const i = R.graph.nearest(b.x, b.y), n = R.ND[i], d = dist(n, b), a = Math.atan2(n.y - b.y, n.x - b.x), p = { x: b.x, y: b.y }; for (let k = 0; k < d; k += 6) { p.x = b.x + Math.cos(a) * k; p.y = b.y + Math.sin(a) * k; if (!R.inBuilding(p.x, p.y, 9)) break; } return { ...p, a, gap: dist(p, n) - n.hw, ok: !R.inRiver(p.x, p.y, 10) }; }).filter(d => d.ok && d.gap > -4 && d.gap < 210);
+  let doors = null; const allDoors = () => doors ||= E.buildings.filter(b => !b.shed && !b.church && !b.prop && b.w < 330 && b.h < 330 && R.graph.nearest(b.x, b.y) >= 0).map(b => { const i = R.graph.nearest(b.x, b.y), n = R.ND[i], d = dist(n, b), a = Math.atan2(n.y - b.y, n.x - b.x), p = { x: b.x, y: b.y }; for (let k = 0; k < d; k += 6) { p.x = b.x + Math.cos(a) * k; p.y = b.y + Math.sin(a) * k; if (!R.inBuilding(p.x, p.y, 9)) break; } return { ...p, a, gap: dist(p, n) - n.hw, ok: !R.inRiver(p.x, p.y, 10) }; }).filter(d => d.ok && d.gap > -4 && d.gap < 210);
   const ROUNDS = {
     chips: { name: 'HOT CHIPS, COMIN\' THROUGH', item: 'chips', what: 'chip', unit: 'dinners', base: 4, per: 9, secs: 13, folk: true, btn: 'CHIPS', got: ['Lovely!', 'Is that the vinegar?', 'I said CURRY!', 'About time!', 'In me hand! IN ME HAND!'] },
     papers: { name: 'THE PAPER ROUND', item: 'paper', what: 'paper', unit: 'papers', base: 6, per: 6, secs: 9.5, btn: 'ROUND', got: ['Special delivery!', 'Thump!', 'On the mat!', 'Read all about it!'] },

@@ -130,7 +130,7 @@ export function makeRaces(A) {
     { id: 'fists', name: 'HANDBAGS', sub: 'Flatten 8 people with yer bare hands', kind: 'people', n: 8, secs: 80, at: [-975, 700] },
     { id: 'hurl', name: 'A PUCK ABOUT', sub: 'Flatten 12 with the hurl', kind: 'people', n: 12, secs: 80, weapon: /hurl|hurley/i, at: [-1190, 790] },
     { id: 'spuds', name: 'THE SPUD FAMINE\'S OVER', sub: 'Flatten 12 with the spud gun', kind: 'people', n: 12, secs: 85, weapon: /spud|potato/i, ammo: 120, at: [1190, -1230] },
-    { id: 'slurrygun', name: 'SPREADIN\' SEASON', sub: 'Clabber 14 with the slurry gun', kind: 'people', n: 14, secs: 85, weapon: /slurry/i, ammo: 300, at: [1010, -1160] },
+    { id: 'slurrygun', name: 'SPREADIN\' SEASON', sub: 'Clabber 14 with the slurry gun', kind: 'people', n: 14, secs: 85, weapon: /slurry/i, ammo: 480, at: [1010, -1160] },
     { id: 'muck', name: 'THE SILAGE RUN', sub: 'Skittle 14 with the tractor. They\'ll be grand', kind: 'people', n: 14, secs: 90, car: 'tractor', at: [-880, 520] },
     { id: 'mint', name: 'MINT SAUCE', sub: 'Launch 14 sheep with the quad', kind: 'sheep', n: 14, secs: 80, car: 'quad', at: [-210, -1470] },
     { id: 'dodgems', name: 'THE DODGEMS', sub: 'Dunt other people\'s cars 12 times with the van', kind: 'cars', n: 12, secs: 90, car: 'van', at: [-1290, 1100] },

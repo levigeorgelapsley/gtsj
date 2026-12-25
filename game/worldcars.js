@@ -75,7 +75,7 @@ export function makeCars(R, W) {
     if (c.give) { c.giveT = (c.giveT || 0) + dt; v = 0; } else if (c.giveT > 0) c.giveT = Math.max(0, c.giveT - dt * 0.4);
     if (c.pull && !c.lead) { side = -Math.max(0, hw - lane - 20); v = Math.min(v, 45); c.pass = null; }
     if (c.tootT > 0) c.tootT -= dt; c.dodge = lerp(c.dodge || 0, side, Math.min(1, dt * 1.8));
-    if (Math.abs(c.speed) < 9 && v > 40) { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 2.4) { c.stuck = 0; c.back = 1.1; } } else c.stuck = 0;
+    if (Math.abs(c.speed) < 9 && v > 40) { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 2.4) { c.stuck = 0; c.back = 1.1; c.jam += 3; } } else c.stuck = 0;
     if (c.jam > 8 && !R.seenByCam(c.x, c.y) && !c.convoy) { const i = R.offstage(1300, 3200); if (i >= 0) { onto(c, i); c.jam = 0; } } else if (c.jam > 17) { c.jam = 4; const [a, b] = c.way; if (a !== undefined && b !== undefined) c.way = [b, a]; c.back = 1; }   // (no way through at all: back the way they came)
     if (c.scared > 0) { c.scared -= dt; v = Math.max(v * 1.7, 200); }
     return { up: c.speed < v, down: c.speed > v + (v < 5 ? 2 : 25), steer: f.steer, hand: false, boost: false };
@@ -105,7 +105,7 @@ export function makeCars(R, W) {
     if (o.st === 'wait') { if (o.t > 0.8) { if (c.dead || c === R.car || c.ai !== R.trafficDrive) { out = null; return; } const s = Math.sin(c.angle), k = Math.cos(c.angle); c.ai = null; c.driver = 'nobody'; c.keep = true; c.what = null; R.fit(c); W.place(p, c.x + s * 30, c.y - k * 30); if (E.inBuilding(p.x, p.y, 6)) { p.x = c.x - s * 30; p.y = c.y + k * 30; } sfx('bump', { x: c.x, y: c.y, g: 0.3, rate: 1.3 }); o.st = 'go'; o.t = 0; } return; }
     const d = dist(p, h), gone = p.gone, wrecked = c.dead || c === R.car || c.stolen;
     if (gone) { finish(); return; }
-    if (p.state !== 'walk') { o.hit = true; return; }
+    if (p.state !== 'walk' || p.fighting) { o.hit = true; return; }
     if (wrecked) { if (!o.lost) { o.lost = true; o.t = 0; p.say = { text: pick(['ME CAR! Me GOOD car!', 'He took the CAR! With me LUNCH in it!']), t: 3 }; p.angry = 3; } if (o.t > 4) { c.keep = false; W.free(p); out = null; } return; }
     if (o.hit && !o.gaveUp) { o.gaveUp = true; o.st = 'home'; p.say = { text: 'Forget it! FORGET the twenty!', t: 2.4 }; }
     if (o.st === 'go') {

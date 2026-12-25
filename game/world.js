@@ -39,7 +39,7 @@ export function makeWorld(R) {
   const TALL = { granny: [1.55, 0.08], lad: [1.72, 0.14], farmer: [1.7, 0.13], garda: [1.8, 0.08], medic: [1.8, 0.08], priest: [1.72, 0.1], woman: [1.62, 0.13] };
   const tall = (p, i) => { const [a, b] = TALL[p.kind] || [1.72, 0.16]; return (a + hash(i * 31 + 2, Math.round((p.speed || 30) * 977)) * b) * 17.2; };
   const pose = (p, q) => { const w = p.w; if (w.pose !== q) { w.pose = q; p.pose = q || undefined; p.poseT = 0; } };
-  function clean(p) { const w = p.w; Object.assign(w, { sc: null, goal: null, way: null, foe: null, upT: 0, cow: 0, film: 0, rest: 0, hat: null, held: null, sway: 0, after: 0, hurt: 0, sp: 0, stuck: 0, fled: false, lift: 0 }); pose(p, null); p.up = 0; p.flee = 0; p.angry = 0; p.face = undefined; p.lie = undefined; }
+  function clean(p) { const w = p.w; if (p.fighting) R.combat?.calm?.(p); Object.assign(w, { sc: null, goal: null, way: null, foe: null, upT: 0, cow: 0, film: 0, rest: 0, hat: null, held: null, sway: 0, after: 0, hurt: 0, sp: 0, stuck: 0, fled: false, lift: 0 }); pose(p, null); p.up = 0; p.flee = 0; p.angry = 0; p.face = undefined; p.lie = undefined; }
   function place(p, x, y, face) { p.gone = false; p.state = 'walk'; p.x = x; p.y = y; p.z = 0; p.vx = p.vy = p.vz = 0; p.rot = 0; p.wait = 1; p.say = null; p.jump = 0; p.hits = 0; p.w.hits = 0; p.w.st = 'walk'; if (face !== undefined) { p.face = face; p.w.yaw = p.w.dir = face; } }
   function away(p) { clean(p); p.gone = true; p.x = p.y = GONE; p.state = 'walk'; p.z = 0; p.wait = 1; p.say = null; }
   const free = (p, gone) => { if (gone) away(p); else { const h = p.w.hat; clean(p); p.w.hat = h && p.gang ? h : null; } };
@@ -70,7 +70,7 @@ export function makeWorld(R) {
     const i = w.way[w.k]; let q = pave(i, nearSide(i, p.x, p.y)); if (w.cross && w.cross === i) q = pave(i, 1 - nearSide(i, w.cx, w.cy));
     else if (w.k > 1 && !w.cross && Math.random() < 0.02 * dt * 60 / 12 && ND[i].hw < 90 && roadFree(p.x, p.y)) { w.cross = i; w.cx = p.x; w.cy = p.y; }
     const s = (q & 1 ? 1 : -1) * w.lat, x = PX[q] + UX[i] * s, y = PY[q] + UY[i] * s, sp = (w.sp || p.speed) * (umb > 0.5 && !w.brolly ? 1.5 : 1);
-    if (go(p, x, y, sp, dt)) { w.k++; w.stuck = 0; if (w.cross === i) w.cross = 0; } else if (near(p) < 700) { w.stuck += dt; if (w.stuck > 4.5) { w.stuck = 0; w.k++; if (w.k >= w.way.length) w.way = null; } }
+    if (go(p, x, y, sp, dt)) { w.k++; w.stuck = 0; if (w.cross === i) w.cross = 0; } else if (near(p) < 1700) { w.stuck += dt; if (w.stuck > 4.5) { w.stuck = 0; w.k++; if (w.k >= w.way.length) w.way = null; } }
   }
 
   // ---------------------------------------------------------------- one step of one person's life (updatePeds in index.html asks; true: dealt with)
@@ -163,7 +163,7 @@ export function makeWorld(R) {
   function survey() { nearNodes.length = 0; let v = 0; for (const i of graph.all) { const n = ND[i], dx = Math.abs(n.x - hero.x), dy = Math.abs(n.y - hero.y); if (dx > 1750 || dy > 1750) continue; nearNodes.push(i); v += vil[i]; } townish = nearNodes.length ? v / nearNodes.length : 0; }
   // somewhere on a footpath: in the villages mostly, and out of sight unless it's a good way off. -1: nowhere just now
   function spotFor(lo, hi, any) { for (let k = 0; k < 14; k++) { const i = nearNodes[Math.floor(Math.random() * nearNodes.length)]; if (i === undefined) return -1; if (!vil[i] && Math.random() < 0.82) continue; const q = pave(i, Math.random() < 0.5 ? 0 : 1), d = Math.hypot(PX[q] - hero.x, PY[q] - hero.y); if (d < lo || d > hi || !any && d < 1500 && R.seenByCam(PX[q], PY[q])) continue; return q; } return -1; }
-  const idle = p => !p.w.sc && !(p.w.hurt > 0) && p.state === 'walk' && !p.w.foe;
+  const idle = p => !p.roam && !p.w.sc && !(p.w.hurt > 0) && p.state === 'walk' && !p.w.foe;
   // somebody for a scene: of one of these kinds if there's one to spare, and not from under his nose
   function cast(kinds, x, y, face) { let b = null; for (const p of amb) { if (!idle(p) || !p.gone && vis(p.x, p.y)) continue; if (kinds.includes(p.kind)) { b = p; if (p.gone || Math.random() < 0.4) break; } else if (!b && !kinds.strict) b = b || (p.kind !== 'priest' ? p : null); } if (!b) return null; clean(b); place(b, x, y, face); return b; }
   function director(dt) {

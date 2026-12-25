@@ -91,7 +91,7 @@ export function makeCrews(R, W, props) {
   function update(dt) {
     if (showT > 0) showT -= dt; follow(dt); sT -= dt; if (sT <= 0) { sT = 1; settle(); const s = sv(); if (s.dirty) { delete s.dirty; R.keep(); } } if (!site) return; const war = act && act.st === 'brawl';
     if (!act) {
-      actT -= dt; if (actT <= 0) { if (site === 'edge') { act = { st: 'mock', g: 'carr', t: 0 }; const [A, B] = sides(34); lounge('stj', A); lounge('carr', B); } else if (R.stars || R.story.job || near(homes[site]) > 1300 || !raid()) actT = 15; }
+      actT -= dt; if (actT <= 0) { if (site === 'edge') { act = { st: 'mock', g: 'carr', t: 0 }; const [A, B] = sides(34); lounge('stj', A); lounge('carr', B); } else if (R.stars || R.story.job || R.activities?.on || near(homes[site]) > 1300 || !raid()) actT = 15; }
       // passing the time
       if (site !== 'edge') yarn(site, dt); else mockLight(dt);
       for (const g of site === 'edge' ? ['stj', 'carr'] : [site]) mind(g, dt);
