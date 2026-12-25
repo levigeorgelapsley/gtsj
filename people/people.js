@@ -83,6 +83,8 @@ export function wardrobe(p, i, hash) {
       top: o < .55 ? { tile: 't_shell', sleeve: 's_shell', tint: cloth, hem: .82, loose: .024, collar: 1, hood: h(13) < .4 } : { tile: 't_knit', sleeve: 's_knit', tint: cloth, hem: .85, loose: .016 },
       legs: { tile: 's_jeans', tint: pk(JEANS, 6), w: 1.04, flare: 1.1 }, shoes: { tile: h(7) < .5 ? 'trainer' : 'shoe', tint: h(7) < .5 ? white : brown }, hair: { kind: pk(['short', 'fade', 'bald', 'short'], 8), col: pk(HAIRC, 9) }, prop: h(12) < .3 ? 'cup' : h(12) < .5 ? 'shopping' : null, propTint: lin(pk(['#2f6a3a', '#c98a2a', '#2f4f8a'], 11)) }, h(10) < .22 ? { hat: 'beanie', hatTint: lin(pk(['#2f3a4a', '#6a2f34', '#4a5a3a'], 11)) } : {}); if (K.face === 'man2') K.hair.col = lin('#54301a'); }
   }
+  // the guards' heavier squads: Armed Support in navy, the Army Reserve in green
+  if (p.unit) { const a = p.unit === 'asu'; Object.assign(K, { sh: 1.14, waist: 1.14, top: { ...K.top, tint: lin(a ? '#27304a' : '#66703f'), loose: .034, collarTint: lin(a ? '#11151f' : '#3c4426') }, legs: { ...K.legs, tint: lin(a ? '#1a1f2c' : '#4d5530') }, shoes: { ...K.shoes, boot: 'wellie', size: 1.06 }, hat: a ? 'beanie' : 'cap', hatTint: lin(a ? '#10131a' : '#4a5230') }); }
   // dark skin: hair to match, and no painted beard or freckles from the pale faces
   if (skin[0] < .8 && K.skin === skin) K.hair = { ...K.hair, col: lin('#171210') };
   return K;
