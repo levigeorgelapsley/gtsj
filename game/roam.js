@@ -435,7 +435,7 @@ export function makeRoam(E) {
   function draw(dt) {   // things that only show
     const on = Math.floor(t * 5) % 2; lampOn[0].color.set(stars ? on ? '#5a9bff' : '#0a1a4a' : '#24509a'); lampOn[1].color.set(stars ? on ? '#0a1a4a' : '#5a9bff' : '#24509a');
     each('draw', dt); const h = human(); TAPES.forEach((p, i) => { const m = tape3[i]; m.visible = !save.tapes.includes(p.id) && Math.hypot(p.x - h.x, p.y - h.y) < 1500; if (m.visible) { m.rotation.y = G.now * 0.002; m.position.y = groundH(p.x, p.y) + 18 + Math.sin(G.now * 0.003 + i) * 3; } });
-    const L = G.state === 'race' && !down ? marks().filter(m => m.ring).slice(0, rings.length) : []; rings.forEach((m, i) => { const q = L[i]; m.visible = !!q && Math.hypot(q.x - h.x, q.y - h.y) < 3000; if (m.visible) { const r = (q.r || 42) * 0.8; m.position.set(q.x, groundH(q.x, q.y) + 20, q.y); m.scale.set(r, 1 + 0.12 * Math.sin(G.now * 0.004), r); m.material.color.set(q.col || '#ffd400'); m.material.opacity = 0.26 + 0.1 * Math.sin(G.now * 0.004); } });
+    const L = G.state === 'race' && !down ? marks().filter(m => m.ring && Math.hypot(m.x - h.x, m.y - h.y) < 3000).slice(0, rings.length) : []; rings.forEach((m, i) => { const q = L[i]; m.visible = !!q && Math.hypot(q.x - h.x, q.y - h.y) < 3000; if (m.visible) { const r = (q.r || 42) * 0.8; m.position.set(q.x, groundH(q.x, q.y) + 20, q.y); m.scale.set(r, 1 + 0.12 * Math.sin(G.now * 0.004), r); m.material.color.set(q.col || '#ffd400'); m.material.opacity = 0.26 + 0.1 * Math.sin(G.now * 0.004); } });
   }
   // the siren: a two-tone on one oscillator, as loud as the nearest one is near
   let SR = null;
@@ -479,7 +479,7 @@ export function makeRoam(E) {
     if (G.state === 'title') { if (k === 'enter' || k === '1') { if (!document.querySelector('#title button.sel') || k === '1') { E.startRace(false); return true; } return false; } return ['t', 'p', 'z', '2', 'o', 'c', 'g', 'k'].includes(k); }
     if (G.state !== 'race') return false;
     if (G.paused) { map = false; if (k === 'escape') { E.onPress('p'); return true; } return false; }
-    if (k === 'escape') { if (map) map = false; else E.onPress('p'); return true; }
+    if (k === 'escape') { if (map) map = false; else if (!first('back')) E.onPress('p'); return true; }
     if (k === 'p') { map = false; unlock(); quietSiren(); return false; }
     if (menu.open) return menu.key(k);
     if (k === 'tab' || k === 'm') { map = !map; return true; }
@@ -493,13 +493,13 @@ export function makeRoam(E) {
     return false;
   }
   function shout() { if (car.bubble) return; car.bubble = { text: who.yock, t: 2.8 }; car.arm = 2.8; E.say(who.yock, who.pitch); }
-  function use() { if (busy() || down) return; ctl.use = true; story.press() || first('use'); }   // E, A or the USE button: whatever's in front of him
+  function use() { if (busy() || down) return; if (map && first('book')) return; ctl.use = true; story.press() || first('use'); }   // E, A or the USE button: whatever's in front of him
   const PB = [];
   function pad(hit, P, dx = 0, dy = 0) {   // the controller, while he's out and about
     const g = P && E.padOf(P), std = g && g.mapping === 'standard', was = PB[P ? P.slot : 0] || [], bt = std ? g.buttons.map(b => b.pressed || b.value > 0.4) : [], down1 = i => bt[i] && !was[i]; PB[P ? P.slot : 0] = bt;
     if (menu.open) { menu.pad(hit, dx, dy); return; } if (hit('pause')) return;
-    if (std && onFoot()) { padHeld.aim = bt[6]; padHeld.fire = bt[7]; if (down1(7)) ctl.fireHit = true; if (down1(4)) ctl.prev = true; if (down1(5)) ctl.next = true; if (down1(10)) ctl.crouch = true; if (first('pad', hit, down1)) return; if (hit('yock')) inOut(); if (hit('reset')) map = !map; if (hit('horn')) ctl.jump = true; if (hit('brake')) ctl.melee = true; if (hit('gas')) use(); return; }
-    if (std) padHeld.aim = padHeld.fire = false; if (first('pad', hit, down1)) return;
+    if (std && onFoot()) { padHeld.aim = bt[6]; padHeld.fire = bt[7]; if (down1(7)) ctl.fireHit = true; if (down1(4)) ctl.prev = true; if (down1(5)) ctl.next = true; if (down1(10)) ctl.crouch = true; if (first('pad', hit, down1, dx, dy)) return; if (hit('yock')) inOut(); if (hit('reset')) map = !map; if (hit('horn')) ctl.jump = true; if (hit('brake')) ctl.melee = true; if (hit('gas')) use(); return; }
+    if (std) padHeld.aim = padHeld.fire = false; if (first('pad', hit, down1, dx, dy)) return;
     if (hit('yock')) inOut(); if (hit('reset')) map = !map; if (hit('mute')) return;
     if (hit('gas') && (onFoot() || Math.abs(car.speed) < 30)) use(); if (hit('horn')) { if (onFoot()) ctl.melee = true; else return 'horn'; } if (hit('brake') && onFoot()) ctl.melee = true; if (hit('drift') && onFoot()) ctl.jump = true;
   }

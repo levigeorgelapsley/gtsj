@@ -46,7 +46,7 @@ export function makeRoamHUD(R) {
     for (const c of G.cars) if (c.copOn && !c.dead) { x.save(); x.translate(X(c), Y(c)); blip(x, { col: '#6aa8ff' }, 5); x.restore(); }
     const used = []; for (const m of marks) { x.save(); x.translate(X(m), Y(m)); blip(x, m, 9); x.restore(); if (m.name) { let y = Y(m) + 5; while (used.some(u => Math.abs(u[0] - X(m)) < 170 && Math.abs(u[1] - y) < 15)) y += 15; used.push([X(m), y]); text(x, m.name, X(m) + 14, y, m.col, UI(12, 'bold '), 'left', 3); } }
     x.save(); x.translate(X(h), Y(h)); x.rotate((R.car ? h.angle : R.me.face ?? 0) + Math.PI / 2); x.beginPath(); x.moveTo(0, -12); x.lineTo(8, 9); x.lineTo(0, 4); x.lineTo(-8, 9); x.closePath(); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#000'; x.stroke(); x.restore();
-    text(x, 'ST JOHNSTON & CARRIGANS', W / 2, 34, '#ffd400', F(clamp(W / 26, 18, 30)), 'center'); text(x, `Bingo dabbers ${save.tapes.length}/${R.TAPES.length}   ·   Jobs ${save.done.length}/${R.story.JOBS.length}   ·   Lifted ${save.lifted}   ·   Flattened ${save.flattened}`, W / 2, H - 14, '#ddd', UI(13), 'center', 3); x.restore();
+    text(x, 'ST JOHNSTON & CARRIGANS', W / 2, 34, '#ffd400', F(clamp(W / 26, 18, 30)), 'center'); text(x, `Bingo dabbers ${save.tapes.length}/${R.TAPES.length}   ·   Jobs ${save.done.length}/${R.story.JOBS.length}   ·   Lifted ${save.lifted}   ·   Flattened ${save.flattened}${R.economy?.book ? fill('   ·   {press}: yer book') : ''}`, W / 2, H - 14, '#ddd', UI(13), 'center', 3); x.restore();
   }
 
   function draw() {
