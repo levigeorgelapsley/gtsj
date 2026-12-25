@@ -158,21 +158,7 @@ export function makeRoam(E) {
     return [gap, what];
   }
   const STOP = { up: false, down: false, steer: 0, hand: false, boost: false };
-  function trafficDrive(c, dt) {
-    const f = follow(c, true); if (f.off > 260) { const i = graph.nearest(c.x, c.y); c.way = [i, ND[i].to[0]]; }
-    let v = (c.v0 || 230) * (1 - 0.62 * Math.min(1, f.bend * 1.25)); const [gap, what] = ahead(c, 70 + c.speed * 0.6);
-    if (c.back > 0) { c.back -= dt; return { up: false, down: true, steer: -f.steer, hand: false, boost: false }; }
-    if (what) {
-      const patient = c.jam < 3.5 || what === foot || what.kind; if (patient) v = gap < 16 ? 0 : Math.min(v, (gap - 10) * 1.7); else v = Math.min(v, 70);
-      if (Math.abs(c.speed) < 14) { c.jam += dt; if (c.jam > 1.6 && !(c.tootT > 0)) { c.tootT = rand(3, 6); if (dist(c, human()) < 900) { sfx('horn_polo', { x: c.x, y: c.y, g: 0.6, rate: rand(0.9, 1.15) }); if (Math.random() < 0.4) addText(c.x, c.y, pick(LINES.honk), '#fff', 20, 1.2); } } }
-    } else if (Math.abs(c.speed) > 40) c.jam = Math.max(0, c.jam - dt * 2);
-    if (c.tootT > 0) c.tootT -= dt;
-    c.dodge = lerp(c.dodge || 0, c.jam > 3.5 && what && what !== foot ? 58 : 0, Math.min(1, dt * 1.6));   // (somebody's abandoned a car in the road: out and round it)
-    if (Math.abs(c.speed) < 9 && v > 40) { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 2.4) { c.stuck = 0; c.back = 1.1; } } else c.stuck = 0;
-    if (c.jam > 14 && !seenByCam(c.x, c.y)) { const i = offstage(1300, 3200); if (i >= 0) putOnRoad(c, i); }
-    if (c.scared > 0) { c.scared -= dt; v = Math.max(v * 1.7, 200); }
-    return { up: c.speed < v, down: c.speed > v + 25, steer: f.steer, hand: false, boost: false };
-  }
+  function trafficDrive(c, dt) { return R.world.trafficDrive(c, dt); }   // (in game/worldcars.js. This function's how everybody tells traffic from the rest: c.ai === trafficDrive)
 
   // ---------------------------------------------------------------- the guards
   const wantedCars = () => [0, 1, 2, 3, 4, 5][stars];
@@ -354,17 +340,8 @@ export function makeRoam(E) {
   function knock(a, v) { me.state = 'fly'; me.vx = Math.cos(a) * v; me.vy = Math.sin(a) * v; me.vz = 280 + v * 0.5; me.z = 1; me.spin = rand(-9, 9); me.hitBy = null; }
 
   // ---------------------------------------------------------------- filling the place
-  const MIX = ['hatch', 'hatch', 'hatch', 'hatch', 'micra', 'hatch', 'van', 'hatch', 'subaru', 'tractor'];
-  function newTraffic(k) { const kind = MIX[k % MIX.length], V = kind === 'hatch' ? 'micra' : kind, c = spawn(V, 0, 0, 0, { type: kind, look: k, driver: undefined, paint: kind === 'hatch' ? pick(PAINT) : undefined, maxSpeed: 420, turn: 2.7, v0: kind === 'tractor' ? rand(110, 140) : rand(170, 250), name: { hatch: 'a hatchback', micra: 'the Micra', van: 'a van', subaru: 'the boy racer', tractor: 'the tractor' }[kind] }); c.ai = trafficDrive; c.jam = 0; return c; }
-  let trafficN = 0, tidyT = 0;
-  function tidy() {   // now and then: the traffic kept near him, and what he's abandoned miles away cleared up
-    const h = here(), tr = G.cars.filter(c => c.ai === trafficDrive && !c.dead);
-    for (const c of tr) if (dist(c, h) > 3300 || c.hp <= 0 && dist(c, h) > 1200) { const i = offstage(1500, 2900); if (i >= 0) { putOnRoad(c, i); c.hp = 100; c.fuse = undefined; } }
-    if (tr.length > E.trafficMax) { const c = tr.find(c => c !== car && dist(c, h) > 1200 && !seenByCam(c.x, c.y)); if (c) scrap(c); }
-    if (tr.length < E.trafficMax) { const i = offstage(1300, 2900); if (i >= 0) { const c = newTraffic(trafficN++); putOnRoad(c, i); } }
-    const junk = G.cars.filter(c => c !== car && !c.ai && !c.story && !c.keep && !c.home && !c.copOn && (c.dead ? c.burn < 0 : c.stolen || c.garda) && dist(c, h) > 1500 && !seenByCam(c.x, c.y)); for (const c of junk) scrap(c);
-    for (const c of G.cars) if (c.home && c !== car && !c.story && dist(c, h) > 2600 && Math.hypot(c.home.x - h.x, c.home.y - h.y) > 1600 && (c.dead || dist(c, c.home) > 60)) { const dead = c.dead; Object.assign(c, { x: c.home.x, y: c.home.y, angle: c.home.a, speed: 0, vx: 0, vy: 0, hp: 100, dead: false, burn: 0, fuse: undefined, warned: false, stolen: false, sunk: 0 }); if (dead) fit(c); }
-  }
+  // (what's on the road, and tidying up after him: game/worldcars.js)
+  let tidyT = 0;
   // where things are left, to be borrowed: [vehicle, metres east, metres south, paint]
   const LEFT = [['polo', 958, -1186, null, true], ['van', 1118, -1210], ['tractor', ...at(0.785)], ['subaru', -1322, 1006], ['micra', -712, 428], ['honda50', -880, 600], ['racer', -1160, 900], ['quad', ...at(0.72)], ['landy', ...at(0.66)], ['hiace', -1080, 840], ['icecream', -1130, 750], ['hearse', 1220, -1190], ['corolla', 1330, -1100],
     ['micra', -840, 660, '#2b4a7a'], ['polo', -1010, 760, '#8a1f24'], ['micra', -1240, 960, '#c07a2a'], ['polo', -780, 330, '#2f5a3a'], ['micra', 1040, -1290, '#e8e6de'], ['polo', 1420, -1060, '#30343a'], ['tractor', ...at(0.1)], ['vintage', 70, -1460], ['tourer', -460, -1650]];
@@ -379,17 +356,17 @@ export function makeRoam(E) {
   function start() {
     inside = null; armour = 0; if (menu) menu.close();
     building = true; const go = ++run;
-    G.clear(); down = null; car = null; heat = stars = 0; unseen = 0; hp = 100; wind = 1; gettingT = 0; seenAt = null; trafficN = 0; slow = 0; const few = E.TOUCH();
+    G.clear(); down = null; car = null; heat = stars = 0; unseen = 0; hp = 100; wind = 1; gettingT = 0; seenAt = null; slow = 0; const few = E.TOUCH();
     foot = E.makeCar({ type: 'foot', name: 'Dezzie', player: true, who, stats, pi: 0, driver: 'foot', maxSpeed: 300, len: 14, wid: 14, banner: null, bubble: null, quip: null, hintT: 0, lastLap: 1, lastVillage: -2, shake: 0, topKmh: 0 });
     const h = PLACES.home; foot.x = h.x; foot.y = h.y; foot.angle = h.a - Math.PI / 2; G.cars = []; G.player = foot; G.humans = [foot];
     const leaveOne = ({ k, q, paint, mine }) => { const c = spawn(k, q.x, q.y, q.a, { paint: paint || undefined }); if (c) { c.home = { x: q.x, y: q.y, a: q.a }; c.mine = !!mine; if (mine) c.name = 'yer own Polo'; } return c; };
     for (const s of spots) if (!leaveOne(s)) E.loadVeh(E.vehById(s.k).model).then(ok => { if (ok && go === run && !building) leaveOne(s); });   // (its model's still on the way)
     { const p = PLACES.station, q = kerb(p.x / S + 12, p.y / S + 8, 21); if (q) { const c = spawn('polo', q.x, q.y, q.a, { paint: '#f1f4f6', garda: true, name: 'the Garda car', maxSpeed: 680, accel: 300, turn: 2.8, mass: 1.25 }); c.home = { x: q.x, y: q.y, a: q.a }; taken.pop(); } }
-    E.trafficMax = few ? 5 : 9; for (let k = 0; k < E.trafficMax; k++) { const c = newTraffic(trafficN++); let i, g = 0; do { i = graph.any(); } while ((ND[i].code > 3 || Math.hypot(ND[i].x - foot.x, ND[i].y - foot.y) < 500) && ++g < 60); putOnRoad(c, i); }
+    R.world.park(few); for (let k = 0; k < R.world.trafficMax(few); k++) { const c = R.world.newTraffic(); let i, g = 0; do { i = graph.any(); } while ((ND[i].code > 3 || Math.hypot(ND[i].x - foot.x, ND[i].y - foot.y) < 500) && ++g < 60); putOnRoad(c, i); }
     // people: the two villages', a few out the country, then Dezzie, the guards and whoever's been turfed out of a car. (No children: not in this one)
     const adult = p => { while (p.kind === 'child') p.kind = pick(['granny', 'lad', 'farmer', 'priest', 'woman', 'man']); return p; }, peds = [];
     VILLAGES.forEach((v, vi) => { const l = []; for (let i = 0; i < N; i++) if (T[i].vil === vi) l.push(i); for (let k = 0; k < (few ? 12 : 22) && l.length; k++) peds.push(adult(E.makePed(vi, pick(l), Math.random() < 0.5 ? -1 : 1, false))); });
-    for (let k = 0; k < 10; k++) peds.push(adult(E.makePed(-1, Math.floor(Math.random() * N), 1, true)));
+    for (let k = 0; k < (few ? 6 : 10); k++) peds.push(adult(E.makePed(-1, Math.floor(Math.random() * N), 1, true)));
     spares = [0, 1, 2, 3].map(() => { const p = adult(E.makePed(0, 0, 1, true)); p.gone = true; p.x = p.y = GONE; return p; });
     officers = [0, 1, 2, 3].map(() => { const p = E.makePed(0, 0, 1, true); p.kind = 'garda'; p.roam = true; sendHome(p); return p; });
     me = E.makePed(0, 0, 1, true); Object.assign(me, { kind: 'dezzie', roam: true, me: true, x: foot.x, y: foot.y, wait: 1, face: foot.angle }); peds.push(...spares, ...officers, ...story.people(k => { const p = E.makePed(0, 0, 1, true); p.kind = k; p.roam = true; return p; }));
@@ -424,7 +401,7 @@ export function makeRoam(E) {
     if (onFoot() && me.state === 'walk' && !down) for (const c of G.cars) { const v = Math.hypot(c.vx, c.vy); if (v > 70 && !(c.sunk > 0) && Math.abs(c.x - me.x) < 80 && Math.abs(c.y - me.y) < 80 && E.carHits(c, me.x, me.y, 8) && (me.x - c.x) * c.vx + (me.y - c.y) * c.vy > 0) { hp -= v * 0.1; knock(Math.atan2(c.vy, c.vx) + rand(-0.3, 0.3), v * 0.9 + 60); sfx('thud'); sfx('scream', { g: 0.7 }); if (hp <= 0) flattened(); break; } }
     if (!down && hp < 100) hp = Math.min(100, hp + dt * (hp < 50 ? 2.2 : 0.7));
     for (const p of spares) if (!p.gone && dist(p, human()) > 1900) { p.gone = true; p.x = p.y = GONE; }
-    guards(dt); each('update', dt); tidyT -= dt; if (tidyT <= 0) { tidyT = 0.8; tidy(); }
+    guards(dt); each('update', dt); tidyT -= dt; if (tidyT <= 0) { tidyT = 0.8; R.world.tidyUp(); }
     const h = human(); if (h === foot && (foot.locT = (foot.locT || 0) - 1) <= 0) { foot.locT = 9; locate(foot); }
     if (h.rd < 900) { const v = T[h.idx].vil; if (v !== h.lastVillage) { if (v >= 0) HUD.place(VILLAGES[v].name, VILLAGES[v].tag); h.lastVillage = v; } }
     // the dabbers

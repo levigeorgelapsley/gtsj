@@ -2517,6 +2517,7 @@ function updatePeds(dt) {
     if (p.reply > 0 && (p.reply -= dt) <= 0 && p.state === 'walk') { p.say = { text: NOT_GRANDA, t: 2.8 }; if (p.replyLoud) say(NOT_GRANDA, 1.7, 1.05); }
     if (p.state === 'walk') {
       if (p.roam) { /* game/roam.js moves this one */ }
+      else if (ROAM && ROAM.world && ROAM.world.mind && ROAM.world.mind(p, dt)) { /* game/world.js knows what they're about */ }
       else if (p.wait > 0) { p.wait -= dt; }
       else {
         let tx = p.tx, ty = p.ty, sp = p.speed;
@@ -2526,7 +2527,7 @@ function updatePeds(dt) {
         else if (d > 0.1) { p.x += dx / d * sp * dt; p.y += dy / d * sp * dt; p.t += dt * sp / 40; p.dir = dx >= 0 ? 1 : -1; }
       }
       for (const c of cars) {
-        if (c.sunk > 0 || !carHits(c, p.x, p.y, 7)) continue;
+        if (Math.abs(c.x - p.x) > 95 || Math.abs(c.y - p.y) > 95 || c.sunk > 0 || !carHits(c, p.x, p.y, 7)) continue;
         const sp = Math.hypot(c.vx, c.vy);
         if (sp > 35) launchPed(p, c, sp);
         else { const ang = Math.atan2(p.y - c.y, p.x - c.x); p.x += Math.cos(ang) * 4; p.y += Math.sin(ang) * 4; if (!p.say && Math.random() < 0.05) p.say = { text: 'Watch it!', t: 1.2 }; }
@@ -5050,7 +5051,7 @@ for (const k of [0, 1]) { const p = PICK.chosen(k); if (p) await loadVeh(p.veh.m
 ROAM = (await import('./game/roam.js')).makeRoam({ THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
   makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, makeNav, cond: COND, WX, SND, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
   bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
-  G: { get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
+  G: { get P() { return particles; }, get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
     clear() { traffic = []; bales = []; potholes = []; particles = []; texts = []; skids = []; raceTime = 0; finishDelay = lateT = 0; TRIAL = null; } } });
 showModeInfo(); WX?.built(); newRace(); state = 'title'; ultraReady = true; if (QL === 3) setQuality(3);
 // the page was reloaded on the way to somewhere (another map for the next round of the cup, the default weather for an online race): carry on
