@@ -2,6 +2,7 @@
 // walls; and the people who take exception. Nobody dies: they're flattened, they huff, they get up.
 // The models, splats, smoke and sparks are in game/combat-gear.js. Heights here are the world's own (ground included), except where it says.
 import { makeGear } from './combat-gear.js';
+import { GUNS, RAYS, HELD, CRIES, THUD } from './gore-gear.js';   // (the serious ones: game/gore.js sees to what they do)
 
 // price: what a shop asks. ammo: how many come with it (and with a top-up at ammoPrice). most: all he can carry
 export const WEAPONS = [
@@ -14,11 +15,12 @@ export const WEAPONS = [
   { id: 'rocket', name: 'FIREWORKS', note: 'From a man in a van. Stand well back', price: 260, ammo: 4, ammoPrice: 60, most: 24, slot: 7, shot: 'rocket', rate: 1.0, gun: true },
   { id: 'flour', name: 'BAG OF FLOUR', note: 'Nobody can see a thing in it', price: 12, ammo: 3, ammoPrice: 12, most: 15, slot: 8, shot: 'flour', rate: 0.8, thrown: true },
   { id: 'silage', name: 'SILAGE BOMB', note: 'Clears a street. Clears a parish', price: 40, ammo: 3, ammoPrice: 35, most: 15, slot: 9, shot: 'silage', rate: 0.9, thrown: true },
+  ...GUNS,
 ];
 // what's in the air. v: speed, g: how fast it drops, r: how big, col: the mess it makes
 const SHOT = {
   egg: { v: 640, g: 430, r: 2, dmg: 5, col: '#f3c01c', size: 8.5 }, spud: { v: 980, g: 230, r: 2, dmg: 21, col: '#e6d3a0', size: 6.5, car: 5 }, sliotar: { v: 1080, g: 280, r: 2, dmg: 36, car: 7, bounce: 2 },
-  blob: { v: 520, g: 480, r: 3, dmg: 1.6, col: '#4d3512', size: 9 }, rocket: { v: 760, g: 0, r: 2.5, dmg: 34, life: 1.7 }, flour: { v: 480, g: 560, r: 4, dmg: 7 }, silage: { v: 450, g: 560, r: 4, dmg: 12, bounce: 1 },
+  blob: { v: 520, g: 480, r: 3, dmg: 1.6, col: '#4d3512', size: 9 }, rocket: { v: 760, g: 0, r: 2.5, dmg: 34, life: 1.7 }, flour: { v: 480, g: 560, r: 4, dmg: 7 }, silage: { v: 450, g: 560, r: 4, dmg: 12, bounce: 1 }, ...RAYS,
 };
 const ALIAS = { fist: 'fists', stick: 'hurl', blackthorn: 'hurl', fryingpan: 'pan', spudgun: 'spud', slurrygun: 'slurry', egg: 'eggs', scone: 'eggs', scones: 'eggs', firework: 'rocket', fireworks: 'rocket', bomb: 'silage', sliotar: 'hurl' };
 const SAY = {
@@ -27,9 +29,9 @@ const SAY = {
   rocket: ['Me eyebrows!', 'It\'s not even Halloween!', 'Sweet divine!'], flour: ['I can\'t see!', 'I look like a scone!', '*COUGH* *COUGH*'], silage: ['Holy God, the SMELL!', 'I\'m goin\' to boke!', '*BOKE*', 'Who opened the pit?!'],
   square: ['Right. C\'mere to me, you.', 'Put them up, Rodgers!', 'I\'ll flatten ye!', 'Ye picked the wrong man!', 'Hold me coat!', 'I boxed for Raphoe!'], join: ['Leave him alone!', 'Pick on somebody yer own age!', 'I\'m in! What\'s it about?', 'FIGHT! FIGHT!'], enough: ['Enough! Enough!', 'I\'ve a bad back!', 'Ye win, ye win!', 'I\'m too oul\' for this!'],
   ring: ['Hello? GUARDS?', 'Is that Lifford? It\'s Dezzie again.', 'Come quick, he\'s at it again!'], hang: ['Nobody! I\'m ringin\' nobody!', 'Wrong number! Bye bye bye bye.'], won: ['And stay down!', 'That\'s for me hedge!', 'Will ye have another?'], where: ['Aye, run! RUN!', 'Come back here, ye coward!', 'I know where ye live!'],
-  car: ['Me paintwork!', 'Who threw that?!', 'I\'m only after washin\' it!', 'That\'s comin\' outta yer pension!'], mine: ['That\'s me own medicine...', 'Oh, that\'s ripe.', 'God, that\'s rotten.'],
+  car: ['Me paintwork!', 'Who threw that?!', 'I\'m only after washin\' it!', 'That\'s comin\' outta yer pension!'], mine: ['That\'s me own medicine...', 'Oh, that\'s ripe.', 'God, that\'s rotten.'], ...CRIES,
 };
-const WORDS = { fists: ['THUMP', 'SKELP!', 'WALLOP!'], hurl: ['CLASH!', 'CLATTER!', 'OVER THE BAR!'], pan: ['BONG', 'BONG!', 'BOOOONG!'] };
+const WORDS = { fists: ['THUMP', 'SKELP!', 'WALLOP!'], hurl: ['CLASH!', 'CLATTER!', 'OVER THE BAR!'], pan: ['BONG', 'BONG!', 'BOOOONG!'], ...THUD };
 const BRAVE = { farmer: 0.75, lad: 0.7, man: 0.42, woman: 0.2, granny: 0.22, priest: 0.08 }, PACE = { farmer: 92, lad: 112, granny: 58, priest: 80, woman: 100 };
 
 export function makeCombat(R) {
@@ -83,7 +85,7 @@ export function makeCombat(R) {
   const padOn = () => E.pads.some(p => p.used && E.padOf(p)), soft = () => E.TOUCH() || (padOn() && R.t - mouseT > 1.5);
   addEventListener('mousemove', e => {
     if (!document.pointerLockElement || G.state !== 'race' || G.paused || R.busy()) return; mouseT = R.t;
-    if (R.car) { sx = clamp(sx + e.movementX / (G.W || 1000) * 2, -0.95, 0.95); sy = clamp(sy + e.movementY / (G.H || 600) * 2, -0.8, 0.8); } else if (A.on) { yawW += e.movementX * 0.0016; pitchW = clamp(pitchW + e.movementY * 0.0013, -0.6, 0.9); }
+    if (R.car) { sx = clamp(sx + e.movementX / (G.W || 1000) * 2, -0.95, 0.95); sy = clamp(sy + e.movementY / (G.H || 600) * 2, -0.8, 0.8); } else if (A.on) { const k = R.gore?.sens ?? 1; yawW += e.movementX * 0.0016 * k; pitchW = clamp(pitchW + e.movementY * 0.0013 * k, -0.6, 0.9); }
   });
   function stick() { for (const P of E.pads) { const g = E.padOf(P); if (g && g.mapping === 'standard') { const z = v => Math.abs(v) < 0.18 ? 0 : v; return [z(g.axes[2] || 0), z(g.axes[3] || 0)]; } } return [0, 0]; }
   // what the camera sees through the crosshair (at X, Y, -1 to 1 each way): goes into A
@@ -107,7 +109,7 @@ export function makeCombat(R) {
     const [lx, ly] = stick(); if (soft()) {
       if (lock && (lock.gone || lock.state !== 'walk' || R.dist(lock, R.foot) > 700)) lock = nearest(yawW, 500, 0.6, lock); if (flick > 0) flick -= dt; if (Math.abs(lx) > 0.7 && flick <= 0) { const n = nearest(yawW + Math.sign(lx) * 0.55, 620, 0.5, lock); if (n) lock = n; flick = 0.4; }
       if (!lock && !lx && flick <= 0) { lock = nearest(yawW, 620, 0.3); flick = 0.3; }
-      if (lock) { const f = R.foot, d = hyp(lock.x - f.x, lock.y - f.y), a = Math.atan2(lock.y - f.y, lock.x - f.x); yawW += wrapA(a - yawW) * Math.min(1, dt * 11); pitchW += (clamp((groundH(f.x, f.y) + 31 - chest(lock)) / Math.max(d + 50, 60) * 1.05, -0.5, 0.6) - pitchW) * Math.min(1, dt * 9); } else { yawW += (lx * 2 + (E.TOUCH() ? E.touchSteer() * 1.7 : 0)) * dt; pitchW = clamp(pitchW + ly * 1.1 * dt, -0.6, 0.9); }
+      if (lock) { const f = R.foot, d = hyp(lock.x - f.x, lock.y - f.y), a = Math.atan2(lock.y - f.y, lock.x - f.x); yawW += wrapA(a - yawW) * Math.min(1, dt * 11); pitchW += (clamp(R.gore?.sens < 1 ? (groundH(f.x, f.y) + 27.5 - chest(lock)) / d : (groundH(f.x, f.y) + 31 - chest(lock)) / Math.max(d + 50, 60) * 1.05, -0.5, 0.6) - pitchW) * Math.min(1, dt * 9); } else { yawW += (lx * 2 + (E.TOUCH() ? E.touchSteer() * 1.7 : 0)) * dt; pitchW = clamp(pitchW + ly * 1.1 * dt, -0.6, 0.9); }
     }
     c.yaw = yawW; c.pitch = pitchW - recoil * 0.05; me().face = R.foot.angle = yawW + (w.melee ? 0 : 0.02);
   }
@@ -119,10 +121,10 @@ export function makeCombat(R) {
     const fx = (0.27 * Math.sin(f) + 0.33 * Math.sin(f + e)) * 17.2, up = 24.1 - (0.27 * Math.cos(f) + 0.33 * Math.cos(f + e)) * 17.2, rt = 3.7, c = Math.cos(a), s = Math.sin(a); return HV.set(p.x + c * fx - s * rt, groundH(p.x, p.y) + (p.z || 0) + up, p.y + s * fx + c * rt);
   }
   const helds = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(gear.models.pan, gear.mat); m.visible = false; m.castShadow = true; m.rotation.order = 'YZX'; scene.add(m); return m; });
-  const ITEM = { hurl: 1, pan: 1, spud: 1, slurry: 1, eggs: 1, rocket: 1, flour: 1, silage: 1 };
+  const ITEM = { hurl: 1, pan: 1, spud: 1, slurry: 1, eggs: 1, rocket: 1, flour: 1, silage: 1, ...HELD };
   function drawHeld(dt) {
     let n = 0; const h = R.here(); for (const p of G.peds) {
-      const id = p.item; if (!id || !ITEM[id] || p.gone || n >= helds.length || Math.abs(p.x - h.x) > 1100 && !p.me || Math.abs(p.y - h.y) > 1100 && !p.me || p.state !== 'walk') continue; if (p.me && (W[id].thrown || id === 'rocket') && (!(SV.have[id] > 0) || cd > W[id].rate * 0.45 && !pend)) continue;   // (just thrown it)
+      const id = p.item; if (!id || !ITEM[id] || p.gone || n >= helds.length || Math.abs(p.x - h.x) > 1100 && !p.me || Math.abs(p.y - h.y) > 1100 && !p.me || p.state !== 'walk' || p.me && R.gore?.sens < 1) continue; if (p.me && (W[id].thrown || id === 'rocket') && (!(SV.have[id] > 0) || cd > W[id].rate * 0.45 && !pend)) continue;   // (just thrown it)
       const w = W[id], m = helds[n++]; const to = p.face ?? (hyp(p.mvx || 0, p.mvy || 0) > 8 ? Math.atan2(p.mvy, p.mvx) : p.gearYaw ?? 0); p.gearYaw = p.gearYaw === undefined ? to : p.gearYaw + wrapA(to - p.gearYaw) * Math.min(1, dt * 9); if (m.geometry !== gear.models[id]) m.geometry = gear.models[id]; const q = hand(p); m.position.copy(q); m.visible = true; m.scale.setScalar(w.gun ? 0.86 : 1);
       let pitch = w.melee ? 1.15 : w.gun ? -0.75 : 0.2, yaw = 0, roll = 0; const aim = p.pose === 'aim' || (p.me ? A.on : p.aimT > 0);
       if (w.melee) { if (p.swing > 0) { const t = clamp((0.34 - p.swing) / 0.3, 0, 1), e = t * t * (3 - 2 * t); if (p.over) { pitch = lerp(2.3, -0.5, e); } else { pitch = lerp(0.5, 0, e); yaw = lerp(1.7, -1.5, e); roll = -0.4; } } else if (aim) { pitch = id === 'pan' ? 1.35 : 0.95; yaw = id === 'pan' ? 0 : -0.5; roll = id === 'pan' ? 1.57 : 0.3; } }
@@ -152,6 +154,7 @@ export function makeCombat(R) {
   let slurryN = 0;
   // out it goes from x, y, h at LV
   function launch(id, x, y, h, owner) {
+    if (SHOT[W[id].shot].ray) return R.gore.ray(id, x, y, h, owner, LV);
     const w = W[id], k = w.shot, wob = id === 'slurry' ? 0.05 : id === 'spud' ? 0.012 : 0.008, f = 1 + rand(-wob, wob); const p = send(k, x, y, h, LV.x * f - LV.y * rand(-wob, wob), LV.y * f + LV.x * rand(-wob, wob), LV.h * f + rand(-wob, wob) * 200, owner, id);
     const l = hyp(LV.x, LV.y, LV.h) || 1, ux = LV.x / l, uy = LV.y / l, uh = LV.h / l;
     if (id === 'spud') { NOISE.spud(x, y); for (let i = 0; i < 5; i++) smoke.add(x + ux * 6, h + uh * 6, y + uy * 6, ux * rand(40, 150) + rand(-14, 14), uh * 60 + rand(0, 20), uy * rand(40, 150) + rand(-14, 14), 2.5, 13, rand(0.3, 0.6), '#e8e6de', 0.6, 0, 3); spark.add(x + ux * 5, h + uh * 5, y + uy * 5, 0, 0, 0, 7, 0, 0.07, '#ffb040'); }
@@ -215,6 +218,7 @@ export function makeCombat(R) {
     for (const c of G.cars) { if (c.sunk > 0) continue; const d = Math.max(0, hyp(c.x - x, c.y - y) - 24); if (d > 120 || h - groundH(c.x, c.y) > 110) continue; const k = 1 - d / 120, a = Math.atan2(c.y - y, c.x - x), m = c.mass || 1, v = 300 * k / m; c.vx += Math.cos(a) * v; c.vy += Math.sin(a) * v; c.speed = c.vx * Math.cos(c.angle) + c.vy * Math.sin(c.angle); c.angle += rand(-0.7, 0.7) * k / m; R.hurtCar(c, 42 * k, { by: foe || undefined, kind: 'rocket' }); R.craft?.dent?.(c, x, y, 260 * k); if (k > 0.25 && !(c.alt > 5)) { const o = hops.find(q => q.c === c) || (hops.push({ c, h: 0, v: 0, r: 0, w: 0 }), hops[hops.length - 1]); o.v = 230 * k / Math.sqrt(m); o.w = rand(-1, 1) * 3 * k; } moan(c, foe); if (c === R.car) R.hurtPlayer(16 * k, { by: foe, kind: 'rocket' }); }
     for (const b of G.sheep) if (hyp(b.x - x, b.y - y) < 95) beast(b, 'sheep', Math.atan2(b.y - y, b.x - x)); for (const b of G.cows) if (hyp(b.x - x, b.y - y) < 130) beast(b, 'cow', 0);
     R.scare({ x, y }, 520); const f = R.here(), d = hyp(f.x - x, f.y - y); shake = Math.max(shake, clamp(1 - d / 500, 0, 1)); if (foe === R.foot) R.crime(low ? 0.9 + (folk ? 0.5 : 0) : 0.2, 'Somebody\'s lettin\' off fireworks'); if (d < 300) E.buzz(180, R.human());
+    R.gore?.blasted(x, y, h, foe);
   }
   function drawHops(dt) { for (let i = hops.length - 1; i >= 0; i--) { const o = hops[i], v = G.R.cars.get(o.c); o.v -= 620 * dt; o.h += o.v * dt; o.r += o.w * dt; if (o.h <= 0) { if (o.v < -110) { o.h = 0.1; o.v *= -0.32; o.w *= -0.4; R.sfx('bump', { x: o.c.x, y: o.c.y, g: 0.9, rate: 0.8 }); } else { o.c.hopH = 0; hops.splice(i, 1); continue; } } o.r *= Math.max(0, 1 - dt * 2.4); o.c.hopH = o.h; if (v) { v.G.position.y += o.h; v.G.rotation.x += o.r; v.G.rotation.z += o.r * 0.6; } } }
 
@@ -276,7 +280,7 @@ export function makeCombat(R) {
 
   // ---------------------------------------------------------------- people fighting back. While it lasts p.fighting is true and nobody else should move them
   const fights = new Map(), FIST = { farmer: 9, lad: 8, granny: 5, priest: 6, woman: 6 };
-  function arm(p) { const r = Math.random(); return p.kind === 'farmer' ? r < 0.3 ? 'hurl' : r < 0.42 ? 'spud' : r < 0.5 ? 'slurry' : null : p.kind === 'lad' ? r < 0.28 ? 'hurl' : r < 0.55 ? 'eggs' : null : p.kind === 'granny' || p.kind === 'woman' ? r < 0.55 ? 'pan' : r < 0.75 ? 'eggs' : null : r < 0.15 ? 'hurl' : r < 0.25 ? 'eggs' : null; }
+  function arm(p) { const r = Math.random(); return p.kind === 'farmer' ? r > 0.88 ? 'shotgun' : r < 0.3 ? 'hurl' : r < 0.42 ? 'spud' : r < 0.5 ? 'slurry' : null : p.kind === 'lad' ? r < 0.28 ? 'hurl' : r < 0.55 ? 'eggs' : null : p.kind === 'granny' || p.kind === 'woman' ? r < 0.55 ? 'pan' : r < 0.75 ? 'eggs' : null : r < 0.15 ? 'hurl' : r < 0.25 ? 'eggs' : null; }
   function fight(p, target, says) {   // has them go for target: another person, or Dezzie if it's left out. False if they can't
     if (!p || p.me || p.gone || p.state !== 'walk' || fights.size >= 16 && !fights.has(p)) return false; const tgt = !target || target.me || target === R.car ? R.foot : target; if (tgt === p) return false; let F = fights.get(p);
     if (!F) { F = { roam: p.roam, tgt, t: 0, cd: rand(0.3, 0.9), wind: 0, lost: 0, downs: 0, stun: 0, side: Math.random() < 0.5 ? -1 : 1, item: null, shots: 0, was: 'walk', px: p.x, py: p.y }; fights.set(p, F); if (!p.item || !ITEM[p.item]) { F.own = true; F.item = p.item = p.kind === 'garda' ? null : arm(p); } else F.item = p.item; F.shots = F.item && W[F.item].shot ? 4 + Math.floor(Math.random() * 5) : 0; }
@@ -319,13 +323,14 @@ export function makeCombat(R) {
   function connect(id, n) {
     const w = W[id], f = R.foot, m = me(), big = n === 2, face = m.face ?? 0; let got = 0; for (const p of G.peds) { if (p.me || p.gone || p.state !== 'walk' || got > (big ? 3 : 1)) continue; const dx = p.x - f.x, dy = p.y - f.y, d = hyp(dx, dy); if (d > w.reach + (R.car ? 26 : 0) || d > 14 && Math.abs(wrapA(Math.atan2(dy, dx) - face)) > (id === 'fists' ? 0.95 : 1.25)) continue; if (id === 'fists' && got) break; got++; const a = Math.atan2(dy, dx); hurt(p, w.dmg[n], id, a, f, big ? 190 : 100); if (big && p.state === 'walk') { p.x += Math.cos(a) * 9; p.y += Math.sin(a) * 9; } const F = fights.get(p); if (F && !F.wind) F.stun = big ? 0.7 : 0.28; }
     if (got) { if (id === 'pan') NOISE.bong(f.x, f.y, big ? 0.7 : 1); else if (id === 'hurl') NOISE.crack(f.x, f.y); NOISE.thump(f.x, f.y); R.addText(f.x + Math.cos(face) * 24, f.y + Math.sin(face) * 24, WORDS[id][n], big ? '#ffd23a' : '#fff', big ? 34 : 24, 0.8); shake = Math.max(shake, big ? 0.35 : 0.15); E.buzz(big ? 120 : 60, f); R.scare(f, 330); return; }
+    if (R.gore.finish(id, n, face, w)) return;
     for (const s of G.sheep) if (hyp(s.x - f.x - Math.cos(face) * 16, s.y - f.y - Math.sin(face) * 16) < 24) { beast(s, 'sheep', face); return; }
     if (R.inside) return; for (const c of G.cars) { if (c === R.car || c.sunk > 0) continue; const x = f.x + Math.cos(face) * 19, y = f.y + Math.sin(face) * 19; if (Math.abs(c.x - x) < 80 && Math.abs(c.y - y) < 80 && E.carHits(c, x, y, 5)) { if (id === 'fists') { NOISE.thump(x, y); if (Math.random() < 0.4 && !m.say) m.say = { text: pick(['Me knuckles!', 'Ow! That\'s metal!']), t: 1.4 }; bash(c, 1, f, x, y, face); } else { if (id === 'pan') NOISE.bong(x, y, 1.1); bash(c, w.dmg[n] * 0.3, f, x, y, face); R.sfx('crash', { x, y, g: 0.35, rate: 1.5 }); R.puff(x, y, 6, '#dfe8f0', 90, 2, 0.5, 400, 'straw', 20); if (!c.mine && !c.ai && !c.copOn && G.peds.some(p => !p.me && !p.gone && p.state === 'walk' && R.dist(p, c) < 300)) R.crime(0.25, 'Somebody seen ye at that car'); } return; } }
   }
   const MZ = { x: 0, y: 0, h: 0 };
   function muzzle(id) {   // where it leaves from: the end of whatever's in his hand, or the driver's window
-    const c = R.car, f = R.foot; if (c) { const s = Math.sin(c.angle), k = Math.cos(c.angle), side = (A.x - c.x) * -s + (A.y - c.y) * k < 0 ? -1 : 1, o = c.wid / 2 + 5; MZ.x = c.x - s * o * side; MZ.y = c.y + k * o * side; MZ.h = under(c) + (c.bike ? 27 : 23); return; }
-    const a = me().face ?? 0, l = id === 'spud' ? 17 : id === 'slurry' ? 18 : 9, x = f.x + Math.cos(a) * l - Math.sin(a) * 4, y = f.y + Math.sin(a) * l + Math.cos(a) * 4; MZ.h = groundH(f.x, f.y) + (me().z || 0) + (R.moves?.crouched ? 17 : 24); if (R.inBuilding(x, y, 3)) { MZ.x = f.x; MZ.y = f.y; } else { MZ.x = x; MZ.y = y; }
+    const w1 = W[id].len; const c = R.car, f = R.foot; if (c) { const s = Math.sin(c.angle), k = Math.cos(c.angle), side = (A.x - c.x) * -s + (A.y - c.y) * k < 0 ? -1 : 1, o = c.wid / 2 + 5; MZ.x = c.x - s * o * side; MZ.y = c.y + k * o * side; MZ.h = under(c) + (c.bike ? 27 : 23); return; }
+    const a = me().face ?? 0, l = w1 ? w1 : id === 'spud' ? 17 : id === 'slurry' ? 18 : 9, x = f.x + Math.cos(a) * l - Math.sin(a) * 4, y = f.y + Math.sin(a) * l + Math.cos(a) * 4; MZ.h = groundH(f.x, f.y) + (me().z || 0) + (R.moves?.crouched ? 17 : 24); if (R.inBuilding(x, y, 3)) { MZ.x = f.x; MZ.y = f.y; } else { MZ.x = x; MZ.y = y; }
   }
   // pick a target, turn to it and let go. After this LV is how it leaves and MZ from where
   function sight(id) {
@@ -337,27 +342,28 @@ export function makeCombat(R) {
   }
   function nearCar(yaw) { const h = R.human(); let b = null, bd = 560; for (const c of G.cars) { if (c === R.car || !(c.ai || c.copOn) || c.dead) continue; const d = R.dist(c, h) * (c.copOn ? 0.5 : 1); if (d < bd && Math.abs(wrapA(Math.atan2(c.y - h.y, c.x - h.x) - yaw)) < 1) { bd = d; b = c; } } return b; }
   function letGo(id) {
-    const w = W[id]; if (!(SV.have[id] > 0)) return; SV.have[id]--; sight(id); launch(id, MZ.x, MZ.y, MZ.h, R.foot); recoil = id === 'slurry' ? 0.25 : 1; E.buzz(id === 'rocket' ? 140 : id === 'slurry' ? 15 : 45, R.human()); if (R.car) R.car.arm = Math.max(R.car.arm || 0, 0.5); if (id === 'rocket') { shake = Math.max(shake, 0.2); R.scare(R.human(), 380); } else if (id === 'spud') R.scare(R.human(), 230); if (SV.have[id] <= 0 && SV.have[id] !== undefined) { SV.have[id] = 0; if (w.thrown || id === 'rocket') { R.HUD.note(`That's the last of the ${w.name.toLowerCase()}`, '#ffd9a0'); } }
+    const w = W[id]; if (!(SV.have[id] > 0)) return; SV.have[id]--; sight(id); launch(id, MZ.x, MZ.y, MZ.h, R.foot); recoil = id === 'slurry' ? 0.25 : w.kick || 1; if (w.kick > 1.5) shake = Math.max(shake, 0.3); E.buzz(id === 'rocket' ? 140 : id === 'slurry' ? 15 : 45, R.human()); if (R.car) R.car.arm = Math.max(R.car.arm || 0, 0.5); if (id === 'rocket') { shake = Math.max(shake, 0.2); R.scare(R.human(), 380); } else if (id === 'spud') R.scare(R.human(), 230); if (SV.have[id] <= 0 && SV.have[id] !== undefined) { SV.have[id] = 0; if (w.thrown || id === 'rocket') { R.HUD.note(`That's the last of the ${w.name.toLowerCase()}`, '#ffd9a0'); } }
   }
   function fire(first) {   // the trigger: held, or first when it's just been pressed
-    const id = SV.cur, w = W[id]; if (cd > 0 || pend) return; if (!w.shot || w.melee && !A.on) { if (first) swing(w.melee ? id : 'fists'); return; } if (!first && !w.auto) return;
+    const id = SV.cur, w = W[id]; if (cd > 0 || pend || w.saw || w.clip && !R.gore.cocked(w, first)) return; if (!w.shot || w.melee && !A.on) { if (first) swing(w.melee ? id : 'fists'); return; } if (!first && !w.auto) return;
     if (!(SV.have[id] > 0)) { if (first) { NOISE.empty(); if (++empties > 1) { empties = 0; const n = owned().filter(q => q.shot && SV.have[q.id] > 0); if (w.melee) swing(id); else if (w.thrown || !n.length) choose('fists'); } else R.HUD.note(w.melee ? 'Out o\' sliotars' : `No ${id === 'spud' ? 'spuds' : id === 'slurry' ? 'slurry' : w.name.toLowerCase()} left`, '#ff9a8a'); if (w.melee) swing(id); } return; } empties = 0;
     cd = w.rate; const m = me(); if (w.thrown || w.melee) { m.swing = 0.34; m.hand = 1; m.over = false; m.wait = 1; pend = { t: 0.13, id, shot: true }; if (!R.car) { const y = A.on ? yawW : R.cam.yaw; m.face = R.foot.angle = y; } } else letGo(id);
   }
   function hero(dt) {
     const m = me(), c = R.car, live = !R.down && !R.busy() && (c || m.state === 'walk'); if (cd > 0) cd -= dt; if (comboT > 0) comboT -= dt; if (dash.t > 0) dash.t -= dt; if (dash.cd > 0) dash.cd -= dt; if (recoil > 0) recoil = Math.max(0, recoil - dt * 7); if (stripT > 0) stripT -= dt; if (tip > 0) tip -= dt; if (marked > 0) marked -= dt; if (!c && (R.moves?.free === false || m.pose && m.pose !== 'aim' && m.pose !== 'hold')) m.item = null; if (!live) { pend = null; if (m.pose === 'aim') m.pose = m.item ? 'hold' : null; return; }   // (swimming, climbing, or with a pint: it's in his pocket)
-    if (!c && R.moves?.free === false) { pend = null; if (m.pose === 'aim' || m.pose === 'hold') m.pose = null; return; } if (ctl.next) cycle(1); if (ctl.prev) cycle(-1); if (ctl.slot) { const w = WEAPONS.find(w => w.slot === ctl.slot); if (w && !choose(w.id)) stripT = 2; }
+    if (!c && R.moves?.free === false) { pend = null; if (m.pose === 'aim' || m.pose === 'hold') m.pose = null; return; } if (ctl.next) cycle(1); if (ctl.prev) cycle(-1); if (ctl.slot) { const l = owned().filter(w => w.slot === ctl.slot), w = l[(l.findIndex(w => w.id === SV.cur) + 1) % l.length]; if (!w || !choose(w.id)) stripT = 2; }
     if (pend && (pend.t -= dt) <= 0) { const p = pend; pend = null; if (p.shot) letGo(p.id); else connect(p.id, p.n); }
     const w = W[SV.cur], held = ctl.fire || E.TOUCH() && (E.keys.h && !c || touchFire);
     if (c) { if (ctl.fireHit || touchFire && cd <= 0) carFire(true); else if (held && w.auto) carFire(false); } else if (held && w.auto && w.shot) fire(false);
-    if (!c) { m.item = SV.cur === 'fists' || m.pose && m.pose !== 'aim' && m.pose !== 'hold' ? null : SV.cur; m.grip = w.thrown || w.id === 'pan' ? 1 : 0; const up = A.on || w.gun && cd > 0; if (up && !w.melee && !(m.swing > 0) && !R.moves?.hand) { m.swing = 0.17; m.hand = 1; } const pose = R.moves?.swimming ? null : up ? w.melee && !w.shot ? 'hold' : 'aim' : m.item ? 'hold' : null; if (m.pose === undefined || m.pose === null || m.pose === 'aim' || m.pose === 'hold') m.pose = pose;
+    if (!c) { m.item = SV.cur === 'fists' || m.pose && m.pose !== 'aim' && m.pose !== 'hold' ? null : SV.cur; m.grip = w.thrown || w.id === 'pan' ? 1 : 0; const up = A.on || w.gun && (cd > 0 || w.saw && R.gore.sawing); if (up && !w.melee && !(m.swing > 0) && !R.moves?.hand) { m.swing = 0.17; m.hand = 1; } const pose = R.moves?.swimming ? null : up ? w.melee && !w.shot ? 'hold' : 'aim' : m.item ? 'hold' : null; if (m.pose === undefined || m.pose === null || m.pose === 'aim' || m.pose === 'hold') m.pose = pose;
       if (A.on && !w.melee) { muzzle(SV.cur); aimPitch += (-pitchW * 0.8 - aimPitch) * Math.min(1, dt * 10); } m.aimPitch = up && w.shot && !w.thrown ? clamp(aimPitch, -0.6, 0.7) : 0; if (A.on && w.id === 'fists' && (m.fistsUp || !(m.swing > 0))) { m.swing = 0.335; m.fistsUp = true; } else if (m.fistsUp) { m.fistsUp = false; m.swing = 0; } }
   }
   function carFire(first) { const w = W[SV.cur]; if (w.shot && !w.melee) { fire(first); return; } if (!first || cd > 0) return; cd = 0.5; const c = R.car, f = R.foot; NOISE.whoosh(c.x, c.y); c.arm = 0.5; let b = null, bd = c.wid / 2 + 44; for (const p of G.peds) { if (p.me || p.gone || p.state !== 'walk') continue; const s = Math.abs(-(p.x - c.x) * Math.sin(c.angle) + (p.y - c.y) * Math.cos(c.angle)), l = Math.abs((p.x - c.x) * Math.cos(c.angle) + (p.y - c.y) * Math.sin(c.angle)); if (l < 45 && s < bd) { bd = s; b = p; } } if (b) { if (w.id === 'pan') NOISE.bong(b.x, b.y); else NOISE.thump(b.x, b.y); hurt(b, w.dmg[2] + Math.abs(c.speed) * 0.06, w.id, c.angle, f, 90 + Math.abs(c.speed) * 0.4); R.addText(b.x, b.y, WORDS[w.id][2], '#ffd23a', 30, 0.9); } }   // (a clip out of the window)
 
   // ---------------------------------------------------------------- lying about: weapons, tea and jumpers in the same places every time; and what people drop
   const SPOTS = [['pan', 'home', 1], ['eggs', 'home', 2, 12], ['tea', 'home', 3], ['eggs', 'post', 1, 12], ['tea', 'post', 2], ['hurl', 'chapel', 1], ['flour', 'bingo', 1, 4], ['pan', 'bingo', 2], ['tea', 'bingo', 3], ['spud', 'chipper', 1, 40], ['tea', 'chipper', 2], ['hurl', 'school', 1, 12], ['flour', 'school', 2, 4], ['hurl', 'pub', 1], ['tea', 'pub', 2], ['jumper', 'station', 1], ['eggs', 'station', 2, 12], ['tea', 'health', 1], ['jumper', 'church', 1], ['silage', 'church', 2, 3], ['spud', 'garage', 1, 40], ['rocket', 'garage', 2, 3],
-    ['slurry', 'packie', 1, 160], ['silage', 'packie', 2, 4], ['tea', 'packie', 3], ['rocket', 'monreagh', 1, 4], ['jumper', 'monreagh', 2], ['rocket', 'foyle', 1, 4], ['flour', 'bridie', 1, 4], ['pan', 'bridie', 2], ['rocket', 'ciaran', 1, 3], ['eggs', 'ciaran', 2, 12], ['silage', 'hills', 1, 4], ['spud', 'hills', 2, 40], ['slurry', 'west', 1, 160], ['slurry', 'south', 1, 160], ['spud', 'south', 2, 40], ['rocket', 'airstrip', 1, 5], ['hurl', 'pitch', 1, 20], ['slurry', 'mart', 1, 160], ['silage', 'mart', 2, 4], ['rocket', 'quarry', 1, 5], ['tea', 'pier', 1], ['eggs', 'pier', 2, 12]];
+    ['slurry', 'packie', 1, 160], ['silage', 'packie', 2, 4], ['tea', 'packie', 3], ['rocket', 'monreagh', 1, 4], ['jumper', 'monreagh', 2], ['rocket', 'foyle', 1, 4], ['flour', 'bridie', 1, 4], ['pan', 'bridie', 2], ['rocket', 'ciaran', 1, 3], ['eggs', 'ciaran', 2, 12], ['silage', 'hills', 1, 4], ['spud', 'hills', 2, 40], ['slurry', 'west', 1, 160], ['slurry', 'south', 1, 160], ['spud', 'south', 2, 40], ['rocket', 'airstrip', 1, 5], ['hurl', 'pitch', 1, 20], ['slurry', 'mart', 1, 160], ['silage', 'mart', 2, 4], ['rocket', 'quarry', 1, 5], ['tea', 'pier', 1], ['eggs', 'pier', 2, 12],
+    ['shotgun', 'packie', 4, 12], ['hatchet', 'home', 4], ['hatchet', 'south', 3], ['chainsaw', 'hills', 3], ['nailgun', 'garage', 3, 60], ['rifle', 'west', 2, 10], ['shotgun', 'south', 4, 8], ['nailgun', 'quarry', 2, 60], ['rifle', 'monreagh', 3, 5]];
   const GLOW = { tea: gear.glowMat('#ff7a9a'), jumper: gear.glowMat('#8ab4ff'), cash: gear.glowMat('#7ae06a'), gun: gear.glowMat('#ffc83a') }, LOOT = {};
   const SIZE = { eggs: 1.05, tea: 1.15, cash: 1, jumper: 1 }, show = id => { const g = new THREE.Group(), m = new THREE.Mesh(gear.models[id === 'eggs' ? 'eggbox' : id] || gear.models.cash, gear.mat), l = new THREE.Mesh(gear.glowGeo, GLOW[id] || GLOW.gun); m.castShadow = true; l.renderOrder = 3; g.add(m, l); g.visible = false; scene.add(g); return { g, m, l }; };
   let lying = null; const dropped = Array.from({ length: 14 }, () => ({ ...show('cash'), t: 0 }));
@@ -417,7 +423,7 @@ export function makeCombat(R) {
   // ---------------------------------------------------------------- the hooks
   let last = null;
   return {
-    WEAPONS, give, has, current, holster, strip, fight, shoot, blast, choose, ammo: id => SV.have[idOf(id || SV.cur)] || 0, calm: p => calm(p), fighting: p => fights.has(p), blocking: a => guard(a), takes, get thumb() { return touchAim && E.TOUCH() && !R.car; }, pic: id => gear.pic(idOf(id) || 'fists'), cloud: (kind, x, y, owner) => cloud(kind, x, y, groundH(x, y) + 14, owner), get aiming() { return A.on; }, get hidden() { return !!inCloud && inCloud.kind === 'flour'; }, get lying() { return lying; }, dropped, drop, fights, shots: SHOTS, gear,
+    WEAPONS, give, has, current, holster, strip, fight, shoot, blast, choose, ammo: id => SV.have[idOf(id || SV.cur)] || 0, calm: p => calm(p), fighting: p => fights.has(p), blocking: a => guard(a), takes, get thumb() { return touchAim && E.TOUCH() && !R.car; }, pic: id => gear.pic(idOf(id) || 'fists'), cloud: (kind, x, y, owner) => cloud(kind, x, y, groundH(x, y) + 14, owner), get aiming() { return A.on; }, get hidden() { return !!inCloud && inCloud.kind === 'flour'; }, get lying() { return lying; }, trace, HIT, at: A, level(p) { pitchW = p; }, mark(down) { marked = 0.16; markCol = down ? '#ff5a4a' : '#fff'; }, dropped, drop, fights, shots: SHOTS, gear,
     reset() {
       SV = R.slot('combat', DEF); if (!has(SV.cur)) SV.cur = 'fists'; fights.clear(); slows.clear(); recent.clear(); clouds.length = dirty.length = hops.length = blots.length = 0; call = null; callT = 0; inCloud = null; pend = null; lock = null; A.on = touchAim = touchFire = false; dash.t = 0; cd = comboT = stripT = tip = carTip = shake = recoil = 0; for (const p of SHOTS) p.on = false; for (const d of dropped) d.t = 0; if (lying) for (const o of lying) o.off = 0; else lie(); gear.clear(); R.cam.want = { d: 86, side: 9, fov: 62 }; last = null;
     },

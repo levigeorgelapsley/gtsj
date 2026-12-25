@@ -19,6 +19,7 @@ import { makeEconomy } from './economy.js';
 import { makeGarda } from './garda.js';
 import { makeWorld } from './world.js';
 import { makeActivities } from './activities.js';
+import { makeGore } from './gore.js';
 
 const SAVE = 'gtsj.save', HIDE = 2700, GONE = 1e6;
 const STARS = [1, 2.4, 4.6, 8, 13];   // how much trouble each star takes
@@ -473,6 +474,6 @@ export function makeRoam(E) {
     get car() { return car; }, get foot() { return foot; }, get me() { return me; }, get officers() { return officers; }, human, onFoot, nearestCar, get hp() { return hp; }, set hp(v) { hp = v; }, get wind() { return wind; }, get stars() { return stars; }, get heat() { return heat; }, get unseen() { return unseen; }, get down() { return down; }, get getting() { return gettingT; }, headStart(s) { copT = s; }, get map() { return map; }, set map(v) { map = v; }, get t() { return t; },
     get HUD() { return HUD; }, get story() { return story; }, wipe() { Object.assign(save, blank()); keep(); }, flattened, lifted, unlock, grab, hud: () => HUD.draw() };
   HUD = makeRoamHUD(R); story = makeStory(R); menu = makeRoamMenu(R);
-  for (const [k, make] of Object.entries({ places: makePlaces, clock2: makeClock, moves: makeMoves, combat: makeCombat, craft: makeCraft, interiors: makeInteriors, economy: makeEconomy, garda: makeGarda, world: makeWorld, activities: makeActivities })) { const m = make(R) || {}; R[k] = named[k] = m; mods.push(m); }   // (so R.combat, R.interiors... are what those hand back)
+  for (const [k, make] of Object.entries({ places: makePlaces, clock2: makeClock, moves: makeMoves, combat: makeCombat, craft: makeCraft, interiors: makeInteriors, economy: makeEconomy, garda: makeGarda, world: makeWorld, activities: makeActivities, gore: makeGore })) { const m = make(R) || {}; R[k] = named[k] = m; mods.push(m); }   // (so R.combat, R.interiors... are what those hand back)
   return R;
 }

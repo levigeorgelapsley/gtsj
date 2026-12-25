@@ -31,19 +31,19 @@ export function makeAid(R, W, props) {
     if (J.st !== 'back') keepDown(p, dt);
     if (J.st === 'go') {
       if (p.gone || p.state === 'walk') { J.st = 'back'; J.t = 0; home(c); return; } if (dist(c, R.here()) > 3600 || J.t > 50) { release(p); R.scrap(c); J = null; cd = 5; return; }
-      if (c.there && Math.abs(c.speed) < 12) { J.st = 'out'; J.t = 0; const q = rear(c, 10, -9), r = rear(c, 10, 9); W.place(a, q.x, q.y); W.place(b, r.x, r.y); sfx('bump', { x: c.x, y: c.y, g: 0.35, rate: 1.2 }); J.talk = pick(TALK); a.say = { text: pick(['Mind back there now!', 'Stand clear! ...Is that Dezzie?', 'Who done this? DEZZIE?']), t: 2.4 }; }
+      if (c.there && Math.abs(c.speed) < 12) { J.st = 'out'; J.t = 0; const q = rear(c, 10, -9), r = rear(c, 10, 9); W.place(a, q.x, q.y); W.place(b, r.x, r.y); sfx('bump', { x: c.x, y: c.y, g: 0.35, rate: 1.2 }); J.talk = R.gore?.talk(p) || pick(TALK); a.say = { text: pick(['Mind back there now!', 'Stand clear! ...Is that Dezzie?', 'Who done this? DEZZIE?']), t: 2.4 }; }
     } else if (J.st === 'out') {   // over to them, one either side
       let here = 0; const A = p.lie ?? 0; for (const [m, s] of [[a, 1], [b, -1]]) { if (m.gone || m.state !== 'walk' || m.fighting) { here++; continue; } const X = p.x + Math.cos(A + 1.57 * s) * 17, Y = p.y + Math.sin(A + 1.57 * s) * 17; if (Math.hypot(m.x - X, m.y - Y) < 5) { here++; m.wait = 1; m.face = Math.atan2(p.y - m.y, p.x - m.x); W.pose(m, 'cower'); } else W.go(m, X, Y, 92, dt); }
       if (here === 2 || J.t > 14) { J.st = 'mend'; J.t = 0; J.n = 0; }
     } else if (J.st === 'mend') {
       const n = Math.floor(J.t / 2.1); if (n >= J.n && J.n < 3) { const who = J.n === 1 ? null : J.n ? b : a; if (who) { if (!who.gone && who.state === 'walk') who.say = { text: J.talk[J.n], t: 2.2 }; } else R.addText(p.x, p.y, J.talk[1], '#fff8e0', 20, 2); J.n++; }
-      if (J.t > 6.2) { J.st = 'carry'; J.t = 0; J.k = 0; J.x = p.x; J.y = p.y; J.A = Math.atan2(rear(c).y - p.y, rear(c).x - p.x); W.pose(a, 'carry'); W.pose(b, 'carry'); }
+      if (J.t > 6.2) { R.gore?.mended(p); J.st = 'carry'; J.t = 0; J.k = 0; J.x = p.x; J.y = p.y; J.A = Math.atan2(rear(c).y - p.y, rear(c).x - p.x); W.pose(a, 'carry'); W.pose(b, 'carry'); }
     } else if (J.st === 'carry') {   // on the stretcher and into the back
       const q = rear(c, 4), D = Math.hypot(q.x - J.x, q.y - J.y), v = Math.min(D, 46 * dt); if (D > 1) { const g = Math.atan2(q.y - J.y, q.x - J.x); J.A += wrapA(g - J.A) * Math.min(1, dt * 4); J.x += Math.cos(g) * v; J.y += Math.sin(g) * v; }
       const ok = m => !m.gone && m.state === 'walk' && !m.fighting; for (const [m, s] of [[a, 1], [b, -1]]) if (ok(m)) { const X = J.x + Math.cos(J.A) * 23 * s, Y = J.y + Math.sin(J.A) * 23 * s; m.wait = Math.hypot(m.x - X, m.y - Y) > 0.4 ? 0 : 1; m.face = J.A; m.x += clamp(X - m.x, -110 * dt, 110 * dt); m.y += clamp(Y - m.y, -110 * dt, 110 * dt); }
       if (!ok(a) && !ok(b)) { stretcher.visible = false; p.z = 0; release(p); J.st = 'back'; J.t = 0; home(c); return; }
       p.x = J.x; p.y = J.y; p.z = 12; p.lie = p.face = J.A; stretcher.visible = true; stretcher.position.set(J.x, groundH(J.x, J.y) + 11.5, J.y); stretcher.rotation.y = -J.A;
-      if (D < 3 || J.t > 20) { stretcher.visible = false; p.z = 0; W.away(p); W.free(a, true); W.free(b, true); sfx('bump', { x: c.x, y: c.y, g: 0.35 }); J.st = 'back'; J.t = 0; home(c); c.wsiren = true; c.v0 = 300; }
+      if (D < 3 || J.t > 20) { stretcher.visible = false; p.z = 0; if (!R.gore?.taken(p)) W.away(p); W.free(a, true); W.free(b, true); sfx('bump', { x: c.x, y: c.y, g: 0.35 }); J.st = 'back'; J.t = 0; home(c); c.wsiren = true; c.v0 = 300; }
     } else { if (J.t > 9) c.wsiren = false; for (const m of medics) if (!m.gone && J.t > 2) W.free(m, true); if (J.t > 12 || !G.cars.includes(c)) { J = null; cd = 8; } }
   }
   function keepDown(p, dt) { if (p.state === 'down') { p.lie ??= p.w ? p.w.yaw || 0 : 0; p.face = p.lie; const w = p.w || p; const k = p.w ? 'hurt' : 'wHurt'; w[k] = (w[k] || 0) - dt; if (w[k] > 0) p.downT = Math.max(p.downT, 0.9); } }

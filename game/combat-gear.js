@@ -1,6 +1,7 @@
 // What the fighting looks like: the weapons' models and their pictures for the HUD, things in the air, splats that fade, smoke and sparks.
 // Everything's pooled: one instanced mesh for each sort of thing, made once and reused.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { goreModels } from './gore-gear.js';
 
 export function makeGear({ THREE, scene, groundH }) {
   const V = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(), M = new THREE.Matrix4(), E3 = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), Nv = new THREE.Vector3(), C = new THREE.Color();
@@ -41,7 +42,7 @@ export function makeGear({ THREE, scene, groundH }) {
   const jumper = () => [bit(box(2.6, 7.4, 6.6), '#e8dfc4', [0, 3.4, 0]), bit(box(2.2, 6, 2.2), '#ddd2b2', [0, 3.6, 4], [0.45, 0, 0]), bit(box(2.2, 6, 2.2), '#ddd2b2', [0, 3.6, -4], [-0.45, 0, 0]), bit(hoop(1.5, 0.55), '#d3c6a2', [0, 7.2, 0], [H, 0, 0]), bit(box(2.8, 0.9, 6.7), '#cfc19a', [0, 0.1, 0]), ...[-2, 0, 2].map(z => bit(tube(0.38, 6.6), '#f6efd8', [1.3, 3.6, z]))];
   const cash = () => [bit(box(6.4, 0.35, 3.2), '#4a9a5a', [0, 0, 0], [0.2, 0.2, 0]), bit(box(6.4, 0.35, 3.2), '#e8954a', [0.3, 0.6, 0.2], [-0.1, -0.3, 0.05]), bit(box(1.7, 0.5, 3.3), '#f6f0dc', [0, 0.45, 0.1], [0, -0.1, 0])];
   const eggbox = () => { const l = [bit(box(11, 2.6, 7.4), '#8b9a86', [0, 1.3, 0]), bit(box(11, 7, 0.6), '#7d8c78', [0, 5.6, -4.4], [-0.35, 0, 0]), bit(box(6, 3, 0.7), '#f2e6b8', [0, 5.8, -4.2], [-0.35, 0, 0])]; for (let k = 0; k < 6; k++) l.push(bit(ball(1.6, 10, 7), k % 2 ? '#e9c79c' : '#f3dfc2', [-3.4 + (k % 3) * 3.4, 3.1, k < 3 ? -1.7 : 1.7], [0, 0, 0], [0.92, 1.25, 0.92])); return l; };
-  const make = { fists, eggbox, hurl, pan, spud: spudgun, slurry: slurrygun, eggs: egg, rocket, flour, silage, tea, jumper, cash }, models = {}, fly = { egg, spud, sliotar, blob, rocket, flour, silage };
+  const make = { fists, eggbox, hurl, pan, spud: spudgun, slurry: slurrygun, eggs: egg, rocket, flour, silage, tea, jumper, cash, ...goreModels({ bit, tube, box, ball, hoop, along, THREE }) }, models = {}, fly = { egg, spud, sliotar, blob, rocket, flour, silage };
   for (const k in make) { const g = mergeGeometries(make[k]()); g.computeBoundingSphere(); models[k] = g; }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide });
 

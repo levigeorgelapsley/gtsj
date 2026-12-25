@@ -2581,6 +2581,7 @@ function updatePeds(dt) {
 }
 // blood: a few drops and a stain where they were hit (never children, and not in the water)
 function bleed(o, c, sp, size) {
+  if (ROAM && ROAM.gore && ROAM.gore.bleed(o, c, sp)) return;
   if (!BLOOD) return;
   particles.push(...BLOOD.drops(o.x, o.y, Math.atan2(c.vy, c.vx), sp)); if (!inRiver(o.x, o.y)) BLOOD.stain(o.x, o.y, size);
 }
@@ -2589,7 +2590,7 @@ function launchPed(p, c, sp) {
   p.state = 'fly'; p.vx = Math.cos(a) * f; p.vy = Math.sin(a) * f; p.vz = 380 + sp * 0.9; p.z = 1; p.spin = rand(-14, 14); p.say = null;
   c.speed *= 0.93; p.hitBy = c;
   sfx('scream', { x: p.x, y: p.y, wait: 0.05, gap: 0.35 });   // (the Wilhelm)
-  puff(p.x, p.y, 8, '#fff6a0', 160, 4, 0.6, 0, 'star');
+  if (!ROAM || !ROAM.gore || ROAM.gore.less) puff(p.x, p.y, 8, '#fff6a0', 160, 4, 0.6, 0, 'star');
   if (p.kind !== 'child') bleed(p, c, sp, 24);
   if (ROAM) ROAM.hit(p, c, sp);
   if (c.remote) { c.stats.skittled++; addText(p.x, p.y - 40, pick(['SKITTLED!', 'YOINK!', 'BOOF!']), '#ff5050', 30); }
@@ -5033,7 +5034,7 @@ function drawView(v) {
   const me = v.car;
   drawParticles();
   // dizzy stars over flattened pedestrians
-  for (const p of peds) if (p.state === 'down') {
+  for (const p of peds) if (p.state === 'down' && !p.dead && !(p.gore && p.gore.life < 60)) {
     const s = proj(p.x, 10, p.y); if (!s || s[3] > 1400) continue;
     for (let k = 0; k < 3; k++) { const a = now * 0.006 + k * 2.1; star(s[0] + Math.cos(a) * 12 * s[2] * 1.5, s[1] - 14 * s[2] + Math.sin(a) * 4 * s[2], 4 * Math.max(0.6, s[2]), '#ffd400'); }
   }
@@ -5112,7 +5113,7 @@ PICK = makePicker({ THREE, renderer, MAP_ID, usual: [THEME.p1, THEME.p2], people
     if (v.arm) { v.arm.visible = v.t0 % 7 > 5; v.arm.rotation.x = Math.sin(v.t0 * 25) * 0.45 - 0.2; }
   } });
 for (const k of [0, 1]) { const p = PICK.chosen(k); if (p) await loadVeh(p.veh.model); }
-ROAM = (await import('./game/roam.js')).makeRoam({ THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, hedges: hedgeSegs, lows, creatures: CREAT, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
+ROAM = (await import('./game/roam.js')).makeRoam({ gfxNow: () => QL, blood: (x, y, a, sp) => { if (!BLOOD) return; particles.push(...BLOOD.drops(x, y, a, sp)); if (!inRiver(x, y)) BLOOD.stain(x, y, 14); }, THREE, scene, camera, renderer, T, N, S, SIDE, VILLAGES, RIV_BANKS, MARKS, MB, groundH, inRiver, inBuilding, roadEdge, onSide, sideClear, riverNear, nearestIdx, buildings, trees, hedges: hedgeSegs, lows, creatures: CREAT, WHO, TOUCH: () => TOUCH, CTB, loadVeh, vehById,
   makeCar, makePed, newPedTarget, buildCar, resetScene, updateCar, carCollisions, carHits, humanInput, launchPed, puff, addText, sfx, buzz, say, toast, onPress, makeNav, get cond() { return COND; }, CONDS, airNow, WX, SND, proj, skyFollow, placeSun, onePass, padOf, pads, padName, hatIdx, keys, clamp, lerp, rand, pick, hash, wrapA, KMH, CALM, VIEWS, playHorn, goTitle, startRace,
   bounds: [TX0 + 300, TY0 + 300, TX0 + (TNX - 1) * TG - 300, TY0 + (TNY - 1) * TG - 300], foliageFar: v => foliage && foliage.setFogEnd(v), sound: () => ({ AC, master, muted }), touchSteer: () => touchSteer,
   G: { get P() { return particles; }, get cars() { return cars; }, set cars(v) { cars = v; }, get peds() { return peds; }, set peds(v) { peds = v; }, get sheep() { return sheep; }, set sheep(v) { sheep = v; }, get cows() { return cows; }, set cows(v) { cows = v; }, get player() { return player; }, set player(v) { player = v; }, set humans(v) { humans = v; }, get R() { return R; }, get state() { return state; }, get paused() { return paused; }, get now() { return now; }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
