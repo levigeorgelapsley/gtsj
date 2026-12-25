@@ -20,9 +20,11 @@ import { drawSheet, SHEET_H } from '../people/sheet.js';
 import { lin } from '../people/bodies.js';
 import { Cast, castPerson, pivots, B, NB, PARENT, ORDER, sm } from './people-shapes.js';
 import { clothStack, facePaint, TILE_M, BUMP } from './people-cloth.js';
+import { bloody, WOUNDS } from '../people/gore-skin.js';   // (wounds: seven more texels to a row, and the paint for them)
+import { HURT } from '../people/gore-pose.js';
 
 // (and a smoker's breath goes to the puff(x, y, height) it was made with)
-const TW = NB * 3 + 6, SCALE = 17.2, LEG = .8345, FACE0 = 28;   // (FACE0: the first of the face's own bones)
+const HURT_AT = NB * 3 + 6, TW = HURT_AT + 1 + WOUNDS, SCALE = 17.2, LEG = .8345, FACE0 = 28;   // (FACE0: the first of the face's own bones)
 
 // ---------------------------------------------------------------- who they are
 const SK0 = lin('#d9a284'), GREYS = ['#d8d6d2', '#c2bfba', '#ece9e4', '#a9a6a2'].map(lin), W1 = [1, 1, 1], IRIS = [[.13, .22, .33], [.1, .17, .13], [.2, .2, .19], [.12, .06, .025], [.17, .1, .035], [.08, .15, .25]];
@@ -154,7 +156,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   const uBones = { value: null }, U = { uBones, uSunDir: { value: sunDir }, uCloth: { value: cloth }, uFace: { value: face }, uFill: { value: 1.12 } }, sPos = 'vec3(dot(bR0, vec4(position, 1.0)), dot(bR1, vec4(position, 1.0)), dot(bR2, vec4(position, 1.0)))', sNor = 'normalize(vec3(dot(bR0.xyz, normal), dot(bR1.xyz, normal), dot(bR2.xyz, normal)))';
   const skinned = (s, col) => { Object.assign(s.uniforms, U); s.vertexShader = VP + (col ? VPC : '') + s.vertexShader.replace('#include <uv_vertex>', VM + '#include <uv_vertex>\n' + (col ? VMC : '')).replace('#include <beginnormal_vertex>', `vec3 objectNormal = ${sNor};`).replace('#include <begin_vertex>', `vec3 transformed = ${sPos};`).replace('#include <shadowmap_vertex>', SHADOW); };
   SEATS.on = true; const mat = new THREE.MeshStandardMaterial({ map: art, roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1 }); mat.defines = { ...mat.defines, FINE: '' };
-  mat.onBeforeCompile = s => { skinned(s, true); s.fragmentShader = (FP + 'uniform float uFill;\n' + s.fragmentShader).replace('#include <map_fragment>', FMAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMt.z * gloss + (kind == 0 ? 0.0 : (0.5 - clothT.b) * 0.2), 0.06, 1.0);').replace('#include <normal_fragment_maps>', FNRM).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FLIT); }; mat.customProgramCacheKey = () => 'people3' + ('FINE' in mat.defines);
+  mat.onBeforeCompile = s => { skinned(s, true); s.fragmentShader = (FP + 'uniform float uFill;\n' + s.fragmentShader).replace('#include <map_fragment>', FMAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMt.z * gloss + (kind == 0 ? 0.0 : (0.5 - clothT.b) * 0.2), 0.06, 1.0);').replace('#include <normal_fragment_maps>', FNRM).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FLIT); }; bloody(mat, U, { at: HURT_AT, look: true }); mat.customProgramCacheKey = () => 'people3' + ('FINE' in mat.defines);
   const dmat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dmat.onBeforeCompile = s => { skinned(s, false); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `transformed += ${sNor} * 0.3;\n#include <project_vertex>\ngl_Position.z -= 4.2 * abs(projectionMatrix[2][2]) * gl_Position.w;`); }; dmat.customProgramCacheKey = () => 'people3d';
 
   // ---- the three crowds
@@ -172,8 +174,8 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   }
   // somebody into a place at that distance
   function build(o, q) {
-    const P = pools[q]; let k = -1, best = 1e18; for (let i = 0; i < P.n; i++) { if (!P.who[i]) { k = i; break; } if (P.used[i] < best && P.used[i] < frame) { best = P.used[i]; k = i; } } if (k < 0) return false;
-    const t0 = performance.now(), was = P.who[k]; if (was) was.at[q] = -1; castPerson(cast, o.K, q, o.pv); const nv = Math.min(cast.nv, P.V), ni = cast.nv > P.V || cast.ni > P.I ? 0 : cast.ni, v = k * P.V, i0 = k * P.I, a = P.a; if (!ni) console.warn('people: no room for', o.kind, q, cast.nv, cast.ni);
+    const P = pools[q]; let k = o.at[q], best = 1e18; if (k < 0) for (let i = 0; i < P.n; i++) { if (!P.who[i]) { k = i; break; } if (P.used[i] < best && P.used[i] < frame) { best = P.used[i]; k = i; } } if (k < 0) return false;
+    const t0 = performance.now(), was = P.who[k]; if (was && was.at[q] === k) was.at[q] = -1; castPerson(cast, o.K, q, o.pv); const nv = Math.min(cast.nv, P.V), ni = cast.nv > P.V || cast.ni > P.I ? 0 : cast.ni, v = k * P.V, i0 = k * P.I, a = P.a; if (!ni) console.warn('people: no room for', o.kind, q, cast.nv, cast.ni);
     const put = (n, src, s) => { const b = a[n]; b.array.set(src.subarray(0, nv * s), v * s); b.addUpdateRange(v * s, nv * s); b.needsUpdate = true; }; put('position', cast.p, 3); put('normal', cast.n, 4); put('uv', cast.t, 2); put('aCol', cast.c, 4); put('aDet', cast.d, 2); put('aBi', cast.bi, 4); put('aBw', cast.bw, 4); put('aMt', cast.m, 4);
     const X = P.ix.array, S = cast.i; for (let i = 0; i < ni; i++) X[i0 + i] = S[i] + v; const old1 = P.len[k]; if (old1 > ni) X.fill(v, i0 + ni, i0 + old1); P.ix.addUpdateRange(i0, Math.max(ni, old1)); P.ix.needsUpdate = true; P.len[k] = ni; P.who[k] = o; P.ver[k] = o.ver; o.at[q] = k; P.used[k] = frame; const ms = performance.now() - t0; stats.builds++; stats.buildMs += ms; if (ms > stats.worst) stats.worst = ms; stats.tris[q] = ni / 3; stats.verts[q] = nv; return true;
   }
@@ -200,14 +202,15 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   const tiltTo = (x, y, d) => Q3.setFromUnitVectors(Y, nrm.set(groundH(x - d, y) - groundH(x + d, y), 2 * d, groundH(x, y - d) - groundH(x, y + d)).normalize());
 
   // ---- what somebody's doing with themselves (p.pose, see docs/ROAM-API.md). WHOLE: takes the legs too. The rest go over the top of standing, walking or running
-  const WHOLE = { sit: 1, lean: 1, swim: 1, climb: 1, lie: 1, cower: 1, dance: 1, roll: 1, winded: 1 }, HANDS = { aim: 1, hold: 1, carry: 1, drink: 1, phone: 1, cuffed: 1, cap: 1, watch: 1, back: 1, scratch: 1, stretch: 1, play: 1, wave: 1, point: 1, haul: 1, door: 1 }, BARE = { swim: 1, climb: 1, roll: 1, cuffed: 1, carry: 1, aim: 1, hold: 1, drink: 1, phone: 1, play: 1, haul: 1 };
+  const LONG = { shotgun: 1, rifle: 1, carbine: 1, spud: 1 }, WHOLE = { sit: 1, lean: 1, swim: 1, climb: 1, lie: 1, cower: 1, dance: 1, roll: 1, winded: 1, crawl: 1, beg: 1 }, HANDS = { clutch: 1, aim: 1, hold: 1, carry: 1, drink: 1, phone: 1, cuffed: 1, cap: 1, watch: 1, back: 1, scratch: 1, stretch: 1, play: 1, wave: 1, point: 1, haul: 1, door: 1 }, BARE = { swim: 1, climb: 1, roll: 1, crawl: 1, beg: 1, clutch: 1, cuffed: 1, carry: 1, aim: 1, hold: 1, drink: 1, phone: 1, play: 1, haul: 1 };
   const bump01 = (t, a, b) => t <= a || t >= b ? 0 : Math.sin((t - a) / (b - a) * Math.PI);
 
   // hands and arms, over whatever the legs are at. sw: the swing of the walk (0 standing). t in seconds; T: how far through it is (0-1), when it's something with an end
   function handsOn(pose, p, K, t, sd, sw, run) {
-    const T = p.body ? p.bodyT : p.poseT, st = K.stoop || 0, bob = run ? .1 * sw : .04 * sw, pitch = p.aimPitch || 0;
+    const T = p.body ? p.bodyT : p.poseT, st = K.stoop || 0, bob = run ? .1 * sw : .04 * sw, pitch = p.aimPitch || 0; if (pose === 'clutch') { HURT.clutch({ arm, set, p, t, sd, sw, st }); return; }
     if (pose === 'aim') {
       if (p.grip === 1) { arm(1, 1.5 + pitch + bob * .4, .02, .06); arm(-1, .15 - bob, .3, .9, .5); set(B.CHEST, 0, .28, -.05 - st * .5); set(B.HEAD, 0, -.24, st * .4 + pitch * .3); }
+      else if (LONG[p.item]) { arm(1, .98 + pitch * .85 + bob * .2, .1, 1.2 + pitch * .15, .05); arm(-1, 1.32 + pitch * .85 + bob * .2, -.42, .3 + pitch * .1, .75); set(B.CHEST, 0, .3, -.06 - st * .5); set(B.HEAD, -.16, -.3, st * .3 - .1 + pitch * .3); }   // (the butt to his shoulder and the other hand out along it)
       else { arm(1, .72 + pitch * .8 + bob * .4, .16, .84 + pitch * .2, .12); arm(-1, 1.12 + pitch * .8 + bob * .4, -.12, .42 + pitch * .2, .62); set(B.CHEST, 0, .22, -.1 - st * .5); set(B.HEAD, -.08, -.2, st * .3 - .06 + pitch * .3); }
     } else if (pose === 'hold') { arm(1, .12 + bob * 2, .2, .98 + Math.abs(bob), .1); if (p.grip !== 1) arm(-1, .62 + bob, -.02, .95, .75); }
     else if (pose === 'carry') { arm(1, .5 + bob, .1, 1.02, .02); arm(-1, .5 + bob, .1, 1.02, .02); set(B.CHEST, 0, 0, .1 - st * .5); }
@@ -228,7 +231,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   }
   // the whole of them. Returns how high the hips are (metres), or 0 to work it out from the legs
   function wholePose(pose, p, o, K, t, sd) {
-    const T = p.body ? p.bodyT : p.poseT, st = K.stoop || 0;
+    const T = p.body ? p.bodyT : p.poseT, st = K.stoop || 0; if (HURT[pose]) return HURT[pose]({ arm, leg, set, p, o, t, sd });
     if (pose === 'sit') { const k = T === undefined ? 1 : ease(clamp(T, 0, 1)); leg(1, 1.5 * k, 1.5 * k, .1 * k, .02); leg(-1, 1.5 * k, 1.44 * k, .1 * k, .02); arm(1, .42 * k, .1, .25 + .72 * k, .2 * k); arm(-1, .42 * k, .1, .25 + .72 * k, .2 * k); set(B.CHEST, 0, .05 * Math.sin(t * .4 + sd), -.05 - st * .6); set(B.HEAD, 0, .35 * Math.sin(t * .37 + sd) * Math.max(0, Math.sin(t * .21 + sd)), st * .5); return .95 - .41 * k; }
     if (pose === 'lean') {   // his back to a wall and one heel up on it. What the hands are at depends who it is
       const c = clamp(o.seed * 3 - 1, -1, 1), s = o.seed < .5 ? 1 : -1, up = o.seed > .3, q = Math.sin(t * .31 + sd), prop = K.prop; leg(-s, .27, .02, .05, -.25); if (up) leg(s, .72, 1.42, .06, .2); else leg(s, .3, .1, .1, -.18); set(B.PEL, 0, 0, .05); set(B.CHEST, 0, .05 * c, .02 - st * .8); set(B.HEAD, 0, .4 * q * Math.max(0, Math.sin(t * .17 + sd)), st * .8 - .02 + (q > .9 ? .1 : 0));
@@ -313,7 +316,17 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     A[B.HEAD * 3] += .05 * f2; A[B.HEAD * 3 + 1] += .1 * Math.sin(t * 1.3 + sd); A[B.HEAD * 3 + 2] += .05 * f * (.5 + hot) + .03; A[B.CHEST * 3 + 2] -= .05 * hot; A[B.CHEST * 3 + 1] += .08 * g * side;
   }
 
+  // gone limp (game/gore-rag.js has him): the back, the head and the limbs are where it says, and the hands, the face and the coat go with them
+  const LIMP = new Uint8Array(NB); for (const b of [B.PEL, B.ABD, B.CHEST, B.NECK, B.HEAD, B.CLL, B.CLR, B.ARL, B.ARR, B.FOL, B.FOR, B.THL, B.THR, B.SHL, B.SHR, B.FTL, B.FTR]) LIMP[b] = 1;
+  function limp(p, o, row, t, dt, q) {
+    const r = p.rag, m = r.m, dead = p.dead, out = dead || p.gore && p.gore.life < 50 || !r.on, f = r.on && !dead ? Math.sin(t * 9 + o.seed * 6) * .3 : 0, P = B.PEL * 12; A.fill(0); fist(1, .34 + f + .1 * o.seed); fist(-1, .5 - f - .2 * o.seed); wrist(1, .25, .3); wrist(-1, .35, -.2); set(B.TOL, 0, 0, .12); set(B.TOR, 0, 0, .12);
+    const th = b => { const w = b * 12, x = -(m[w + 1] * m[P] + m[w + 5] * m[P + 4] + m[w + 9] * m[P + 8]), y = m[w + 1] * m[P + 1] + m[w + 5] * m[P + 5] + m[w + 9] * m[P + 9]; return Math.atan2(x, y); }, a = th(B.THL), b = th(B.THR), hi = Math.max(a, b), lo = Math.min(a, b); set(B.SKF, 0, 0, hi > 0 ? hi * (hi > 1 ? .97 : .8) : hi * .5); set(B.SKB, 0, 0, lo < 0 ? lo * .8 : lo > .6 ? (lo - .6) * .9 : 0);
+    o.shut = (o.shut || 0) + ((out ? 1 : 0) - (o.shut || 0)) * Math.min(1, dt * (dead ? 5 : 9)); o.mouth += ((dead ? .16 + .22 * o.seed : out ? .2 : r.on ? .9 : .3) - o.mouth) * Math.min(1, dt * 7); set(B.JAW, 0, 0, -.3 * o.mouth); set(B.LDL, 0, 0, -.68 * o.shut + (out ? 0 : .06)); A.copyWithin(B.LDR * 3, B.LDL * 3, B.LDL * 3 + 3); set(B.BROW, 0, out ? 0 : .0045, 0); o.cur.set(A); o.gx = o.gy = 0; o.look = o.lookP = 0;
+    { const X = r.x, dx = X[0] + X[3] - X[33] - X[36], dy = X[2] + X[5] - X[35] - X[38], s = m[P + 4] > 0 ? 1 : -1; if (Math.abs(dx) + Math.abs(dy) > 4) o.yaw = Math.atan2(-dy * s, -dx * s); }   // (which way he'll be facing when he sits up)
+    o.x = p.x; o.y = p.y; o.v = 0; o.yv = 0; o.key = ''; o.h = .95; o.latc = 0; o.puffOut = 0; bones(p, o, o.K, row, q, t, PV, m); o.grip.seen = -9;
+  }
   function person(p, o, row, t, dt, player, q) {
+    if (p.rag && p.rag.pv) return limp(p, o, row, t, dt, q);
     const K = o.K, dx = p.x - o.x, dy = p.y - o.y, moved = Math.hypot(dx, dy), jump = moved > 60 + dt * 500, near = q === 0, full = q < 2; o.x = p.x; o.y = p.y; o.dt = dt;
     if (dt > 0) o.v += ((jump ? 0 : moved / dt) - o.v) * Math.min(1, dt * 10);
     const down = p.state === 'down', fly = p.state === 'fly', free = !down && !fly, pose = p.body || p.pose, whole = free && WHOLE[pose] ? pose : null, hands = free && !whole && (HANDS[pose] ? pose : K.instr && !pose && !(p.up > 0) && o.v < 30 ? 'play' : null), walking = free && !whole && p.wait <= 0, running = walking && o.v > 62 * (K.H / 1.75), angry = p.angry > 0, say = !!p.say, hop = p.jump > 0, up = down && p.downT < .5, sd = o.seed * 6.28;
@@ -330,7 +343,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     // ---- the pose
     A.fill(0); const br = Math.sin(t * 1.7 + sd), st = K.stoop || 0; let shout = 0, lie = 0, hop0 = 0, tall = 0, lat = 0, shut = 0, sw = 0, brow = 0;
     const bagR = K.prop && K.prop !== 'phone' && K.prop !== 'cig', bagOut = K.prop === 'board' ? .34 : .16, busy = p.item || hands;
-    if (whole) { tall = wholePose(whole, p, o, K, t, sd); if (whole === 'lie') { lie = 1; shut = 1; } if (whole === 'swim' && p.flail) shout = 1; for (const s of [-1, 1]) if (whole !== 'lean') fist(s, whole === 'climb' || whole === 'roll' ? 1.1 : whole === 'cower' ? .3 : whole === 'dance' ? .7 : .35); if (whole === 'cower') { shut = .8; brow = 1; } if (whole === 'sit') { const k = p.body ? p.bodyT ?? 1 : p.poseT ?? 1; for (const s of [-1, 1]) { arm(s, .5 * k, .06, .2 + .62 * k, .26 * k); wrist(s, .1, .5); } } if (whole === 'lean') { fist(1, K.prop ? K.prop === 'cig' ? .55 : 1 : .5); if (say) shout = -1; } if (say && whole === 'sit') shout = -1; if (whole === 'winded') shout = .5 + .4 * Math.sin(t * 6.4); if (whole === 'climb' && !tall) tall = .95; }
+    if (whole) { tall = wholePose(whole, p, o, K, t, sd); if (whole === 'lie') { lie = 1; shut = 1; } if (whole === 'swim' && p.flail) shout = 1; for (const s of [-1, 1]) if (whole !== 'lean') fist(s, whole === 'climb' || whole === 'roll' ? 1.1 : whole === 'cower' ? .3 : whole === 'dance' ? .7 : .35); if (whole === 'cower') { shut = .8; brow = 1; } if (HURT[whole]) { brow = 1; shout = say ? -1 : .25; if (whole === 'beg') { fist(1, .12); fist(-1, .12); } } if (whole === 'sit') { const k = p.body ? p.bodyT ?? 1 : p.poseT ?? 1; for (const s of [-1, 1]) { arm(s, .5 * k, .06, .2 + .62 * k, .26 * k); wrist(s, .1, .5); } } if (whole === 'lean') { fist(1, K.prop ? K.prop === 'cig' ? .55 : 1 : .5); if (say) shout = -1; } if (say && whole === 'sit') shout = -1; if (whole === 'winded') shout = .5 + .4 * Math.sin(t * 6.4); if (whole === 'climb' && !tall) tall = .95; }
     else if (key === 'go') {
       sw = go(p, o, K, t, dt, moved, dir, jump, full); tall = o.stepH; lat = o.lat; const run = o.r > .5;
       if (run && o.idle === 0 && !p.roam && !hands) { arm(1, 2.6 + .3 * Math.sin(t * 17), .35 + .3 * Math.sin(t * 13 + 1), .5); arm(-1, 2.6 + .3 * Math.sin(t * 15 + 2), .35 + .3 * Math.sin(t * 14), .5); fist(1, .1); fist(-1, .1); }   // run, arms in the air
@@ -376,7 +389,7 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     const rc = (h, s) => .415 * Math.cos(E1[h * 3 + 2]) + .418 * Math.cos(E1[h * 3 + 2] + E1[s * 3 + 2]);
     if (fly) { Q.setFromAxisAngle(Y, -o.yaw).multiply(Q2.setFromAxisAngle(Zx, -p.rot)).multiply(Q2.setFromAxisAngle(Y, sd + p.rot * .3)); }
     else { Q.setFromAxisAngle(Y, -o.yaw); if (lie) { Q.multiply(Q2.setFromAxisAngle(Zx, lie * Math.PI / 2)); if (!(p.z > 2)) Q.premultiply(tiltTo(p.x, p.y, 7)); }
-      else if (whole === 'swim') Q.multiply(Q2.setFromAxisAngle(Zx, -o.lean)).multiply(Q2.setFromAxisAngle(Y, o.roll)); else if (whole === 'roll') Q.multiply(Q2.setFromAxisAngle(Zx, -(p.bodyT ?? p.poseT ?? 0) * 12.566)); }
+      else if (whole === 'swim' || whole === 'crawl') Q.multiply(Q2.setFromAxisAngle(Zx, -o.lean)).multiply(Q2.setFromAxisAngle(Y, o.roll)); else if (whole === 'roll') Q.multiply(Q2.setFromAxisAngle(Zx, -(p.bodyT ?? p.poseT ?? 0) * 12.566)); }
     const hgt = fly ? .95 : tall ? tall : lie ? .13 + (K.belly || 0) * (lie < 0) : Math.max(rc(B.THL, B.SHL), rc(B.THR, B.SHR)) + .117 + hop0 + (o.hop || 0);
     if (e < 1) { o.qt.copy(o.qf).slerp(Q, e); o.h = o.hf + (hgt - o.hf) * e; o.latc = o.latf + (lat - o.latf) * e; } else { o.qt.copy(Q); o.h = hgt; o.latc = lat; }
     bones(p, o, K, row, q, t, { key, walking, lie, fly, pose, whole });
@@ -402,11 +415,11 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
     }
     { const l = A[B.THR * 3 + 2]; set(B.SKF, 0, 0, l * .9); set(B.SKB, 0, 0, l * .3); } const bt = t * .23, bl = bt - Math.floor(bt); set(B.LDL, 0, 0, -.68 * (bl < .035 ? Math.sin(bl / .035 * Math.PI) : .2)); A.copyWithin(B.LDR * 3, B.LDL * 3, B.LDL * 3 + 3);
     if (p.up > 0 || c.arm > 0) { arm(-1, 2.5, .5, .4 + .3 * Math.sin(t * 14)); fist(-1, .1); }
-    o.cur.set(A); o.latc = 0; o.gx = clamp((c.steer || 0) * .25, -.3, .3); o.gy = 0; RD.x = hipW.x; RD.y = hipW.z; RD.z = 0; RD.item = p.item; RD.lost = p.lost; o.h = (hipW.y - groundH(RD.x, RD.y)) / s; bones(RD, o, K, row, q, t, PV);
+    o.cur.set(A); o.latc = 0; o.gx = clamp((c.steer || 0) * .25, -.3, .3); o.gy = 0; RD.x = hipW.x; RD.y = hipW.z; RD.z = 0; RD.item = p.item; RD.lost = p.lost; RD.gore = p.gore; o.h = (hipW.y - groundH(RD.x, RD.y)) / s; bones(RD, o, K, row, q, t, PV);
   }
   // ---- bones to matrices. Each one's S takes a point of the body at rest straight to where it is in the world
-  function bones(p, o, K, row, q, t, W) {
-    const S = o.S, E1 = o.cur, pv = o.pv, s = o.s, gy = groundH(p.x, p.y) + p.z, z = o.qt, xx = z.x * 2, yy = z.y * 2, zz = z.z * 2, lost = p.lost, far = q === 2;
+  function bones(p, o, K, row, q, t, W, held = null) {
+    const S = o.S, E1 = o.cur, pv = o.pv, s = o.s, gy = groundH(p.x, p.y) + p.z, z = o.qt, xx = z.x * 2, yy = z.y * 2, zz = z.z * 2, lost = p.lost, far = q === 2, g0 = p.gore, mx = !held && g0 && g0.mix > 0 && g0.from2 ? g0.mix * g0.mix * (3 - 2 * g0.mix) : 0, F0 = mx ? g0.from : null;
     RM[0] = (1 - yy * z.y - zz * z.z) * s; RM[1] = (xx * z.y - zz * z.w) * s; RM[2] = (xx * z.z + yy * z.w) * s; RM[3] = (xx * z.y + zz * z.w) * s; RM[4] = (1 - xx * z.x - zz * z.z) * s; RM[5] = (yy * z.z - xx * z.w) * s; RM[6] = (xx * z.z - yy * z.w) * s; RM[7] = (yy * z.z + xx * z.w) * s; RM[8] = (1 - xx * z.x - yy * z.y) * s;
     const RX = p.x, RY = gy + o.h * s, RZ = p.y, l = o.latc;
     for (let n = 0; n < NB; n++) {
@@ -415,24 +428,29 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
       if (b === B.ABD) { ex += E1[3] * .45; ey += E1[4] * .4; ez += E1[5] * .5; } else if (b === B.CHEST) { ex *= .55; ey *= .6; ez *= .5; } else if (b === B.NECK) { ex += E1[6] * .4; ey += E1[7] * .4; ez += E1[8] * .45; } else if (b === B.HEAD) { ex *= .6; ey *= .6; ez *= .55; sc = K.head || 1.07; } else if (b === B.BROW) { ty = ey; ey = 0; }
       if (b === 0) { a0 = RM[0]; a1 = RM[1]; a2 = RM[2]; a3 = RM[3]; a4 = RM[4]; a5 = RM[5]; a6 = RM[6]; a7 = RM[7]; a8 = RM[8]; tx = RX - a1 * .95 + a2 * l; tyy = RY - a4 * .95 + a5 * l; tz = RZ - a7 * .95 + a8 * l; }
       else { const u = PARENT[b] * 12; a0 = S[u]; a1 = S[u + 1]; a2 = S[u + 2]; tx = S[u + 3]; a3 = S[u + 4]; a4 = S[u + 5]; a5 = S[u + 6]; tyy = S[u + 7]; a6 = S[u + 8]; a7 = S[u + 9]; a8 = S[u + 10]; tz = S[u + 11]; }
-      const jx = a0 * px + a1 * py + a2 * pz + tx, jy = a3 * px + a4 * py + a5 * pz + tyy, jz = a6 * px + a7 * py + a8 * pz + tz;   // the joint, in the world
-      if (lost && lost[NAME[b]]) { S[w] = S[w + 1] = S[w + 2] = S[w + 4] = S[w + 5] = S[w + 6] = S[w + 8] = S[w + 9] = S[w + 10] = 0; S[w + 3] = jx; S[w + 7] = jy; S[w + 11] = jz; continue; }
+      let jx = a0 * px + a1 * py + a2 * pz + tx, jy = a3 * px + a4 * py + a5 * pz + tyy, jz = a6 * px + a7 * py + a8 * pz + tz;   // the joint, in the world
+      if (F0 && b === 0) { jx += (F0[0] * px + F0[1] * py + F0[2] * pz + F0[3] - jx) * mx; jy += (F0[4] * px + F0[5] * py + F0[6] * pz + F0[7] - jy) * mx; jz += (F0[8] * px + F0[9] * py + F0[10] * pz + F0[11] - jz) * mx; }
+      CUT[b] = lost && lost[NAME[b]] || b && CUT[PARENT[b]] ? 1 : 0; if (held && LIMP[b] && !CUT[b]) { for (let k = 0; k < 12; k++) S[w + k] = held[w + k]; continue; }
+      if (CUT[b]) { S[w] = S[w + 1] = S[w + 2] = S[w + 4] = S[w + 5] = S[w + 6] = S[w + 8] = S[w + 9] = S[w + 10] = 0; S[w + 3] = jx; S[w + 7] = jy; S[w + 11] = jz; continue; }
       let c0, c1, c2, c3, c4, c5, c6, c7, c8; { const c = Math.cos(ex), d = Math.sin(ex), e = Math.cos(ey), f = Math.sin(ey), g = Math.cos(ez), h = Math.sin(ez); c0 = e * g * sc; c1 = -e * h * sc; c2 = f * sc; c3 = (c * h + d * f * g) * sc; c4 = (c * g - d * f * h) * sc; c5 = -d * e * sc; c6 = (d * h - c * f * g) * sc; c7 = (d * g + c * f * h) * sc; c8 = c * e * sc; }
-      const r0 = a0 * c0 + a1 * c3 + a2 * c6, r1 = a0 * c1 + a1 * c4 + a2 * c7, r2 = a0 * c2 + a1 * c5 + a2 * c8, r3 = a3 * c0 + a4 * c3 + a5 * c6, r4 = a3 * c1 + a4 * c4 + a5 * c7, r5 = a3 * c2 + a4 * c5 + a5 * c8, r6 = a6 * c0 + a7 * c3 + a8 * c6, r7 = a6 * c1 + a7 * c4 + a8 * c7, r8 = a6 * c2 + a7 * c5 + a8 * c8, Pq = py - ty;
+      let r0 = a0 * c0 + a1 * c3 + a2 * c6, r1 = a0 * c1 + a1 * c4 + a2 * c7, r2 = a0 * c2 + a1 * c5 + a2 * c8, r3 = a3 * c0 + a4 * c3 + a5 * c6, r4 = a3 * c1 + a4 * c4 + a5 * c7, r5 = a3 * c2 + a4 * c5 + a5 * c8, r6 = a6 * c0 + a7 * c3 + a8 * c6, r7 = a6 * c1 + a7 * c4 + a8 * c7, r8 = a6 * c2 + a7 * c5 + a8 * c8; const Pq = py - ty;
+      if (F0 && LIMP[b] && F0[w + 1] ** 2 + F0[w + 5] ** 2 + F0[w + 9] ** 2 > 1) {   // getting up from wherever he was lying: turned from the one way to the other, and no shorter in between
+        const z = Math.hypot(r1, r4, r7), k = mx * z / Math.hypot(F0[w + 1], F0[w + 5], F0[w + 9]), j = 1 - mx; let x0 = r0 * j + F0[w] * k, x1 = r3 * j + F0[w + 4] * k, x2 = r6 * j + F0[w + 8] * k, y0 = r1 * j + F0[w + 1] * k, y1 = r4 * j + F0[w + 5] * k, y2 = r7 * j + F0[w + 9] * k, l = Math.hypot(y0, y1, y2) || 1; y0 /= l; y1 /= l; y2 /= l; const d = x0 * y0 + x1 * y1 + x2 * y2; x0 -= y0 * d; x1 -= y1 * d; x2 -= y2 * d; l = Math.hypot(x0, x1, x2) || 1; x0 /= l; x1 /= l; x2 /= l;
+        r0 = x0 * z; r3 = x1 * z; r6 = x2 * z; r1 = y0 * z; r4 = y1 * z; r7 = y2 * z; r2 = (x1 * y2 - x2 * y1) * z; r5 = (x2 * y0 - x0 * y2) * z; r8 = (x0 * y1 - x1 * y0) * z; }
       S[w] = r0; S[w + 1] = r1; S[w + 2] = r2; S[w + 3] = jx - r0 * px - r1 * Pq - r2 * pz; S[w + 4] = r3; S[w + 5] = r4; S[w + 6] = r5; S[w + 7] = jy - r3 * px - r4 * Pq - r5 * pz; S[w + 8] = r6; S[w + 9] = r7; S[w + 10] = r8; S[w + 11] = jz - r6 * px - r7 * Pq - r8 * pz;
     }
     // what's in his right hand: put away if there's something else in it; and bags, cups and sticks hang or stand upright
     if (K.prop || K.instr) { const w = B.PROP * 12, P = pv[B.PROP], jx = S[w] * P[0] + S[w + 1] * P[1] + S[w + 2] * P[2] + S[w + 3], jy = S[w + 4] * P[0] + S[w + 5] * P[1] + S[w + 6] * P[2] + S[w + 7], jz = S[w + 8] * P[0] + S[w + 9] * P[1] + S[w + 10] * P[2] + S[w + 11];
-      if (p.item || BARE[W.pose]) { for (let k = 0; k < 12; k++) S[w + k] = 0; S[w + 3] = jx; S[w + 7] = jy; S[w + 11] = jz; }
+      if (p.item || held || CUT[B.PROP] || BARE[W.pose]) { for (let k = 0; k < 12; k++) S[w + k] = 0; S[w + 3] = jx; S[w + 7] = jy; S[w + 11] = jz; }
       else if (K.prop && K.prop !== 'phone' && K.prop !== 'cig' && !W.fly && !W.lie && W.key !== 'hop' && !(K.prop === 'stick' && (W.key === 'angry' || o.r > .5))) { const sw = K.prop === 'stick' ? (W.walking ? .3 * Math.cos(o.ph * 6.2832) : .06) : K.prop === 'cup' ? 0 : W.walking ? .14 * Math.cos(o.ph * 6.2832 + .8) : .02 * Math.sin(t), c = Math.cos(o.yaw), d = Math.sin(o.yaw), g = Math.cos(sw), h = Math.sin(sw); S[w] = c * g * s; S[w + 1] = -c * h * s; S[w + 2] = -d * s; S[w + 4] = h * s; S[w + 5] = g * s; S[w + 6] = 0; S[w + 8] = d * g * s; S[w + 9] = -d * h * s; S[w + 10] = c * s; S[w + 3] = jx - S[w] * P[0] - S[w + 1] * P[1] - S[w + 2] * P[2]; S[w + 7] = jy - S[w + 4] * P[0] - S[w + 5] * P[1]; S[w + 11] = jz - S[w + 8] * P[0] - S[w + 9] * P[1] - S[w + 10] * P[2]; } }
     // where his hands are, and which way the right one's pointing (out along the fingers): for what he's holding
     { const g = o.grip, w = B.HAR * 12, u = B.HAL * 12, P = pv[B.HAR], O = pv[B.HAL], x = P[0] + .018, y = P[1] - .078, z1 = P[2] - .014, z2 = O[2] + .014; g.x = S[w] * x + S[w + 1] * y + S[w + 2] * z1 + S[w + 3]; g.y = S[w + 4] * x + S[w + 5] * y + S[w + 6] * z1 + S[w + 7]; g.z = S[w + 8] * x + S[w + 9] * y + S[w + 10] * z1 + S[w + 11]; g.lx = S[u] * x + S[u + 1] * y + S[u + 2] * z2 + S[u + 3]; g.ly = S[u + 4] * x + S[u + 5] * y + S[u + 6] * z2 + S[u + 7]; g.lz = S[u + 8] * x + S[u + 9] * y + S[u + 10] * z2 + S[u + 11];
-      const f = B.FOR * 12; if (S[f + 5] || S[f + 1] || S[f + 9]) { g.dx = -S[f + 1] / s; g.dy = -S[f + 5] / s; g.dz = -S[f + 9] / s; g.ux = S[f] / s; g.uy = S[f + 4] / s; g.uz = S[f + 8] / s; } g.a = o.yaw; g.seen = t; }
-    const d0 = row * TW * 4; data.set(S, d0); const g = d0 + (NB * 3 + 4) * 4; data[g] = o.gx; data[g + 1] = o.gy; data[d0 + (NB * 3 + 3) * 4 + 3] = p.sick || 0;
+      const f = B.FOR * 12; if (S[f + 5] || S[f + 1] || S[f + 9]) { g.dx = -S[f + 1] / s; g.dy = -S[f + 5] / s; g.dz = -S[f + 9] / s; g.ux = S[f] / s; g.uy = S[f + 4] / s; g.uz = S[f + 8] / s; } g.a = o.yaw; g.seen = CUT[B.FOR] ? -9 : t; } o.seen = t;
+    const d0 = row * TW * 4; data.set(S, d0); const g = d0 + (NB * 3 + 4) * 4; data[g] = o.gx; data[g + 1] = o.gy; data[d0 + (NB * 3 + 3) * 4 + 3] = p.sick || g0 && g0.pale || 0; if (g0) g0.marks(data, d0 + HURT_AT * 4);
   }
-  const NAME = Object.keys(B);
+  const NAME = Object.keys(B), CUT = new Uint8Array(NB);
   function paint(o, row) {   // the colours of whoever's in that row
-    const K = o.K, d = (row * TW + NB * 3) * 4, w = (k, c, a) => { data[d + k * 4] = c[0]; data[d + k * 4 + 1] = c[1]; data[d + k * 4 + 2] = c[2]; data[d + k * 4 + 3] = a; }; w(0, K.hair.col, K.stubble); w(1, K.lipC, K.lipK); w(2, [K.f.age, K.blush, K.browK], K.freckle); w(3, K.browC, 0); w(5, IRIS[K.iris], 0);
+    const K = o.K, d = (row * TW + NB * 3) * 4, w = (k, c, a) => { data[d + k * 4] = c[0]; data[d + k * 4 + 1] = c[1]; data[d + k * 4 + 2] = c[2]; data[d + k * 4 + 3] = a; }; w(0, K.hair.col, K.stubble); w(1, K.lipC, K.lipK); w(2, [K.f.age, K.blush, K.browK], K.freckle); w(3, K.browC, 0); w(5, IRIS[K.iris], 0); data.fill(0, (row * TW + HURT_AT) * 4, (row + 1) * TW * 4);
   }
 
   // ---- once a frame
@@ -452,7 +470,10 @@ export function makePeople({ THREE, hash, groundH, sunDir, anisotropy = 4, maxDi
   }
   const NOBODY = [], spare = new Uint8Array(400);
   const M9 = b => { const i = B[b]; return i === undefined ? -1 : i; };
-  function boneOf(p, name, M) { const o = rigOf.get(p), b = M9(name); if (!o || b < 0 || o.grip.seen < lastNow / 1000 - .2) return null; const S = o.S, w = b * 12, P = o.pv[b], e = M.elements; for (let r = 0; r < 3; r++) { e[r] = S[w + r * 4]; e[4 + r] = S[w + r * 4 + 1]; e[8 + r] = S[w + r * 4 + 2]; e[12 + r] = S[w + r * 4] * P[0] + S[w + r * 4 + 1] * P[1] + S[w + r * 4 + 2] * P[2] + S[w + r * 4 + 3]; } e[3] = e[7] = e[11] = 0; e[15] = 1; return M; }
-  function dispose() { for (const P of pools) P.g.dispose(); if (uBones.value) uBones.value.dispose(); mat.dispose(); dmat.dispose(); art.dispose(); cloth.dispose(); face.dispose(); old.dispose(); }
-  return { group, reset, sync, ride, gripOf: p => rigOf.get(p)?.grip, wardrobeOf: p => rigOf.get(p)?.K, boneOf, jointOf: (p, name) => rigOf.get(p)?.pv[M9(name)], dispose, stats, texture: art, rigOf, material: mat };
+  function boneOf(p, name, M) { const o = rigOf.get(p), b = M9(name); if (!o || b < 0 || !(o.seen >= lastNow / 1000 - .2)) return null; const S = o.S, w = b * 12, P = o.pv[b], e = M.elements; for (let r = 0; r < 3; r++) { e[r] = S[w + r * 4]; e[4 + r] = S[w + r * 4 + 1]; e[8 + r] = S[w + r * 4 + 2]; e[12 + r] = S[w + r * 4] * P[0] + S[w + r * 4 + 1] * P[1] + S[w + r * 4 + 2] * P[2] + S[w + r * 4 + 3]; } e[3] = e[7] = e[11] = 0; e[15] = 1; return M; }
+  // for game/gore*.js: somebody's own measurements, his bones as they were last drawn (null if he hasn't been, lately), and the points and corners he's made of
+  function bodyOf(p) { const o = rigOf.get(p); if (!o) return null; const q = o.at[0] >= 0 && pools[0].ver[o.at[0]] === o.ver ? 0 : has(o, 1) ? 1 : has(o, 2) ? 2 : -1, Pq = q < 0 ? null : pools[q], k = q < 0 ? 0 : o.at[q]; return { o, s: o.s, K: o.K, pv: o.pv, parent: PARENT, data: o.seen >= lastNow / 1000 - .4 ? o.S : null, at: 0, a: Pq && Pq.a, Ix: Pq && Pq.ix.array, i0: k * (Pq ? Pq.I : 0), i1: Pq ? k * Pq.I + Pq.len[k] : 0 }; }
+  function dispose() { for (const P of pools)
+ P.g.dispose(); if (uBones.value) uBones.value.dispose(); mat.dispose(); dmat.dispose(); art.dispose(); cloth.dispose(); face.dispose(); old.dispose(); }
+  return { group, reset, sync, ride, gripOf: p => rigOf.get(p)?.grip, wardrobeOf: p => rigOf.get(p)?.K, boneOf, bodyOf, jointOf: (p, name) => rigOf.get(p)?.pv[M9(name)], dispose, stats, texture: art, rigOf, material: mat };
 }

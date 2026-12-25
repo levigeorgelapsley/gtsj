@@ -4,6 +4,9 @@ const CRY = ['I\'M ON FIRE! I\'M ON FIRE!', 'PUT ME OUT! PUT ME OUT!', 'NOT THE 
 const MOST = 6, EACH = 16, STAND = Array.from({ length: EACH }, (_, i) => { const u = (i * .618) % 1, h = 1.5 + u * 25, a = i * 2.4, w = h > 24 ? 1.6 : h > 13 ? 3.4 : 2.4; return [Math.cos(a) * w, h, Math.sin(a) * w]; });   // (where they sit on somebody standing)
 const STICK = [[0, 2], [1, 3], [0, 1], [2, 9], [3, 10], [9, 11], [10, 12], [0, 5], [1, 6], [4, 4], [2, 3], [5, 7], [6, 8], [0, 3], [1, 2], [4, 0]];   // (and along which of a limp body's sticks)
 
+// (and on the people in real/people.js, who lie, crawl and kneel as well as stand: which bone, and from where to where along it)
+const ON = [[1, 1.15, 1.42, 0], [0, .9, 1.12, 0], [1, 1.12, 1.4, .1], [1, 1.12, 1.4, -.1], [2, 1.6, 1.76, 0], [7, .55, .88, -.09], [8, .55, .88, .09], [9, .14, .46, -.095], [3, 1.16, 1.36, -.18], [4, 1.16, 1.36, .18], [5, .86, 1.1, -.19], [6, .86, 1.1, .19], [1, 1.2, 1.44, 0], [0, .92, 1.1, .08], [10, .14, .46, .095], [2, 1.62, 1.78, 0]];
+
 export function makeFire(R, X) {
   const { THREE, scene, rand, pick, groundH } = R, { of, die, near } = X, lit = []; let noise = 0, T = 0;
   // the flames: tongues that stay where they are on him and lick upwards, turned to the camera
@@ -14,9 +17,9 @@ export function makeFire(R, X) {
   })();
   function draw(dt) {
     T += dt; let n = 0; if (lit.length) { const many = X.quality.low() ? 9 : EACH, a = tongues.instanceMatrix.array; for (const p of lit) {
-      const g = p.gore, r = p.rag, k = Math.min(1, g.fire * .7); if (!(k > 0)) continue; const z = groundH(p.x, p.y) + (p.z || 0), dx = R.cam.x - p.x, dy = R.cam.y - p.y, d = Math.hypot(dx, dy) || 1, c = dy / d, s = dx / d;   // (c, -s: across the picture)
+      const g = p.gore, r = p.rag, k = Math.min(1, g.fire * .7); if (!(k > 0)) continue; const row = !r && X.NEW ? X.rowOf(p) : null, z = groundH(p.x, p.y) + (p.z || 0), dx = R.cam.x - p.x, dy = R.cam.y - p.y, d = Math.hypot(dx, dy) || 1, c = dy / d, s = dx / d;   // (c, -s: across the picture)
       for (let i = 0; i < many; i++) {
-        const q = T * (2.1 + (i % 5) * .23) + i * .37, u = q - Math.floor(q), j = Math.sin((Math.floor(q) + i * 7.3) * 12.9), v = j * .5 + .5; let x, h, y; if (r) { const [A, B] = STICK[i], P = r.x; x = P[A * 3] + (P[B * 3] - P[A * 3]) * v; h = P[A * 3 + 1] + (P[B * 3 + 1] - P[A * 3 + 1]) * v - 1; y = P[A * 3 + 2] + (P[B * 3 + 2] - P[A * 3 + 2]) * v; } else { const o = STAND[i]; x = p.x + o[0]; h = z + o[1]; y = p.y + o[2]; }
+        const q = T * (2.1 + (i % 5) * .23) + i * .37, u = q - Math.floor(q), j = Math.sin((Math.floor(q) + i * 7.3) * 12.9), v = j * .5 + .5; let x, h, y; if (r) { const [A, B] = STICK[i], P = r.x; x = P[A * 3] + (P[B * 3] - P[A * 3]) * v; h = P[A * 3 + 1] + (P[B * 3 + 1] - P[A * 3 + 1]) * v - 1; y = P[A * 3 + 2] + (P[B * 3 + 2] - P[A * 3 + 2]) * v; } else if (row) { const o = ON[i], m = row[0], b = row[1] + o[0] * 12, Y = o[1] + (o[2] - o[1]) * v, Z = o[3]; x = m[b + 1] * Y + m[b + 2] * Z + m[b + 3]; h = m[b + 5] * Y + m[b + 6] * Z + m[b + 7] - 1; y = m[b + 9] * Y + m[b + 10] * Z + m[b + 11]; } else { const o = STAND[i]; x = p.x + o[0]; h = z + o[1]; y = p.y + o[2]; }
         const e = Math.sqrt(Math.sin(u * Math.PI)) * k, w = (5 + 3 * v) * e, H = (9 + 8 * v) * e, l = j * .22, o = n++ * 16; a[o] = c * w; a[o + 1] = 0; a[o + 2] = -s * w; a[o + 3] = 0; a[o + 4] = c * l * H - (p.mvx || 0) * .035 * e; a[o + 5] = H; a[o + 6] = -s * l * H - (p.mvy || 0) * .035 * e; a[o + 7] = 0; a[o + 8] = s; a[o + 9] = 0; a[o + 10] = c; a[o + 11] = 0; a[o + 12] = x + s * 4.2; a[o + 13] = h + u * 4; a[o + 14] = y + c * 4.2; a[o + 15] = 1;
       } } }
     tongues.count = n; tongues.visible = n > 0; if (n) tongues.instanceMatrix.needsUpdate = true;

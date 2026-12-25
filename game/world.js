@@ -208,7 +208,7 @@ export function makeWorld(R) {
       if (wet && w.brolly && !run && !w.held && low === 1 && !w.pose && !E.creatures?.wardrobeOf?.(p)?.prop && !w.sc?.keep) { p.umb = true; const q = E.creatures?.gripOf && R.moves?.hand?.(p, hv), k = q && Number.isFinite(q.x); props.wear('brolly', k ? q.x : p.x + c * 3 - s * 4, k ? q.y + 0.5 : gy + w.top - 4, k ? q.z : p.y + s * 3 + c * 4, y, w.brolly, -0.08); }
       if (w.held && d < 700) { const q = R.moves?.hand?.(p, hv); let X, H, Z; if (q && Number.isFinite(q.x)) { X = q.x; H = q.y; Z = q.z; } else { const f = w.held === 'phone' ? 6 : 4; X = p.x + c * f - s * 4; H = gy + w.top * (w.held === 'phone' ? 0.8 : w.held === 'pint' || w.held === 'chips' ? 0.62 : 0.4) * low; Z = p.y + s * f + c * 4; } if (w.held === 'shovel') { X = p.x + c * 10; Z = p.y + s * 10; H = gy + (w.dig ? Math.max(0, Math.sin(t * 2.6 + w.i)) * 7 : 0); } props.wear(w.held, X, H, Z, y, w.heldC || '#7a3a2a', w.held === 'shovel' ? (w.dig ? 0.5 : 0.12) : 0); }
     }
-    props.wearEnd(); W.scenes.draw(dt); W.events.draw(dt); W.crews.draw?.(dt); aid.draw();
+    R.gore?.loose(props, dt); props.wearEnd(); W.scenes.draw(dt); W.events.draw(dt); W.crews.draw?.(dt); aid.draw();
   }
 
   Object.defineProperties(W, Object.getOwnPropertyDescriptors({ sv, pave, PX, PY, UX, UY, by, vil, place, away, free, clean, vis, talk, near, go, run, pose, cast, spotFor, roadFree, plan, stroll, hourIn, liked, inFront, hash, get hero() { return hero; }, get amb() { return amb; }, get all() { return all; }, get few() { return few; }, get t() { return t; }, get fresh() { return fresh; }, get wet() { return umb; }, driver: () => drivers.find(p => p.gone || p !== cars.out?.p && idle(p) && !p.fighting && near(p) > 900 && !vis(p.x, p.y)) || null }));
