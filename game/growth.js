@@ -75,7 +75,7 @@ export function makeGrowth(c) {
       else if (t === CROP.wood) { if (h3 < 0.55) continue; g = h3 < 0.85 ? G.fern : G.long; s2 = 15; own = g === G.fern ? 1 : 0; }
       else if (t === CROP.lawn) { if (h3 < 0.45) continue; s2 = 4.6; g = h3 > 0.9 ? G.clover : G.clump; own = h3 > 0.9 ? 0.7 : 0; }
       else { const pt = hash(Math.floor(x / 70), Math.floor(z / 70) + 3), m = t === CROP.meadow; g = m ? h3 < 0.42 ? G.seed : h3 < 0.7 ? G.long : h3 < 0.86 ? G.butter : G.clover : h3 < 0.62 ? G.clump : h3 < 0.8 ? G.long : pt < 0.3 ? G.butter : pt < 0.55 ? G.clover : h3 > 0.985 ? G.ragwort : G.clump; s2 = m ? 10.5 : g === G.ragwort ? 17 : g === G.long ? 8 : 7; own = g === G.butter || g === G.clover ? 0.7 : g === G.ragwort ? 1 : g === G.seed ? 0.3 : 0; if (t === CROP.ley) { if (h3 > 0.8) continue; s2 = 6.5; } }
-      if (inBuilding(x, z, 7) || inRiver(x, z, 14) || PLX.zone(x, z, 0) || yardAt(x, z)) continue; if ((g === G.nettle || g === G.fern || g === G.ragwort) && inBuilding(x, z, 90)) { if (h4 < 0.5) continue; g = G.clover; s2 = 6; own = 0.7; } rare = 0.86 + h4 * 0.28;
+      if (inBuilding(x, z, 7) || inRiver(x, z, 14) || PLX.zone(x, z, 0) || yardAt(x, z) || c.burn(x, z)) continue; if ((g === G.nettle || g === G.fern || g === G.ragwort) && inBuilding(x, z, 90)) { if (h4 < 0.5) continue; g = G.clover; s2 = 6; own = 0.7; } rare = 0.86 + h4 * 0.28;
       const C = F.colAt(x, z), o = (i0 + k) * 4, kk = 1.35 * rare, sz = s2 * (0.72 + h4 * 0.6); a[o] = x; a[o + 1] = groundH(x, z) - 0.5; a[o + 2] = z; a[o + 3] = sz; const ow = rare * DULL[g]; b[o] = mix(C.r * 0.53 * kk, ow, own); b[o + 1] = mix(C.g * 0.6 * kk, ow, own); b[o + 2] = mix(C.b * 0.5 * kk, ow * 0.95, own); b[o + 3] = g + Math.min(0.95, tall * (0.7 + h3 * 0.6));
     }
   }

@@ -308,15 +308,17 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
           vec3 fO = instanceMatrix[3].xyz; vec2 fD = normalize(cameraPosition.xz - fO.xz); vec3 fR = vec3(fD.y, 0.0, -fD.x);
           vec3 objectNormal = normalize(vec3(fD.x, 0.0, fD.y) * 0.75 + fR * position.x * 1.5 + vec3(0.0, position.y * 1.1 - 0.2, 0.0));` : '#include <beginnormal_vertex>')
         .replace('#include <begin_vertex>', mode === 'far' ? 'vec3 transformed = fR * position.x + vec3(0.0, position.y, 0.0);'
-          : mode === 'tree' ? `vec3 transformed = position; { vec2 o = instanceMatrix[3].xz; float w = position.y * position.y * 0.0016; transformed.x += w * sin(uTime * 1.1 + o.x * 0.01 + position.y); transformed.z += w * 0.8 * sin(uTime * 0.83 + o.y * 0.013 + position.x * 2.0); }`
+          : mode === 'tree' ? `vec3 transformed = position; { vec2 o = instanceMatrix[3].xz; float w = position.y * position.y * 0.0016; transformed.x += w * sin(uTime * 1.1 + o.x * 0.01 + position.y); transformed.z += w * 0.8 * sin(uTime * 0.83 + o.y * 0.013 + position.x * 2.0); ${live ? 'float lf = 0.014 * dot(position.xz, position.xz) / (0.4 + dot(position.xz, position.xz)); transformed += lf * vec3(sin(uTime * 2.9 + position.y * 9.0 + o.x), sin(uTime * 3.7 + position.x * 11.0), cos(uTime * 3.1 + position.z * 9.0 + o.y));' : ''} }`
           : '#include <begin_vertex>')
         .replace('#include <fog_vertex>', `#include <fog_vertex>\n ${mode === 'tree' || mode === 'far' ? 'vFd = 1.0 - smoothstep(uLod.x - uLod.y, uLod.x, distance(cameraPosition.xz, instanceMatrix[3].xz));' : mode === 'detail' ? 'vFd = 1.0 - smoothstep(uDet.x - uDet.y, uDet.x, distance(cameraPosition.xz, transformed.xz));' : ''}`);
       sh.fragmentShader = (fade ? 'varying float vFd;\n' : '') + sh.fragmentShader
         .replace('#include <map_fragment>', `${fade ? `if (${mode === 'far' ? `vFd > ${IGN}` : `vFd <= ${IGN}`}) discard;` : ''}\n vec4 sampledDiffuseColor = texture2D(map, vMapUv, ${mode === 'far' ? '-0.4' : '-0.8'}); diffuseColor *= sampledDiffuseColor;`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('saturate( dot( geometryNormal, directLight.direction ) )', 'saturate( dot( geometryNormal, directLight.direction ) * 0.74 + 0.26 )'));
+      // (on the big map: leaves with the sun behind them glow)
+      if (live) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n #if NUM_DIR_LIGHTS > 0\n { float th = saturate(dot(-normalize(vViewPosition), directionalLights[0].direction)); th *= th; reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.25, 1.2, 0.45) * th * th * smoothstep(0.0, 0.03, diffuseColor.g - diffuseColor.r) * 0.34; }\n #endif`);
     };
-    m.customProgramCacheKey = () => 'foliage-' + mode; return m;
+    m.customProgramCacheKey = () => 'foliage-' + mode + !!live; return m;
   };
 
   // ---- the near trees' shapes, and pictures of them for far away
