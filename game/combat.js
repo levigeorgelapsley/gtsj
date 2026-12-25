@@ -128,7 +128,7 @@ export function makeCombat(R) {
       const w = W[id], m = helds[n++]; const to = p.face ?? (hyp(p.mvx || 0, p.mvy || 0) > 8 ? Math.atan2(p.mvy, p.mvx) : p.gearYaw ?? 0); p.gearYaw = p.gearYaw === undefined ? to : p.gearYaw + wrapA(to - p.gearYaw) * Math.min(1, dt * 9); if (m.geometry !== gear.models[id]) m.geometry = gear.models[id]; const q = hand(p); m.position.copy(q); m.visible = true; m.scale.setScalar(w.gun ? 0.86 : 1);
       let pitch = w.melee ? 1.15 : w.gun ? -0.75 : 0.2, yaw = 0, roll = 0; const aim = p.pose === 'aim' || (p.me ? A.on : p.aimT > 0);
       if (w.melee) { if (p.swing > 0) { const t = clamp((0.34 - p.swing) / 0.3, 0, 1), e = t * t * (3 - 2 * t); if (p.over) { pitch = lerp(2.3, -0.5, e); } else { pitch = lerp(0.5, 0, e); yaw = lerp(1.7, -1.5, e); roll = -0.4; } } else if (aim) { pitch = id === 'pan' ? 1.35 : 0.95; yaw = id === 'pan' ? 0 : -0.5; roll = id === 'pan' ? 1.57 : 0.3; } }
-      else if (aim || p.swing > 0) { pitch = p.me ? aimPitch : p.aimP || 0; if (w.thrown) pitch += 0.4; else if (p.me) m.position.x -= Math.cos(p.gearYaw) * recoil * 3, m.position.z -= Math.sin(p.gearYaw) * recoil * 3; }
+      else if (aim || p.swing > 0) { pitch = p.me ? aimPitch : p.aimP || 0; if (w.thrown) pitch += 0.4; else if (p.me) m.position.x -= Math.cos(p.gearYaw) * Math.min(recoil, w.serious ? 0.5 : 9) * 3, m.position.z -= Math.sin(p.gearYaw) * Math.min(recoil, w.serious ? 0.5 : 9) * 3; }
       m.rotation.set(roll, -(p.gearYaw + yaw), pitch);
     }
     for (; n < helds.length; n++) helds[n].visible = false;

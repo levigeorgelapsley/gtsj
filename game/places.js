@@ -87,7 +87,7 @@ export function nearBlds(l, x, y) {
 }
 const NONE = [];
 // the height of the roof at a point, for one of real/houses.js's houses (or null if it isn't under it): front is what index.html noted when it was built
-function roofAt(b, x, y) {
+export function roofAt(b, x, y) {
   const f = b.front; if (!f || b.base === undefined) return null; const X = x - f.x, Y = y - f.y, u = X * f.tx + Y * f.ty, v = -(X * f.nx + Y * f.ny); if (u < 0 || u > f.L || v < 0 || v > f.D) return null;
   if (b.shed) return b.base + 48 + Math.min(26, f.D * 0.13) * (1 - Math.min(1, Math.abs(v - f.D / 2) / (f.D / 2))); const two = b.levels > 1, hw = two ? 10 + Math.min(3, b.levels) * 34 : 43, d = f.D > 104 ? 80 : f.D, rise = Math.min(two ? 34 : 30, d * 0.37), hip = !two && b.roofShape === 1 && f.L > d * 1.05 ? d * 0.5 : 0;   // (the same sums as roofAt in game/moves.js, or what lands on it isn't where his feet are)
   if (v <= d + 2) { let k = 1 - Math.min(1, Math.abs(v - d / 2) / (d / 2)); if (hip) k = Math.min(k, clamp(u / hip, 0, 1), clamp((f.L - u) / hip, 0, 1)); return b.base + hw + rise * k; }

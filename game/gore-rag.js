@@ -1,6 +1,7 @@
 // Bodies gone limp, for game/gore.js: thirteen points held together by sticks, thrown, dropped, dragged and driven over, and worked out again as the
 // fourteen bones people/people.js draws somebody with. Everything's in the scene's terms: x, height, y. A body that's lying still costs nothing.
 import { B, PIVOT, PARENT } from '../people/bodies.js';
+import { roofAt } from './places.js';
 
 export const SL = 0, SR = 1, HL = 2, HR = 3, HD = 4, EL = 5, ER = 6, WL = 7, WR = 8, KL = 9, KR = 10, FL = 11, FR = 12;
 const NP = 13, NB = 14, MAX = 30, STEP = 1 / 110, GRAV = 560;
@@ -20,9 +21,9 @@ export function makeRags(R, on) {   // on: { thump(r, k, v): a bit of them's hit
   // ---------------------------------------------------------------- what's solid near them
   const topOf = o => { const g = o.g0 ??= o.base ?? groundH(o.x, o.y); return o.top !== undefined ? o.top : g + (o.shed ? 48 : o.church ? 96 : 12 + (o.levels ?? 1) * 34); };
   function around(r) {
-    const X = r.x[0], Y = r.x[2]; r.nb = 0; const put = (x, y, w, h, ang, lo, hi, car) => { const q = r.box[r.nb] ||= {}; r.nb++; q.x = x; q.y = y; q.c = Math.cos(ang); q.s = Math.sin(ang); q.w = w; q.h = h; q.lo = lo; q.hi = hi; q.car = car; };
+    const X = r.x[0], Y = r.x[2]; r.nb = 0; const put = (x, y, w, h, ang, lo, hi, car, o = null) => { const q = r.box[r.nb] ||= {}; r.nb++; q.x = x; q.y = y; q.c = Math.cos(ang); q.s = Math.sin(ang); q.w = w; q.h = h; q.lo = lo; q.hi = hi; q.car = car; q.o = o; };
     if (X > R.INSIDE) { const K = R.interiors?.room; r.room = K || null; if (K) for (const s of K.solids) put(K.ox + s.x, K.oy + s.y, s.hw, s.hh, s.a, -9, s.top ?? 22, null); return; } r.room = null;
-    for (const o of E.buildings) { if (Math.abs(o.x - X) > 260 || Math.abs(o.y - Y) > 260 || Math.hypot(o.x - X, o.y - Y) > Math.hypot(o.w, o.h) / 2 + 110) continue; const t = topOf(o); put(o.x, o.y, o.w / 2, o.h / 2, o.a, t - 400, t, null); if (r.nb > 10) break; }
+    for (const o of E.buildings) { if (Math.abs(o.x - X) > 260 || Math.abs(o.y - Y) > 260 || Math.hypot(o.x - X, o.y - Y) > Math.hypot(o.w, o.h) / 2 + 110) continue; const t = topOf(o); put(o.x, o.y, o.w / 2, o.h / 2, o.a, t - 400, t, null, o.front && !o.church ? o : null); if (r.nb > 10) break; }
     for (const o of E.trees) if (Math.abs(o.x - X) < 90 && Math.abs(o.y - Y) < 90 && r.nb < 14) { const w = Math.max(1.5, o.r * .14); put(o.x, o.y, w, w, 0, -1e4, groundH(o.x, o.y) + 70, null); }
   }
   // a car's shape, near enough: bonnet, windscreen, roof and boot. u: how far along it, -1 the back to 1 the front
@@ -64,9 +65,10 @@ export function makeRags(R, on) {   // on: { thump(r, k, v): a bit of them's hit
     const X = r.x, O = r.o, k = i * 3, R0 = FAT[i] * r.s / 17.2; let x = X[k], y = X[k + 2], h = X[k + 1];
     if (r.room) { const K = r.room, w = K.w / 2 - R0, d = K.d / 2 - R0, lx = x - K.ox, ly = y - K.oy; if (Math.abs(lx) > w) { x = X[k] = K.ox + Math.sign(lx) * w; knock(r, i, Math.abs(X[k] - O[k])); } if (Math.abs(ly) > d) { y = X[k + 2] = K.oy + Math.sign(ly) * d; knock(r, i, Math.abs(X[k + 2] - O[k + 2])); } }
     for (let n = 0; n < r.nb; n++) {
-      const q = r.box[n], dx = x - q.x, dy = y - q.y, w = q.w + R0, d = q.h + R0; if (h < q.lo) continue; const lx = dx * q.c + dy * q.s, ly = -dx * q.s + dy * q.c; if (Math.abs(lx) >= w || Math.abs(ly) >= d) continue; const top = (q.car ? q.lo + deck(q.car, lx / q.w) - 5.5 : q.hi) + R0; if (h >= top) continue;
+      const q = r.box[n], dx = x - q.x, dy = y - q.y, w = q.w + R0, d = q.h + R0; if (h < q.lo) continue; const lx = dx * q.c + dy * q.s, ly = -dx * q.s + dy * q.c; if (Math.abs(lx) >= w || Math.abs(ly) >= d) continue; const roof = q.o ? roofAt(q.o, x, y) : null, top = (q.car ? q.lo + deck(q.car, lx / q.w) - 5.5 : roof ?? q.hi) + R0; if (h >= top) continue;
       const pt = top - h, px = w - Math.abs(lx), py = d - Math.abs(ly), cvx = q.car ? q.car.vx : 0, cvy = q.car ? q.car.vy : 0;
-      if (pt < px && pt < py || pt < (q.car ? 7 : 5)) { X[k + 1] = h = top; const v = X[k + 1] - O[k + 1]; rub(X, O, k, 0, 1, 0, Math.min(pt, 1), .5, cvx, cvy); if (pt > .5) knock(r, i, pt, q.car); if (q.car) r.car = q.car; }
+      if (roof !== null && (pt < 9 || pt < px && pt < py)) { const e = 2, sx = roof - (roofAt(q.o, x + e, y) ?? roof), sy = roof - (roofAt(q.o, x, y + e) ?? roof), l = Math.sqrt(sx * sx + sy * sy + e * e), nh = e / l, p = pt * nh; X[k] += sx / l * p; X[k + 1] = h += Math.max(nh * p, pt - 1.5); X[k + 2] += sy / l * p; if (pt > .5) knock(r, i, pt); if (X[k + 1] - O[k + 1] > 40 * STEP) O[k + 1] = X[k + 1] - 40 * STEP; rub(X, O, k, sx / l, nh, sy / l, Math.min(p, 1), .3); }   // (slates: down he slides, and off the gutter)
+      else if (pt < px && pt < py || pt < (q.car ? 7 : 5)) { X[k + 1] = h = top; const v = X[k + 1] - O[k + 1]; rub(X, O, k, 0, 1, 0, Math.min(pt, 1), .5, cvx, cvy); if (pt > .5) knock(r, i, pt, q.car); { const cap = (q.car ? 70 + .16 * Math.hypot(cvx, cvy) : 30) * STEP; if (X[k + 1] - O[k + 1] > cap) O[k + 1] = X[k + 1] - cap; } if (q.car) r.car = q.car; }   // (what lifts him out of it mustn't send him to the moon)
       else if (px < py) { const g = Math.sign(lx || 1), nx = g * q.c, ny = g * q.s; X[k] = x += nx * px; X[k + 2] = y += ny * px; knock(r, i, px, q.car); rub(X, O, k, nx, 0, ny, Math.min(px, 1), .25, cvx, cvy); } else { const g = Math.sign(ly || 1), nx = -g * q.s, ny = g * q.c; X[k] = x += nx * py; X[k + 2] = y += ny * py; knock(r, i, py, q.car); rub(X, O, k, nx, 0, ny, Math.min(py, 1), .25, cvx, cvy); }
       x = X[k]; y = X[k + 2];
     }
@@ -107,7 +109,7 @@ export function makeRags(R, on) {   // on: { thump(r, k, v): a bit of them's hit
       }
       awake++; r.near -= dt; if (r.near <= 0) { r.near = .35; around(r); } const fixed = r.nb; r.car = null; r.wet = !r.room && R.inRiver(r.x[6], r.x[8], -4);
       if (r.wet) { r.sea = R.seaH ?? 0; const q = E.riverNear(r.x[6], r.x[8]); r.fx = 0; r.fy = 0; if (q.d > 1) { r.fx = (q.x - r.x[6]) / q.d * 8; r.fy = (q.y - r.x[8]) / q.d * 8; } }
-      if (!r.room) for (const q of G.cars) { if (q.sunk > 0 || Math.abs(q.x - r.x[0]) > 100 || Math.abs(q.y - r.x[2]) > 100) continue; const g = under(q), n = r.box[r.nb] ||= {}; r.nb++; n.x = q.x; n.y = q.y; n.c = Math.cos(q.angle); n.s = Math.sin(q.angle); n.w = q.len / 2 - 1; n.h = q.wid / 2 - 1.5; n.lo = g + 5.5; n.hi = g + 25; n.car = q; if (Math.hypot(q.vx, q.vy) > 30 && r.x[7] < g + 9 && E.carHits(q, r.x[6], r.x[8], -2)) on.over(r, q, Math.hypot(q.vx, q.vy)); }
+      if (!r.room) for (const q of G.cars) { if (q.sunk > 0 || Math.abs(q.x - r.x[0]) > 100 || Math.abs(q.y - r.x[2]) > 100) continue; const g = under(q), n = r.box[r.nb] ||= {}; r.nb++; n.x = q.x; n.y = q.y; n.c = Math.cos(q.angle); n.s = Math.sin(q.angle); n.w = q.len / 2 - 1; n.h = q.wid / 2 - 1.5; n.lo = g + 5.5; n.hi = g + 25; n.car = q; n.o = null; if (Math.hypot(q.vx, q.vy) > 30 && r.x[7] < g + 9 && E.carHits(q, r.x[6], r.x[8], -2)) on.over(r, q, Math.hypot(q.vx, q.vy)); }
       r.age += dt; r.acc = Math.min(r.acc + dt, STEP * 5); let n = 0; while (r.acc >= STEP && n++ < 5) { r.acc -= STEP; step(r); } r.nb = fixed; mid(r, C0);
       if (!isFinite(C0.x)) { drop(p); p.state = 'walk'; p.z = 0; continue; }
       p.x = r.px = C0.x; p.y = r.py = C0.y; const z = C0.h - groundH(C0.x, C0.y) - 2; r.pz = p.z = p.state === 'fly' ? Math.max(4, z) : z > 7 ? z : 0; pose(r);
