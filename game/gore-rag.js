@@ -127,7 +127,7 @@ export function makeRags(R, on) {   // on: { thump(r, k, v): a bit of them's hit
         if (!r.on) continue;
       }
       awake++; r.near -= dt; if (r.near <= 0) { r.near = .35; around(r); } const fixed = r.nb; r.car = null; r.wet = !r.room && R.inRiver(r.x[6], r.x[8], -4);
-      if (r.wet) { r.sea = R.seaH ?? 0; const q = E.riverNear(r.x[6], r.x[8]); r.fx = 0; r.fy = 0; if (q.d > 1) { r.fx = (q.x - r.x[6]) / q.d * 8; r.fy = (q.y - r.x[8]) / q.d * 8; } }
+      if (r.wet) { r.sea = R.seaH ?? 0; if (E.WATER) { E.WATER.dist(r.x[6], r.x[8]); r.sea = E.WATER.z; } const q = E.riverNear(r.x[6], r.x[8]); r.fx = 0; r.fy = 0; if (q.d > 1) { r.fx = (q.x - r.x[6]) / q.d * 8; r.fy = (q.y - r.x[8]) / q.d * 8; } }
       if (!r.room) for (const q of G.cars) { if (q.sunk > 0 || Math.abs(q.x - r.x[0]) > 100 || Math.abs(q.y - r.x[2]) > 100) continue; const g = under(q), n = r.box[r.nb] ||= {}; r.nb++; n.x = q.x; n.y = q.y; n.c = Math.cos(q.angle); n.s = Math.sin(q.angle); n.w = q.len / 2 - 1; n.h = q.wid / 2 - 1.5; n.lo = g + 5.5; n.hi = g + 25; n.car = q; n.o = null; if (Math.hypot(q.vx, q.vy) > 30 && r.x[7] < g + 9 && E.carHits(q, r.x[6], r.x[8], -2)) on.over(r, q, Math.hypot(q.vx, q.vy)); }
       r.age += dt; r.acc = Math.min(r.acc + dt, STEP * 5); let n = 0; while (r.acc >= STEP && n++ < 5) { r.acc -= STEP; step(r); } r.nb = fixed; mid(r, C0);
       if (!isFinite(C0.x)) { drop(p); p.state = 'walk'; p.z = 0; continue; }

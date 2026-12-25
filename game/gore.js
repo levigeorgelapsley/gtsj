@@ -148,7 +148,7 @@ export function makeGore(R) {
     },
     still(r) {
       const p = r.p, g = of(p); if (p.state === 'fly') { p.state = 'down'; p.vx = p.vy = p.vz = 0; p.lieA = -Math.PI / 2; p.downT = p.dead ? 1e9 : p.me ? rand(.9, 1.5) : rand(1.7, 3) + (100 - g.life) * .03; } if (p.dead) p.downT = 1e9;
-      if ((p.dead || g.life < 40) && g.marked && !g.pool && !p.z && !(R.inRiver(p.x, p.y, 0) && groundH(p.x, p.y) < 0)) { const i = (g.at || 0) * 3; g.pool = pool(p, r.x[i], r.x[i + 2], p.dead ? rand(16, 25) + (g.off ? 6 : 0) : 9); }
+      if ((p.dead || g.life < 40) && g.marked && !g.pool && !p.z && !(R.inRiver(p.x, p.y, 0) && (E.WATER || groundH(p.x, p.y) < 0))) { const i = (g.at || 0) * 3; g.pool = pool(p, r.x[i], r.x[i + 2], p.dead ? rand(16, 25) + (g.off ? 6 : 0) : 9); }
       if (p.dead && !p.me && !p.aided && R.world?.ambulanceTo && R.dist(p, R.here()) < 1700) { p.aided = true; g.ambAt = t + rand(3, 9); }
     },
   });
@@ -163,7 +163,7 @@ export function makeGore(R) {
   }
   const g0 = p => p.gore?.shedT || 0;   // (up again, and the hat's back on him)
   function loose(props, dt) {
-    for (let i = LOOSE.length - 1; i >= 0; i--) { const o = LOOSE[i]; if ((o.t -= dt) <= 0 || o.p.state === 'walk' && !o.p.dead && o.k !== 'chips' && o.k !== 'cup') { LOOSE.splice(i, 1); continue; } const g = groundH(o.x, o.y), rest = o.wind ? 4.5 : o.lie > 2 ? 2.4 : .3; if (o.h > g + rest || o.vh > 0) { o.vh -= (o.wind ? 170 : 520) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.h += o.vh * dt; o.yaw += o.spin * dt; o.lean += (o.lie - o.lean) * Math.min(1, dt * 3); if (o.h <= g + rest) { o.h = g + rest; o.vh = o.vh < -60 ? o.vh * -.25 : 0; o.vx *= .5; o.vy *= .5; o.spin *= .3; } } else { o.h = g + rest; o.vh = 0; o.lean += (o.lie - o.lean) * Math.min(1, dt * 8); if (o.wind && o.t > 20) { o.yaw += Math.sin(t * 1.3 + i) * dt * .8; const v = 9 * (1 + Math.sin(t * .7 + i)); if (!R.inBuilding(o.x + 14, o.y, 8)) o.x += v * dt; } } if (near(o.x, o.y, 900)) props.wear(o.k, o.x, o.h, o.y, o.yaw, o.c, o.lean); }
+    for (let i = LOOSE.length - 1; i >= 0; i--) { const o = LOOSE[i]; if ((o.t -= dt) <= 0 || o.p.state === 'walk' && !o.p.dead && o.k !== 'chips' && o.k !== 'cup') { LOOSE.splice(i, 1); continue; } const g = groundH(o.x, o.y), rest = o.wind ? 4.5 : o.lie > 2 ? 1.4 : .8; if (o.h > g + rest || o.vh > 0) { o.vh -= (o.wind ? 170 : 520) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.h += o.vh * dt; o.yaw += o.spin * dt; o.lean += (o.lie - o.lean) * Math.min(1, dt * 3); if (o.h <= g + rest) { o.h = g + rest; o.vh = o.vh < -60 ? o.vh * -.25 : 0; o.vx *= .5; o.vy *= .5; o.spin *= .3; } } else { o.h = g + rest; o.vh = 0; o.lean += (o.lie - o.lean) * Math.min(1, dt * 8); if (o.wind && o.t > 20) { o.yaw += Math.sin(t * 1.3 + i) * dt * .8; const v = 9 * (1 + Math.sin(t * .7 + i)); if (!R.inBuilding(o.x + 14, o.y, 8)) o.x += v * dt; } } if (near(o.x, o.y, 900)) props.wear(o.k, o.x, o.h, o.y, o.yaw, o.c, o.lean, 'off'); }
   }
   function up(p) {   // and on his feet again, by way of wherever he was lying
     const r = p.rag, g = of(p); if (!r) return; g.from.set(r.m); g.mix = 1; RG.drop(p); g.pool = null; if (!p.me) { p.z = 0; } else if (!(p.z > 8)) p.z = 0;
@@ -296,7 +296,7 @@ export function makeGore(R) {
     const m = R.me, g = m.gore; if (g && !R.down) { if (washed !== m.outfit) { washed = m.outfit; g.soak = 0; g.n = g.nw = 0; g.burn = 0; } const wet = R.moves?.swimming ? .7 : !R.inside && R.clock.rain > .2 ? R.clock.rain * .02 : 0; if (wet && g.soak > 0) { g.soak = Math.max(0, g.soak - wet * dt); if (R.moves?.swimming && Math.random() < dt * 5) R.puff(m.x, m.y, 2, '#7a1010', 20, 5, .9, 0, 'puff', 1); } if (R.hp > 88 && g.n && t - g.last > 14) { g.n--; } if (g.burn > 0) g.burn = Math.max(0, g.burn - dt * .02); } if (hurtT > 0) hurtT -= dt * .8;
     if ((ambT -= dt) <= 0) { ambT = 3; for (const p of [...dead]) if (R.dist(p, R.here()) > 2600 && t - of(p).diedAt > 40 && !R.world?.brigade?.busyWith?.(p)) lift(p); }
   }
-  function draw(dt) { if (G.paused) dt = 0; ST.update(dt); if (NEW && !less) { for (const p of all) if (p.gore.off && !p.gone && near(p.x, p.y, 1200)) ends(p, p.gore); ST.stumps(); } sheeting(); GUN.draw(dt); FIRE.draw(dt); }
+  function draw(dt) { if (G.paused) dt = 0; ST.update(dt); if (NEW && !less) { for (const p of all) { const g = p.gore; if (!g || p.gone) continue; if (g.off && near(p.x, p.y, 1200)) ends(p, g); if (p.rag?.wet && g.marked && dt > 0 && !(g.seaT > t) && (g.seaN = (g.seaN || 0) + 1) < 16) { g.seaT = t + .9; const X = p.rag.x, a = rand(0, 6); ST.stain(CELL.pool, X[18] + rand(-3, 3), p.rag.sea + .4, X[20] + rand(-3, 3), 0, 1, 0, 6, Math.cos(a), 0, Math.sin(a), { to: rand(20, 34), in: 9, life: 14, str: .42, kind: -1, len: rand(.6, .95) }); } } ST.stumps(); } sheeting(); GUN.draw(dt); FIRE.draw(dt); }
   function hud(x, W, H, o) { if (hurtT > 0 && !less) { const g = x.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, H * .85); g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(120,0,0,${.42 * Math.min(1, hurtT)})`); x.fillStyle = g; x.fillRect(0, 0, W, H); } GUN.hud(x, W, H, o); }
 
   // ---------------------------------------------------------------- Blood: Full or Less, on the pause menu

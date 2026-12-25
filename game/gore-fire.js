@@ -36,7 +36,7 @@ export function makeFire(R, X) {
     if (!lit.length) return; if ((noise -= dt) <= 0) { noise = .22; const p = lit[0]; R.synth({ noise: true, filter: 'bandpass', f0: 900, f1: 500, t: .28, g: .12 }, p.x, p.y); }
     for (let i = lit.length - 1; i >= 0; i--) {
       const p = lit[i], g = p.gore; if (!g || p.gone || !(g.fire > 0)) { if (g) g.fire = 0; lit.splice(i, 1); continue; } g.fire -= dt * (R.clock.rain > .3 ? 1.6 : 1); g.burn = Math.min(1, g.burn + dt * .16); reek(p, g, dt);
-      if (R.inRiver(p.x, p.y, 0) && groundH(p.x, p.y) < 0) { g.fire = 0; R.addText(p.x, p.y, 'TSSSSS', '#dff2ff', 28, 1.4); R.puff(p.x, p.y, 8, 'rgba(235,240,245,.7)', 30, 9, 1.2, -50, 'puff', 10); continue; }
+      if (R.inRiver(p.x, p.y, 0) && (R.E.WATER || groundH(p.x, p.y) < 0)) { g.fire = 0; R.addText(p.x, p.y, 'TSSSSS', '#dff2ff', 28, 1.4); R.puff(p.x, p.y, 8, 'rgba(235,240,245,.7)', 30, 9, 1.2, -50, 'puff', 10); continue; }
       if (p.dead) continue; g.last = R.t; g.life -= dt * 15; if (g.life <= 0) { g.fire = rand(5, 9); die(p, { by: g.by, kind: 'fire' }); continue; }
       if (p.state !== 'walk') continue; if (p.fighting) R.combat.calm(p); p.up = .3; if ((g.turnT -= dt) > 0) continue; g.turnT = rand(.35, .8); if (Math.random() < .3) p.say = { text: pick(CRY), t: 1.5 };
       if (!p.roam) { const a = rand(0, 6.28), q = g.from2 ||= { x: 0, y: 0 }; q.x = p.x + Math.cos(a) * 40; q.y = p.y + Math.sin(a) * 40; p.flee = 1.2; p.fleeC = q; p.wait = 0; if (Math.random() < .3) p.jump = .6; }
