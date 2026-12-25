@@ -115,10 +115,11 @@ export function makeRoam(E) {
     x.fillStyle = '#123a8c'; x.font = 'bold 48px Arial'; x.textAlign = 'center'; x.fillText('GARDA', 256, 56); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
     return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.45 });
   })();
+  const sideGeo = new THREE.PlaneGeometry(27, 5.2), lampGeo = new THREE.BoxGeometry(3, 2, 8), baseGeo = new THREE.BoxGeometry(4, 1.2, 20);   // (one of each for all of them: they're never let go)
   function dressGarda(v, c) { if (c.type !== 'polo') return;   // (their bigger ones come dressed)
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(27, 5.2), livery); m.position.set(-7.5, 12.4, s * 17.35); if (s < 0) m.rotation.y = Math.PI; v.L.add(m);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 8), lampOn[s < 0 ? 0 : 1]); b.position.set(-3, 27.6, s * 5.2); v.L.add(b); }
-    const base = new THREE.Mesh(new THREE.BoxGeometry(4, 1.2, 20), lampBase); base.position.set(-3, 26.2, 0); v.L.add(base);
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(sideGeo, livery); m.position.set(-7.5, 12.4, s * 17.35); if (s < 0) m.rotation.y = Math.PI; v.L.add(m);
+      const b = new THREE.Mesh(lampGeo, lampOn[s < 0 ? 0 : 1]); b.position.set(-3, 27.6, s * 5.2); v.L.add(b); }
+    const base = new THREE.Mesh(baseGeo, lampBase); base.position.set(-3, 26.2, 0); v.L.add(base);
   }
   function scrap(c) {
     const v = G.R.cars.get(c); if (v) { scene.remove(v.G); const k = G.R.objs.indexOf(v.G); if (k >= 0) G.R.objs.splice(k, 1); G.R.cars.delete(c); }
@@ -177,7 +178,7 @@ export function makeRoam(E) {
   function lifted() { if (down) return; emit('lifted'); save.lifted++; const fine = Math.min(save.money, Math.max(25, Math.round(save.money * 0.1))); down = { t: 3.6, kind: 'LIFTED!', sub: fine ? `Lifford took €${fine} off ye for the biscuit fund` : 'Not a penny on ye. They made ye a cup of tea', at: 'station', fine }; if (car) car.gasOff = true; me.up = 1; sfx('bump'); story.fail('Ye got lifted.'); }
   function flattened() { if (down) return; emit('flattened'); save.flattened++; const fee = Math.min(save.money, 40); down = { t: 3.8, kind: 'FLATTENED!', sub: fee ? `€${fee} for the ambulance and six hours on a trolley` : 'Six hours on a trolley', at: 'health', fine: fee }; story.fail('Ye got flattened.'); }
   function backUp() {
-    const p = PLACES[down.at] || PLACES.home; save.money -= down.fine; clearHeat(); if (car) leave(true); hp = 100; wind = 1; me.state = 'walk'; me.up = 0; me.z = 0; me.rot = 0; me.say = null; gettingT = 0; foot.sunk = 0; const y = p.a - Math.PI / 2;
+    const p = PLACES[down.at] || PLACES.home; save.money -= Math.min(down.fine, save.money); clearHeat(); if (car) leave(true); hp = 100; wind = 1; me.state = 'walk'; me.up = 0; me.z = 0; me.rot = 0; me.say = null; gettingT = 0; foot.sunk = 0; const y = p.a - Math.PI / 2;
     foot.x = me.x = p.x; foot.y = me.y = p.y; foot.angle = me.face = y; cam.yaw = y; cam.init = false; down = null; inside = null; armour = 0; keep(); emit('backUp');
   }
 
@@ -306,7 +307,9 @@ export function makeRoam(E) {
   const ringGeo = new THREE.CylinderGeometry(1, 1, 46, 28, 1, true), rings = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, fog: true })); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
 
   // ---------------------------------------------------------------- a fresh start (or back to the title)
+  let fresh = false;
   function start() {
+    fresh = true;   // (whatever menu this shuts doesn't take the mouse: it may be the title he's going to)
     inside = null; armour = 0; map = false; held.aim = held.fire = padHeld.aim = padHeld.fire = false; if (menu) menu.close(); HUD?.reset();
     building = true; const go = ++run;
     G.clear(); down = null; car = null; heat = stars = 0; unseen = 0; hp = 100; wind = 1; gettingT = 0; seenAt = null; slow = 0; const few = E.TOUCH();
@@ -328,7 +331,7 @@ export function makeRoam(E) {
     G.sheep = sh; G.cows = [0.22, 0.47, 0.7, 0.88].map(f => ({ i: Math.floor(N * f), lat: -T[Math.floor(N * f)].hw - 50, dirn: 1, wait: rand(0, 4), x: 0, y: 0, mooT: 0, r: 24 }));
     locate(foot, true); cam.yaw = foot.angle; cam.pitch = 0.28; cam.init = false; E.VIEWS[0].yaw = null; E.resetScene(); building = false;
     for (const c of G.cars) { const v = G.R.cars.get(c); if (v) { if (v.rider && c.driver === 'nobody') v.rider.mesh.visible = false; if (c.garda && !c.ownLamps) dressGarda(v, c); } }
-    story.reset(); each('reset'); emit('start');
+    story.reset(); each('reset'); emit('start'); fresh = false;
   }
 
   // ---------------------------------------------------------------- every frame
@@ -407,7 +410,7 @@ export function makeRoam(E) {
   addEventListener('contextmenu', e => { if (G.state === 'race' && !G.paused) e.preventDefault(); }); addEventListener('wheel', e => { if (!locked() || G.state !== 'race' || G.paused || map) return; ctl[e.deltaY > 0 ? 'next' : 'prev'] = true; }, { passive: true });
   addEventListener('mousemove', e => { if (!locked() || G.state !== 'race' || G.paused || map || !onFoot()) return; cam.yaw += e.movementX * 0.0026; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.05, 0.9); lookT = t; });
   document.addEventListener('pointerlockchange', () => { if (!locked() && G.state === 'race' && !G.paused && !quietUnlock) { held.aim = held.fire = false; if (map) map = false; else E.onPress('p'); } quietUnlock = false; });   // (Esc lets the mouse go, and the browser keeps that key to itself)
-  let quietUnlock = false; const grab = () => { if (E.TOUCH() || locked() || menu.open || E.pads.some(p => p.used)) return; try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} };   // (taken straight away when he starts or comes back from a pause: the browser allows it on a key or a click)
+  let quietUnlock = false; const grab = () => { if (fresh || E.TOUCH() || locked() || menu.open || R.economy.busy() || E.pads.some(p => p.used)) return; try { const p = gl.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {} };   // (taken straight away when he starts or comes back from a pause: the browser allows it on a key or a click)
   const unlock = () => { if (locked()) { quietUnlock = true; document.exitPointerLock(); } };
 
   // ---------------------------------------------------------------- keys and buttons. True: dealt with here

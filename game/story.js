@@ -84,7 +84,7 @@ export function makeStory(R) {
     const s0 = cur.j.steps[cur.k]; if (s0?.after) s0.after(cur.d); cur.k++; const s = cur.j.steps[cur.k]; if (!s) { win(); return; }
     if (s.on) s.on(cur.d); if (!cur) return; if (s.time) cur.clock = s.time; if (s.say) say(s.say); if (cur.k) sfx('tick');
   }
-  function tidy() { const d = cur.d; for (const g of grannies) R.hide(g); if (d.c) { d.c.story = false; if (d.c.ai && d.c.driver === 'ciaran') { d.c.ai = R.trafficDrive; d.c.v0 = 260; } else if (d.mine) d.c.stolen = true; } for (const j of JOBS) if (P[j.place] && dist(P[j.place], R.human()) < 140) armed[j.id] = false;   // (whoever's place he's at has to wait till he's been away and back)
+  function tidy() { const d = cur.d; for (const g of grannies) R.hide(g); if (d.c) { d.c.story = false; if (d.c.ai && d.c.driver === 'ciaran') { d.c.ai = R.trafficDrive; d.c.v0 = 260; d.c.seeT = 0; } else if (d.mine) d.c.stolen = true; } for (const j of JOBS) if (P[j.place] && dist(P[j.place], R.human()) < 140) armed[j.id] = false;   // (whoever's place he's at has to wait till he's been away and back)
     armed[cur.j.id] = false; cur = null; }
   function win() { const j = cur.j, first = !done(j.id), pay = first ? j.pay : j.again || 0; if (first) save.done.push(j.id); tidy(); talk = []; say(j.outro || []); if (pay) R.earn(pay); card = { t: 5, big: j.id === 'biscuits' && first ? 'THE END. OR IS IT?' : 'JOB DONE!', sub: `RESPECT +  ·  €${pay}`, col: '#ffd400' }; sfx('cheer', { g: 0.8 }); R.keep(); }
   function fail(why) { if (!cur) return; tidy(); talk = []; card = { t: 4.2, big: 'JOB FAILED', sub: why, col: '#ff6a5a' }; sfx('bump'); }

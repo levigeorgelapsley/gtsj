@@ -57,14 +57,15 @@ export function makeEconomy(R) {
 
   // ---------------------------------------------------------------- vehicles that are his: { site, kind, garda, paint, up, hp, wreck }
   // up: { engine 0-3, tyres 0-2, plate 0-2, nitro 0/1, horn: id }: on the car as c.up, and in the save with it
-  const out = new Map();   // entry → the car itself, while it's out of the shed
+  const out = new Map(), coming = new Set();   // entry → the car itself, while it's out of the shed. coming: the ones whose model's still on the way
+  const isOut = e => out.has(e) || coming.has(e), fits = c => !c.boat && !c.air && (c.garda || !!R.SPEC[kindOf(c)] || !!E.vehById(kindOf(c)));   // (nobody's ever kept a fire engine)
   const kindOf = c => c.garda ? 'garda' : c.veh ? c.veh.id : c.type === 'hatch' ? c.look % 2 ? 'micra' : 'polo' : c.type, name = k => k === 'garda' ? 'Garda car' : (V[k] || ['motor'])[0], worth = k => k === 'garda' ? 1000 : (V[k] || [0, 300])[1], bikeish = c => !!c.bike || ['quad', 'vintage'].includes(kindOf(c));
   function tune(c) {   // what's been done to it, put on the car. (Getting into one takes `fx` off it, so this is done every time)
     const u = c.up; if (!u) return; const b = c.stock ||= { v: c.maxSpeed, a: c.accel }; c.maxSpeed = b.v * (1 + 0.05 * (u.engine || 0)); c.accel = b.a * (1 + 0.11 * (u.engine || 0));
     c.fx = u.tyres || u.nitro || u.horn ? { horn: u.horn ? 2 : 1, grip: 1 + 0.13 * (u.tyres || 0), boost_cap: u.nitro ? 1.6 : 1, boost_power: u.nitro ? 1.3 : 1 } : null;
   }
   async function make(e, x, y, a, o = {}) {   // the car for an entry, wherever it's wanted
-    const k = e.garda ? 'polo' : e.kind; if (!R.SPEC[k]) await E.loadVeh(E.vehById(k).model); if (!E.CTB[R.SPEC[k] ? k : E.vehById(k).model]) return null;
+    const k = e.garda ? 'polo' : e.kind, run = go; if (!R.SPEC[k]) { coming.add(e); try { await E.loadVeh(E.vehById(k).model); } finally { coming.delete(e); } } if (run !== go || !E.CTB[R.SPEC[k] ? k : E.vehById(k).model]) return null;
     const c = R.spawn(k, x, y, a, Object.assign({ paint: e.paint || undefined, name: 'yer ' + name(e.garda ? 'garda' : k) }, e.garda ? { paint: '#f1f4f6', garda: true, maxSpeed: 680, accel: 300, turn: 2.2, mass: 1.25 } : {}, o));
     if (c) { c.up = e.up ||= {}; c.entry = e; c.mine = c.keep = true; c.hp = e.hp || 100; tune(c); out.set(e, c); } return c;
   }
@@ -74,11 +75,11 @@ export function makeEconomy(R) {
     R.leave(true); R.scrap(c); const [x, y] = s.shed.mouth; R.moveTo(x, y, s.shed.f); s.shed.hold = 0.5; sfx('ok', { g: 0.6 }); say(`In she goes. ${inSite(s.id)} of ${s.cap} in ${s.name}`); if (!e) stat('stored'); R.keep();
   }
   async function takeOut(e, s) {
-    const [x, y] = s.shed.in; s.shed.hold = 6; const c = await make(e, x, y, s.shed.f); if (!c) { say('It won\'t start. Try again in a minute', BAD); return; } c.fresh = s; sfx('ok', { g: 0.5 }); if (R.onFoot() && !R.down && !R.inside) { R.enter(c); E.VIEWS[0].yaw = null; }
+    if (isOut(e)) return; const [x, y] = s.shed.in; s.shed.hold = 6; const c = await make(e, x, y, s.shed.f); if (!c) { say('It won\'t start. Try again in a minute', BAD); return; } c.fresh = s; sfx('ok', { g: 0.5 }); if (R.onFoot() && !R.down && !R.inside && dist(R.foot, c) < 200) { R.enter(c); E.VIEWS[0].yaw = null; }
   }
   // sent for: a young fella drives it to wherever he is
   async function fetch(e) {
-    if (out.has(e) || e.wreck) return; if (save.money < FETCH) { say('He wants €' + FETCH + ' for the petrol', BAD); return; } const i = R.offstage(900, 2000, 90); if (i < 0) { say('Nobody\'s answerin\'. Try again', BAD); return; }
+    if (isOut(e) || e.wreck) return; if (save.money < FETCH) { say('He wants €' + FETCH + ' for the petrol', BAD); return; } const i = R.offstage(900, 2000, 90); if (i < 0) { say('Nobody\'s answerin\'. Try again', BAD); return; }
     const c = await make(e, 0, 0, 0, { driver: undefined }); if (!c) return; R.earn(-FETCH); R.putOnRoad(c, i); c.locked = true; c.T = 0; c.ai = chauffeur; say(`"Right ye be. I'll bring the ${name(e.garda ? 'garda' : e.kind)} round."`);
   }
   function chauffeur(c, dt) {
@@ -188,7 +189,7 @@ export function makeEconomy(R) {
       { label: 'Fix it up', note: fix ? `She's at ${Math.round(Math.max(0, c.hp))}%${rims ? `, and ${rims > 1 ? rims + ' tyres' : 'a tyre'} down` : ''}` : 'Nothin\' wrong with it', price: fix, off: !fix, run: () => { mend(c); sfx('ok'); say('"Good as new. New-ish."'); } }, { label: 'A respray...', note: 'Any colour ye like', off: !c, run: () => respray(c) }, { label: 'Parts...', note: 'Engine, tyres, plating, horns', off: !c || !!c.boat || !!c.air, run: () => parts(c) }, { label: 'The export list...', note: `${d.exp.done.length} of ${WANTED.length} on the boat`, run: () => exportsMenu() }, { label: 'Motors for sale...', note: 'Left in to yer shed', run: () => showroom() }]; }); };
 
   // ---------------------------------------------------------------- the sheds and the signs
-  const shedMenu = s => M(s.board, `${inSite(s.id)} of ${s.cap} in it. Drive a motor in through the door to keep it.`, () => d.cars.filter(e => e.site === s.id).map(e => { const n = name(e.garda ? 'garda' : e.kind), u = Object.values(e.up || {}).filter(Boolean).length; return { label: 'Yer ' + n, note: out.has(e) ? 'It\'s out' : e.wreck ? `A wreck. €${WRECK} to have her put right` : `${Math.round(e.hp || 100)}%${u ? `, ${u} thing${u > 1 ? 's' : ''} done to it` : ''}`, off: out.has(e), run: () => M('YER ' + n.toUpperCase(), e.wreck ? '"I\'ve seen worse. Not often."' : 'She\'s dry, anyway.', [e.wreck ? { label: 'Have her put right', price: WRECK, run: () => { e.wreck = false; e.hp = 100; R.keep(); shedMenu(s); } } : { label: 'Take her out', run: () => { R.menu.close(); takeOut(e, s); } }, { label: 'Sell her', note: `€${Math.round(worth(e.garda ? 'garda' : e.kind) * (e.wreck ? 0.03 : 0.1) / 5) * 5}, and don't ask who to`, run: () => { d.cars.splice(d.cars.indexOf(e), 1); R.earn(Math.round(worth(e.garda ? 'garda' : e.kind) * (e.wreck ? 0.03 : 0.1) / 5) * 5); shedMenu(s); } }, back('Back', () => shedMenu(s))]) }; }));
+  const shedMenu = s => M(s.board, `${inSite(s.id)} of ${s.cap} in it. Drive a motor in through the door to keep it.`, () => d.cars.filter(e => e.site === s.id).map(e => { const n = name(e.garda ? 'garda' : e.kind), u = Object.values(e.up || {}).filter(Boolean).length; return { label: 'Yer ' + n, note: isOut(e) ? 'It\'s out' : e.wreck ? `A wreck. €${WRECK} to have her put right` : `${Math.round(e.hp || 100)}%${u ? `, ${u} thing${u > 1 ? 's' : ''} done to it` : ''}`, off: isOut(e), run: () => M('YER ' + n.toUpperCase(), e.wreck ? '"I\'ve seen worse. Not often."' : 'She\'s dry, anyway.', [e.wreck ? { label: 'Have her put right', price: WRECK, run: () => { e.wreck = false; e.hp = 100; R.keep(); shedMenu(s); } } : { label: 'Take her out', run: () => { R.menu.close(); takeOut(e, s); } }, { label: 'Sell her', note: `€${Math.round(worth(e.garda ? 'garda' : e.kind) * (e.wreck ? 0.03 : 0.1) / 5) * 5}, and don't ask who to`, run: () => { d.cars.splice(d.cars.indexOf(e), 1); R.earn(Math.round(worth(e.garda ? 'garda' : e.kind) * (e.wreck ? 0.03 : 0.1) / 5) * 5); shedMenu(s); } }, back('Back', () => shedMenu(s))]) }; }));
   function collect(b) { const q = d.props[b.id], n = Math.floor(q.till); if (n < 1) return; q.till -= n; R.earn(n); say(`${b.name}: €${n} from the till`); R.synth({ type: 'triangle', f0: 1180, t: 0.12, g: 0.18 }); R.synth({ type: 'triangle', f0: 1570, t: 0.35, g: 0.18, at: 0.1 }); }
   function buy(b) { d.props[b.id] = { till: 0, ups: [] }; stand(5); if (routeTo === b.id) routeTo = null; signs(); sfx('cheer'); HUD.card('IT\'S YERS!', `${b.name}: ${b.perk}`, '#ffd400', 5); R.puff(b.q.x, b.q.y, 40, '#ffd84a', 160, 6, 1.4, 160, 'star', 50); perk(b); R.keep(); }
   const propMenu = b => { if (!owned(b.id)) { M(b.name, `For sale. It'd bring in about €${b.rate} a minute, to be lifted at this sign.\n${b.perk}.`, () => owned(b.id) ? [] : [{ label: 'Buy it', note: save.money < b.price ? `Ye're €${b.price - save.money} short` : 'Spit on yer hand and shake', price: b.price, run: () => { buy(b); return true; } }]); return; }
@@ -219,7 +220,7 @@ export function makeEconomy(R) {
   function panel(o) { el.innerHTML = `<div class="pan ${o.cls || ''}">${o.html}</div>`; el.classList.remove('hidden'); if (!ov) had = !!document.pointerLockElement; ov = o; if (document.pointerLockElement) R.unlock(); return el; }
   function shut() { const was = ov; ov = null; el.classList.add('hidden'); el.innerHTML = ''; if (was && had && G.state === 'race' && !G.paused) R.grab(); }
   const stepBack = () => { if (!ov) return false; if (!(ov.back && ov.back())) shut(); return true; };
-  const eco = { panel, shut, nav, stat, stand, drunk: () => drunk, PROPS, WANTED, FETCH, owned, rate, cap, progress, eatPocket, fetch, get data() { return d; }, isOut: e => out.has(e), carName: e => name(e.garda ? 'garda' : e.kind), siteName: id => siteOf(id)?.name || '', shade: e => e.garda ? '#f1f4f6' : V[e.kind]?.[2] || STOCK[e.kind] || '#888', route(id) { if (id !== undefined) routeTo = id; return routeTo; } };
+  const eco = { panel, shut, nav, stat, stand, drunk: () => drunk, PROPS, WANTED, FETCH, owned, rate, cap, progress, eatPocket, fetch, get data() { return d; }, isOut, carName: e => name(e.garda ? 'garda' : e.kind), siteName: id => siteOf(id)?.name || '', shade: e => e.garda ? '#f1f4f6' : V[e.kind]?.[2] || STOCK[e.kind] || '#888', route(id) { if (id !== undefined) routeTo = id; return routeTo; } };
   const games = makeGames(R, eco), book = makeBook(R, eco);
 
   // ---------------------------------------------------------------- the counters
@@ -234,7 +235,7 @@ export function makeEconomy(R) {
     const h = R.human(), c = R.car, v = Math.hypot(h.vx || 0, h.vy || 0); spot = null; if (R.inside || R.down) return; let best = 1e9; const offer = (D, r, hint, run) => { if (D < r && D < best) { best = D; spot = { hint, run }; } };
     const g = HP(); if (c && g) { const D = dist(c, g); if (D < 74) { if (R.stars) offer(1, 9, seen(c) ? 'Not with the guards lookin\' at me!' : owned('hughies') || save.money >= 50 ? v > 30 ? `Pull in for a respray (${owned('hughies') ? 'free' : '€50'})` : '' : 'Fifty euro, Dezzie. Cash.', () => hughie()); else offer(1, 9, v > 30 ? 'Pull in and see Wee Hughie' : '{press}: see what Wee Hughie can do', () => hughie()); } }
     for (const b of PROPS) if (b.q) offer(dist(b.q, h), c ? 70 : 46, owned(b.id) ? `${b.name}, yers: €${Math.floor(d.props[b.id].till)} in the till. {press}: see to it` : `${b.name}, for sale: €${b.price}. {press}: have a look`, () => propMenu(b));
-    for (const s of SITES) if (s.shed && siteUse(s.id)) { const [x, y] = s.shed.mouth, D = Math.hypot(x - h.x, y - h.y); if (!c) offer(D, 48, `{press}: ${s.name}`, () => shedMenu(s)); else if (D < 170 && !c.fresh) offer(D, 170, c.story ? 'Not in the middle of a job' : c.own ? 'Yer Polo lives outside. It likes the air' : c.perk ? 'That one has its own place' : c.boat || c.air ? 'That\'ll not fit in a shed' : inSite(s.id) >= s.cap && !(c.entry && c.entry.site === s.id) ? `No room: ${s.cap} of ${s.cap} in it already` : c.entry ? 'Drive in to put her away' : `Drive in to keep her (${inSite(s.id)} of ${s.cap})`, null); }
+    for (const s of SITES) if (s.shed && siteUse(s.id)) { const [x, y] = s.shed.mouth, D = Math.hypot(x - h.x, y - h.y); if (!c) offer(D, 48, `{press}: ${s.name}`, () => shedMenu(s)); else if (D < 170 && !c.fresh) offer(D, 170, c.story ? 'Not in the middle of a job' : c.own ? 'Yer Polo lives outside. It likes the air' : c.perk ? 'That one has its own place' : !fits(c) ? 'That\'ll not fit in a shed' : inSite(s.id) >= s.cap && !(c.entry && c.entry.site === s.id) ? `No room: ${s.cap} of ${s.cap} in it already` : c.entry ? 'Drive in to put her away' : `Drive in to keep her (${inSite(s.id)} of ${s.cap})`, null); }
     if (!c) for (const [p, r, f, n] of OUT) if (P[p] && !indoors(r)) offer(dist(P[p], h), 46, `{press}: ${n}`, f);
   }
 
@@ -251,7 +252,7 @@ export function makeEconomy(R) {
     const p = progress(); if (p.rank > d.rank) { d.rank = p.rank; if (!R.story.card) { HUD.card(p.title, 'Ye\'ve gone up in the world', '#ffd400', 4.5); R.synth({ type: 'triangle', f0: 523, t: 0.2, g: 0.15 }); R.synth({ type: 'triangle', f0: 784, t: 0.5, g: 0.15, at: 0.18 }); } }
     if ((keepT -= s) <= 0) { keepT = 20; R.keep(); }
   }
-  let secT = 0, woozy = false, keepT = 20, arms = [], cover = 0, scanT = 0;
+  let secT = 0, woozy = false, keepT = 20, arms = [], cover = 0, scanT = 0, away = 0;
   for (const e of ['lifted', 'flattened']) R.on(e, () => { R.menu.close(); shut(); });   // (or he'd still be at the counter when he comes round in the health centre)
   R.on('lifted', () => { d.lost = [...new Set([...d.lost, ...arms])]; if (!R.combat?.strip) d.lost = []; });
   R.on('hurt', n => { if (drunk > 0.5) R.hp = Math.min(100, R.hp + n * 0.33); });   // Dutch courage
@@ -260,12 +261,13 @@ export function makeEconomy(R) {
 
   function update(dt) {
     if (save.ext.economy !== d) d = R.slot('economy', BLANK);   // (a new game was started)
+    if (away) { if (away >= 5) say(`Yer businesses took in €${Math.round(away)} while ye were away`); away = 0; }   // (said once he's playing: nobody sees it at the title)
     stands.step(dt); if (ov?.tick) ov.tick(dt); secT += dt; if (secT >= 1) { minute(secT); secT = 0; } if (sprayT > 0) sprayT -= dt;
     if ((spotT -= dt) <= 0) { spotT = 0.12; look(); }
     const h = R.human(), c = R.car, v = Math.hypot(h.vx || 0, h.vy || 0);
     // back on his feet somewhere of his own, if that's nearer than the health centre
     if (R.down && !R.down.eco) { R.down.eco = true; if (R.down.at === 'health') { const at = R.here(); let b = P.health ? dist(P.health, at) : 1e9; for (const q of PROPS) if (q.bed && owned(q.id) && q.p && dist(q.p, at) < b) { b = dist(q.p, at); R.down.at = q.id === 'hughies' ? 'garage' : q.id; R.down.fine = Math.min(R.down.fine, 10); R.down.sub = q.bed; } } }
-    if (R.down) { curry = 0; drunk = 0; return; }
+    if (R.down) { curry = 0; drunk = 0; blackT = 0; return; }
     if (cover > 0 && (cover -= dt) <= 0) { if (R.stars === 1) { d.cover--; R.clearHeat('"He was in the pub all night, Guard. Ask anybody."'); R.keep(); } }
     // the till at the door
     if (!R.busy() && !R.inside) for (const b of PROPS) if (b.q && owned(b.id)) { const D = dist(b.q, h); if (D > 170) b.ready = true; else if (b.ready && D < (c ? 62 : 44) && v < 240 && d.props[b.id].till >= 1) { b.ready = false; collect(b); } }   // (once a visit)
@@ -273,7 +275,7 @@ export function makeEconomy(R) {
     if (c) {
       const g = HP(); if (R.stars && g && dist(g, c) < 66 && v < 30 && sprayT <= 0 && !seen(c) && (owned('hughies') || save.money >= 50)) spray(c);
       if (c.up?.plate && !c.dead) { if (c.hp < c.hpWas && c.hp > 0) c.hp += (c.hpWas - c.hp) * 0.27 * c.up.plate; c.hpWas = c.hp; }
-      for (const s of SITES) if (s.shed) { const D = dist(c, s.shed.q); if (c.fresh === s && D > 230) c.fresh = null; if (D < 90 && !c.fresh && siteUse(s.id) && !c.story && !c.own && !c.perk && !c.boat && !c.air && (inSite(s.id) < s.cap || c.entry && c.entry.site === s.id)) { const [lx, ly] = s.shed.local(c); if (Math.abs(ly) < SHED.W / 2 - 6 && lx < SHED.L / 2 - 22 && lx > -SHED.L / 2) { store(c, s); break; } } }
+      for (const s of SITES) if (s.shed) { const D = dist(c, s.shed.q); if (c.fresh === s && D > 230) c.fresh = null; if (D < 90 && !c.fresh && siteUse(s.id) && !c.story && !c.own && !c.perk && fits(c) && (inSite(s.id) < s.cap || c.entry && c.entry.site === s.id)) { const [lx, ly] = s.shed.local(c); if (Math.abs(ly) < SHED.W / 2 - 6 && lx < SHED.L / 2 - 22 && lx > -SHED.L / 2) { store(c, s); break; } } }
       if (drunk > 0.5 && !c.air) c.angle += Math.sin(R.t * 1.7) * 0.13 * Math.min(4, drunk) * dt * clamp(v / 260, 0, 1.2);
     } else {
       if (drunk > 0.5 && !R.ctl.aim) { R.cam.want.fov = 62 + Math.sin(R.t * 0.9) * 2.4 * Math.min(5, drunk); woozy = true; } else if (woozy) { woozy = false; R.cam.want.fov = 62; }
@@ -313,7 +315,7 @@ export function makeEconomy(R) {
     owned, garage: { get cars() { return d.cars; }, SITES, take: takeOut, fetch }, PROPS, get data() { return d; }, progress, tune, open: (r, c) => C[r + '/' + c]?.(), sheds: stands.sheds, panel, shut, games,
     reset() {
       d = R.slot('economy', BLANK); out.clear(); gone.length = 0; shut(); curry = drunk = blackT = cover = 0; loose = tip = seek = routeTo = lastCar = null; spot = null; d.rank = Math.max(d.rank, progress().rank); const m = d.at ? (Date.now() - d.at) / 60000 : 0; d.at = Date.now();
-      if (m > 3) { let n = 0; for (const b of PROPS) if (owned(b.id)) { const q = d.props[b.id], t = Math.max(q.till, Math.min(cap(b) * 0.6, q.till + rate(b) * 0.25 * Math.min(m, 360))); n += t - q.till; q.till = t; } if (n >= 5) say(`Yer businesses took in €${Math.round(n)} while ye were away`); }   // (a quarter of the pace, and never more than a good half of what the till holds)
+      if (m > 3) { let n = 0; for (const b of PROPS) if (owned(b.id)) { const q = d.props[b.id], t = Math.max(q.till, Math.min(cap(b) * 0.6, q.till + rate(b) * 0.25 * Math.min(m, 360))); n += t - q.till; q.till = t; } away += n; }   // (a quarter of the pace, and never more than a good half of what the till holds)
     },
     update, draw, marks, hud, busy: () => !!ov, hint: () => ov || R.menu.open ? null : spot && spot.hint || null, use() { if (ov) return true; if (!spot || !spot.run) return false; if (R.car && Math.hypot(R.car.vx, R.car.vy) > 60) return false; spot.run(); return true; },
     horn(c) { const u = c && c.up; if (!u || !u.horn) return false; toot(u.horn, c); R.scare(c, 650); for (const o of G.cars) if (!o.player && o.ai && dist(o, c) < 420) o.wobble = 0.6; return true; },
