@@ -74,7 +74,7 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
   }
 
   // ---------------------------------------------------------------- the far shade: how high the dark reaches at each spot round him, drawn again a strip at a time as the sun goes round
-  const FN = 1024, FE = 8400, STRIPS = 24; let strip = 0, fill = false; const far = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(FN, FN, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); shared(t.texture); return t; }), fc = { x: 0, z: 0, X: 1e9, Z: 1e9 }, fdir = new THREE.Vector3(0, 1, 0);
+  const FN = 1024, FE = 8400, STRIPS = 24; let strip = 0, fill = false, skip = 0; const far = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(FN, FN, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); shared(t.texture); return t; }), fc = { x: 0, z: 0, X: 1e9, Z: 1e9 }, fdir = new THREE.Vector3(0, 1, 0);
   const fq = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tLand: { value: tLand }, tTop: { value: tTop }, uB: { value: new THREE.Vector4() }, uC: { value: new THREE.Vector4() }, uS: { value: new THREE.Vector3() } },
     vertexShader: 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `varying vec2 vU; uniform sampler2D tLand, tTop; uniform vec4 uB, uC; uniform vec3 uS;
@@ -82,7 +82,7 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
   uniforms.tFar.value = far[1].texture;
   function farShade(x, z, dir) {   // once a frame
     if (!done) return;
-    const u = fmarch.uniforms, all = Math.hypot(x - fc.X, z - fc.Z) > 1500 || !fill || dir.dot(fdir) < 0.9; if (all) strip = 0;
+    const u = fmarch.uniforms, all = Math.hypot(x - fc.X, z - fc.Z) > 1500 || !fill || dir.dot(fdir) < 0.9; if (all) strip = 0; else if (G[44] < 1 && (skip = (skip + 1) % 4)) return;   // (low takes its time over it)
     if (strip === 0) { const T = FE / FN * 8; fc.x = Math.round(x / T) * T; fc.z = Math.round(z / T) * T; fdir.copy(dir); const l = Math.hypot(dir.x, dir.z) || 1e-3; u.uB.value.set(X0, Z0, 1 / LW, 1 / LH); u.uC.value.set(fc.x - FE / 2, fc.z - FE / 2, FE, 0); u.uS.value.set(dir.x / l, dir.z / l, dir.y / l); }
     fq.material = fmarch; const t = far[0], auto = renderer.autoClear, was = renderer.getRenderTarget(), h = all ? FN : Math.ceil(FN / STRIPS); renderer.autoClear = false; t.scissorTest = true; t.scissor.set(0, strip * h, FN, h); renderer.setRenderTarget(t); renderer.render(fs, fcam);
     if (all || ++strip >= STRIPS) { strip = 0; fill = true; fq.material = fcopy; renderer.setRenderTarget(far[1]); renderer.render(fs, fcam); fc.X = fc.x; fc.Z = fc.z; G[40] = fc.x - FE / 2; G[41] = fc.z - FE / 2; G[42] = 1 / FE; G[43] = 1; }   // (finished: over to the one the world reads)
@@ -180,7 +180,7 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
   function air(a, g, ql) {
     const inn = a.inside ? 0 : 1, day = 1 - a.night; G[44] = ql; { const cx = a.cover < 0.35 ? 0.64 - 0.16 * a.cover / 0.35 : 0.48 - 0.36 * (a.cover - 0.35) / 0.65; G[45] = cx + 0.045; G[46] = a.over; G[47] = a.drift; } G[4] = ql ? 1 : 0.8; G[5] = (a.lamps || 0) * inn; G[7] = inn * (1 - 0.9 * a.over) * (1 - a.fog) * (done && fill ? 0.94 : 0);
     // clouds drag their shade over the place when there are some and there's sun to be kept out
-    G[6] = inn * 0.72 * ss(0.12, 0.4, a.cover) * (1 - a.over) * ss(0.02, 0.2, a.sun.y); G[8] = a.drift * 1700; G[9] = a.drift * 900; G[10] = 0.62 - 0.12 * a.cover; G[11] = G[10] + 0.09;
+    G[6] = (ql ? 1 : 0) * inn * 0.72 * ss(0.12, 0.4, a.cover) * (1 - a.over) * ss(0.02, 0.2, a.sun.y); G[8] = a.drift * 1700; G[9] = a.drift * 900; G[10] = 0.62 - 0.12 * a.cover; G[11] = G[10] + 0.09;
     // mist off the Foyle: before breakfast on a dry morning, a wisp at dusk, more of it in the wet
     const h = a.h ?? 12, m = ss(3.5, 5.6, h) * (1 - ss(7.4, 9.6, h)) + 0.22 * ss(20, 21.6, h) + (h < 3.5 ? 0.22 : 0); G[12] = inn * (0.00075 * m * (1 - 0.6 * a.wind) + 0.00016 * a.rain + 0.0004 * a.fog); G[13] = 1 / 46;
     G[14] = inn * (a.win || 0) * 2.1; G[15] = inn * (a.shops || 0) * 1.25 * (a.night01 || 0); for (let i = 0; i < 8; i++) G[32 + i] = g[i] * (a.inside ? 0.6 : 1);
