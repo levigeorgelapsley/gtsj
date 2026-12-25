@@ -186,9 +186,10 @@ export async function createUltra(H) {
     haze(cam, true); try { draw(cam, o, me, wide); } finally { haze(cam, false); renderer.setRenderTarget(null); }
     if (chk < 3 && ++chk === 3) { const er = renderer.getContext().getError(); if (er === 0x0505 || renderer.getContext().isContextLost()) throw new Error('out of graphics memory'); }
   }
+  let drawn = 0;
   function draw(cam, o, me, wide) {
     const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = true; scene.updateMatrixWorld();
-    renderer.setRenderTarget(post.target); renderer.render(scene, cam);
+    renderer.setRenderTarget(post.target); renderer.skipUnready = drawn++ > 2; try { renderer.render(scene, cam); } finally { renderer.skipUnready = false; }
     if (!wide) cubeFace(o.R, me);
     const lit = sun.intensity / 9.2, real = H.REAL;
     post.run(cam, { cut: (real ? 2.7 : 1.35) * (1 - night * (H.atm ? 0.2 : 0.55)), bloom: 0.5 + night * (H.atm ? 0.12 : 0.35), shaft: (real ? 0.5 : 0.2) * (1 - night) * (1 - wet * 0.75) * Math.min(1, real ? lit : sun.intensity / 3), night, mirror: wet > 0.02 || waterNear(cam), sunDir: su.uSunDir.value, beam: sunL2(), fog: scene.fog,

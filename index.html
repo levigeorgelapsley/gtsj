@@ -5011,7 +5011,7 @@ function render(dt) {
   updateCamera(dt, v);
   if (foliage) foliage.update(camera, now / 1000); if (CAPE) flats.update([camera]);
   if (WX) WX.view(camera, player, all, humans, Math.min(QL, 2), H);
-  if (ultra && ultra.on) drawUltra(dt); else renderer.render(scene, camera);
+  if (ultra && ultra.on) drawUltra(dt); else drawOn(camera);
   WX?.FX?.lens(camera, player, dt);
   projCam = camera;
   drawView(v);
@@ -5024,6 +5024,9 @@ function drawUltra(dt) {
 }
 // 2-player: top half P1, bottom half P2, each through its own camera; then each half's 2D overlay, clipped to it and
 // scaled down (W/H are swapped for the half's own size while it's drawn, so the HUD code needn't know)
+// a thing whose shader the graphics chip is still building is left out of the picture till it is ready, where the whole game used to stop and wait for it (vendor/three: skipUnready). The very first pictures do wait, so nobody sees half a street
+let drawnOnce = 0;
+function drawOn(cam) { renderer.skipUnready = drawnOnce++ > 2; try { renderer.render(scene, cam); } finally { renderer.skipUnready = false; } }
 function renderSplit(dt) {
   const hTop = Math.floor(H / 2), W0 = W, H0 = H;
   VIEWS.forEach((v, k) => Object.assign(v, { car: humans[k], x: 0, y: k ? hTop : 0, w: W, h: k ? H - hTop : hTop }));
@@ -5045,7 +5048,7 @@ function renderSplit(dt) {
     farCull(k === 0 && shadowPasses === 1 ? [VIEWS[0].cam, VIEWS[1].cam] : [v.cam]);   // (the shared shadow pass happens with view 0)
     if (perView) { placeSun(perView[k][0], perView[k][1], 950); renderer.shadowMap.needsUpdate = true; }
     if (WX) WX.view(v.cam, v.car, traffic.length ? cars.concat(traffic) : cars, humans, Math.min(QL, 2), v.h);
-    renderer.render(scene, v.cam);
+    drawOn(v.cam);
   });
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
   const sc = clamp(hTop / 520, 0.45, 1);
@@ -5133,17 +5136,24 @@ function soundFrame(dt) {
   const near = d => Math.min(...E.map(h => Math.hypot(d.x - h.x, d.y - h.y))), tr = on && traffic.length ? traffic.map(d => [near(d), d]).filter(q => q[0] < 1700).sort((a, b) => a[0] - b[0]).slice(0, 4).map(q => q[1]) : [];
   SND.frame(dt, { on, countdown: cd, cars: ROAM ? ROAM.live(5) : tr.length ? cars.concat(tr) : cars, ears: E, quiet: talking(), water: sndWater, wild: THEME.mountain && E[0] ? clamp(groundH(E[0].x, E[0].y) / (150 * S), 0.15, 1) : 0 });
 }
+// one thing going wrong must never stop the game: the next frame is asked for first, and whatever broke is written down (gtsj-oops in the browser's own storage, the last eight) and stepped over
+const OOPS = new Map();
+function oops(e, where) {
+  const s = where + ": " + String(e && e.stack || e).slice(0, 700), n = (OOPS.get(s) || 0) + 1; OOPS.set(s, n); if (n > 1) return; console.error(e);
+  try { const l = JSON.parse(localStorage.getItem("gtsj-oops") || "[]"); l.push({ at: new Date().toISOString(), s, car: player && player.type, x: player && Math.round(player.x), y: player && Math.round(player.y) }); localStorage.setItem("gtsj-oops", JSON.stringify(l.slice(-8))); } catch (_) { /* no storage: the console has it */ }
+}
+function attempt(where, f, a) { try { return f(a); } catch (e) { oops(e, where); } }
 function frame(t) {
+  requestAnimationFrame(frame);
   const rawDt = (t - last) / 1000, dt = Math.min(0.033, rawDt) * (ROAM?.time || 1); last = t;   // (ROAM.time: slow motion for a stunt)
   if (rawDt > 0 && rawDt < 0.5) fpsAvg += (1 / rawDt - fpsAvg) * 0.05;
   if (state === 'race' && !paused && document.visibilityState === 'visible') autoRes(rawDt); else autoResReset();
-  pollPad();
-  if (cars && !paused && !(ROAM && ROAM.map && state === 'race') && state !== 'title' && state !== 'lobby' && state !== 'online' && state !== 'cup') update(dt);
-  else if (state === 'title' || state === 'lobby' || state === 'online' || state === 'cup') { now += dt * 1000; updatePeds(dt); updateSheep(dt); updateCows(dt); }
-  soundFrame(dt);
+  attempt("pad", pollPad);
+  if (cars && !paused && !(ROAM && ROAM.map && state === 'race') && state !== 'title' && state !== 'lobby' && state !== 'online' && state !== 'cup') attempt("update", update, dt);
+  else if (state === 'title' || state === 'lobby' || state === 'online' || state === 'cup') { now += dt * 1000; attempt("title", d => { updatePeds(d); updateSheep(d); updateCows(d); }, dt); }
+  attempt("sound", soundFrame, dt);
   if (state !== 'title') screenT = null;
-  if (state !== 'title' || !timeScreen(rawDt)) render(dt);
-  requestAnimationFrame(frame);
+  if (state !== 'title' || !timeScreen(rawDt)) attempt("draw", render, dt);
 }
 // the "pick yer vehicle" screen; and anything picked last time needs its model here before the first race is built
 const loadVeh = vehLoader(CTB, { today: { THREE, skinC, sunDir: SUN_DIR, sky: REAL ? [EVE.haze, EVE.mid, EVE.top] : null } });
@@ -5174,7 +5184,7 @@ showModeInfo(); WX.link({ sky: skyU, hills: hillU, glint: glintMat.color, bake: 
   if (jm) { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])join=[A-Za-z]{4}&?/, '$1').replace(/[?&]$/, '')); openOnline(jm[1].toUpperCase()); } }
 // test hook: ?debug=1 exposes the game state to the console
 if (/[?&]debug=1/.test(location.search)) window.DZ = { MAP_ID, ROAM, get ultra() { return ultra; }, ISLE, get MODE() { return MODE; }, get EXP() { return EXP; }, get MAYHEM() { return MAYHEM; }, setMayhem, startMode, quitRace, openCup, get TRIAL() { return TRIAL; }, CUP, MENU, WX, get COND() { return COND; }, RULES, LANES, get now() { return now; }, set now(v) { now = v; }, scene, camera, get flats() { return CAPE && flats; }, GATES, progress: updateProgress, get texts() { return texts; }, get SND() { return SND; }, soundFrame, get traffic() { return traffic; }, get raceTime() { return raceTime; }, get potholes() { return potholes; }, get sheep() { return sheep; }, CTB, get R() { return R; }, get CREAT() { return CREAT; }, get foliage() { return foliage; }, JUNC, SIDE, MOUTH, get landuse() { return LANDUSE; }, signs, trees, roadEdge, onThrough, TH, get cows() { return cows; }, get bales() { return bales; }, NET, netHost, netJoin, netStart, get player() { return player; }, get cars() { return cars; }, get peds() { return peds; }, get particles() { return particles; }, get state() { return state; }, T, N, keys, VILLAGES, inRiver, buildings, barriers, SIDE, MOUTH, startRace, aiInput, renderer, update, render, setTouchSteer: v => { touchSteer = v; }, pad, pads, get humans() { return humans; }, get TWO() { return TWO; }, VIEWS, openLobby, goTitle, showFinish, get shadowPasses() { return shadowPasses; }, pollPad, get padSetup() { return padSetup; }, swapPads, padOwners, savePadOwners, get lateT() { return lateT; }, get paused() { return paused; }, get fps() { return fpsAvg; }, get QL() { return QL; }, get gfx() { return gfx; }, setGfx, get resScale() { return resScale; }, weakGPU, get screenMs() { return screenMs; }, setScale, autoRes, set camHook(f) { camHook = f; }, setQuality, camera, scene, groundH, demH, VEX, HS, voiceBufs, say, sfx, soundFrame, initAudio, get SND() { return SND; }, get AC() { return AC; }, useAudio: (ac, g, snd) => { AC = ac; master = g; SND = snd; loadVoices(); } };
-if (window.DZ) Object.assign(DZ, { bootMs: performance.now(), OSK, acctNav, netNav, PICK, vehById, loadVeh, BIKE, horn });
+if (window.DZ) Object.assign(DZ, { bootMs: performance.now(), OSK, acctNav, netNav, PICK, vehById, loadVeh, BIKE, horn, render, attempt });
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { voice = null; };
 requestAnimationFrame(frame);
 bootDone();
