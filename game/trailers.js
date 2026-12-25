@@ -42,11 +42,11 @@ export function makeTrailers(R) {
     if (c.trail === undefined) wants(c); const t = c.trail; if (!t) return;
     if (t.v !== v) { t.v = v; const m = t.m = new THREE.Mesh(geo(t.name), T.skin(c, 'trailer')); m.castShadow = m.receiveShadow = true; m.rotation.order = 'YXZ'; v.G.add(m); t.tail = m.material.userData.tail; live.add(c); }
     const h = c.len / 2 + 1.5, ca = cos(c.angle), sa = sin(c.angle), hx = c.x - ca * h, hy = c.y - sa * h; let dx = hx - t.ax, dy = hy - t.ay, d = hypot(dx, dy); if (!(d < t.axle * 2.2)) { dx = ca; dy = sa; d = 1; }
-    const rel = clamp(wrapA(atan2(dy, dx) - c.angle), -1.15, 1.15), a = c.angle + rel, k = cos(a), s = sin(a); t.ax = hx - k * t.axle; t.ay = hy - s * t.axle; t.a = a; t.cx = hx - k * t.len * 0.54; t.cy = hy - s * t.len * 0.54;
+    const rel = clamp(wrapA(atan2(dy, dx) - c.angle), -1.15, 1.15), a = c.angle + rel, k = cos(a), s = sin(a); t.at = G.now; t.ax = hx - k * t.axle; t.ay = hy - s * t.axle; t.a = a; t.cx = hx - k * t.len * 0.54; t.cy = hy - s * t.len * 0.54;
     const gh = groundH(hx, hy), pitch = atan2(gh - groundH(t.ax, t.ay), t.axle), P = v.pitch || 0; t.m.position.set(-h, gh - v.gz + h * sin(P) + 0.7, 0); t.m.rotation.set(-(v.roll || 0) * cos(rel), -rel, pitch - P * cos(rel)); if (t.tail && v.tail) t.tail.emissiveIntensity = v.tail.emissiveIntensity;
     t.m.visible = !(c.alt > 6) && !(c.sunk > 0) && abs(c.x - R.cam.x) + abs(c.y - R.cam.y) < 2300;
   }
-  const near = (t, p, r) => abs(t.cx - p.x) < r && abs(t.cy - p.y) < r;
+  const near = (t, p, r) => G.now - t.at < 250 && abs(t.cx - p.x) < r && abs(t.cy - p.y) < r;   // (one that hasn't been drawn lately isn't where it says it is)
   function solid(p, r) { for (const c of live) { const t = c.trail; if (t && c.trail.m.visible && near(t, p, 80)) R.pushOut(p, t.cx, t.cy, t.len * 0.44, t.wid / 2, t.a, r); } }
   const Q = { x: 0, y: 0 };
   function step(dt) {
