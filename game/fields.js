@@ -24,6 +24,7 @@ export function makeFields(c) {
   const KIND = { 1: CROP.lawn, 3: CROP.wood, 4: CROP.hard, 5: CROP.lawn, 6: CROP.lawn, 7: CROP.hard, 11: CROP.scrub, 12: CROP.hard, 13: CROP.hard, 15: CROP.hard, 16: CROP.lawn };
   const edgeOf = (P, v) => { for (let i = 0, j = P.length - 1; i < P.length; j = i++) line(P[j][0], P[j][1], P[i][0], P[i][1], v); };
   for (const l of LANDUSE) if (KIND[l.kind] !== undefined) fillPoly(0, l.pts.length, i => l.pts[i][0], i => l.pts[i][1], LAND0 + l.kind);
+  for (const [id, , xm, ym] of F.LANDMARKS) if (id === 'tinnies') fillPoly(0, 24, i => xm * S + Math.cos(i / 24 * 6.2832) * 230, i => ym * S + Math.sin(i / 24 * 6.2832) * 230, LAND0 + 1);   // (kept mown, for the tin people)
   const BAR = 65500; for (const l of LANDUSE) if (KIND[l.kind] === undefined) edgeOf(l.pts, BAR);
   for (const [t, f] of F.LINES) for (let i = 0; i + 3 < f.length; i += 2) line(f[i] * S, f[i + 1] * S, f[i + 2] * S, f[i + 3] * S, BAR);
   for (const [, , f] of F.RIVERS.slice(1)) for (let i = 0; i + 7 < f.length; i += 4) line(f[i] * S, f[i + 1] * S, f[i + 4] * S, f[i + 5] * S, BAR);
@@ -107,7 +108,7 @@ export function makeFields(c) {
   const GLSL = `
     uniform sampler2D uFLab, uFNear, uFBook, uFNz, uFPh, uFLo, uFTar, uFTarLo; uniform vec4 uFBox; uniform vec2 uFSize;
     vec2 fLab(ivec2 i) { return texelFetch(uFLab, clamp(i, ivec2(0), ivec2(uFSize) - 1), 0).rg; }
-    float fRow(float s, float per, float px) { return cos(s * 6.2832 / per) * (1.0 - smoothstep(per * 0.22, per * 0.55, px)); }
+    float fRow(float s, float per, float px) { return cos(s * 6.2832 / per) * (1.0 - smoothstep(per * 0.1, per * 0.3, px)); }
     // near 1 and right in what it averages: a photo without its own colour
     vec3 fGrain(sampler2D t, sampler2D lo, vec2 u, float b) { return texture2D(t, u, b).rgb / textureLod(lo, vec2(0.5), 7.0).rgb; }
     vec3 fields(vec2 p, float px, out vec2 push) {
@@ -120,9 +121,9 @@ export function makeFields(c) {
       vec3 gr = fGrain(uFPh, uFLo, p / 58.0, 0.0), g2 = fGrain(uFPh, uFLo, p.yx / 47.0 + 0.3, 1.0); gr = mix(gr, g2, smoothstep(0.35, 0.65, n2.r)); float an = k.b * 3.1416; vec2 dr = vec2(-sin(an), cos(an)); float s = dot(p, dr) + (n1.g - 0.5) * 60.0, hd = 1.0 - smoothstep(34.0, 44.0, e); s = mix(s, e, step(0.5, hd)); vec2 rd = dr;
       float big = n1.r * 0.6 + n2.r * 0.4;
       if (t == 3 || t == 5 || t == 15) {          // ploughed, potatoes, young corn: earth, in ridges
-        float per = t == 3 ? 8.5 : t == 5 ? 17.0 : 7.0, r = fRow(s, per, px), r2 = sin(s * 6.2832 / per) * (1.0 - smoothstep(per * 0.16, per * 0.4, px)); vec3 dirt = vec3(0.118, 0.074, 0.043) * (0.75 + 0.5 * big) * (0.8 + 0.4 * n2.a * fine + 0.2 * (1.0 - fine)), gn = dirt;
+        float per = t == 3 ? 8.5 : t == 5 ? 17.0 : 7.0, r = fRow(s, per, px), r2 = sin(s * 6.2832 / per) * (1.0 - smoothstep(per * 0.1, per * 0.28, px)); vec3 dirt = vec3(0.118, 0.074, 0.043) * (0.75 + 0.5 * big) * (0.8 + 0.4 * n2.a * fine + 0.2 * (1.0 - fine)), gn = dirt;
         dirt *= mix(vec3(1.0), fGrain(uFTar, uFTarLo, p / 40.0, 0.0), 0.7);
-        if (t == 3) col = dirt * (1.0 + 0.3 * r); else { float lf = t == 5 ? smoothstep(-0.35, 0.25, r + (n2.b - 0.5) * 1.6 * fine + 0.05) : smoothstep(0.1, 0.6, r + (n2.a - 0.5) * fine); float fl = smoothstep(per * 0.2, per * 0.6, px); lf = mix(lf, 0.72, fl); col = mix(dirt, col * mix(vec3(1.0), gr, 0.9) * (0.85 + 0.35 * big), lf); if (t == 5) col += vec3(0.5, 0.45, 0.5) * step(0.93, n2.a * lf) * fine * (1.0 - smoothstep(1.0, 3.0, px)); }
+        if (t == 3) col = dirt * (1.0 + 0.3 * r); else { float lf = t == 5 ? smoothstep(-0.35, 0.25, r + (n2.b - 0.5) * 1.6 * fine + 0.05) : smoothstep(0.1, 0.6, r + (n2.a - 0.5) * fine); float fl = smoothstep(per * 0.1, per * 0.28, px); lf = mix(lf, 0.72, fl); col = mix(dirt, col * mix(vec3(1.0), gr, 0.9) * (0.85 + 0.35 * big), lf); if (t == 5) col += vec3(0.5, 0.45, 0.5) * step(0.965, n2.a * lf) * 0.7 * fine * (1.0 - smoothstep(1.0, 3.0, px)); }
         push = rd * r2 * (t == 15 ? 0.25 : 0.62) * (1.0 - hd);
       } else if (t == 2 || t == 4) {              // stubble and barley: straw, in lines, with the wheel marks of the sprayer through it
         float r = fRow(s, t == 2 ? 6.0 : 4.6, px), tr = abs(mod(s, 220.0) - 110.0), tl = 1.0 - smoothstep(2.0, 5.0 + px, abs(tr - 9.0)); col *= mix(vec3(1.0), gr * vec3(1.02, 0.95, 0.95), 0.55) * (0.84 + 0.34 * big); col *= 1.0 + 0.2 * r; if (t == 2) { col = mix(col, vec3(0.13, 0.19, 0.055), 0.35 * smoothstep(0.45, 0.7, n2.r)); col *= 1.0 + 0.1 * fRow(s, 130.0, px); } else { col *= 1.0 - 0.45 * tl * (1.0 - hd) * (1.0 - smoothstep(6.0, 22.0, px)); col *= 0.93 + 0.14 * n2.g; }

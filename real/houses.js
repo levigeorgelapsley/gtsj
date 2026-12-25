@@ -11,6 +11,7 @@
 //   bungalow  single storey, wide windows, hipped roof, a panel of stone by the door
 //   shed      profiled metal
 
+import { panesSheet } from './panes.js';
 class Batch {
   constructor() { this.p = []; this.n = []; this.t = []; this.c = []; }
   tri(a, b, c, n, ua, ub, uc, ca, cb = ca, cc = ca) {   // wound so it faces along n
@@ -192,19 +193,20 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
       } else if (b.wing) row(two ? 9.5 : 10.5, false);
       else {
         const d0 = doorAt - dw / 2, d1 = doorAt + dw / 2;
-        holes.push({ s0: d0, s1: d1, y0: 0.6, y1: 32, cell: hk(5) < 0.7 ? 5 : 7, c: dc, d: 3 }); box(B.trim, d0 - 3, d1 + 3, lo, 0.7, 0, 6, CONC);
+        holes.push({ s0: d0, s1: d1, y0: 0.6, y1: 32, cell: hk(5) < 0.7 ? 5 : 7, c: dc, d: 3 }); { const q = dress && P(doorAt, 0, 9), drop = q ? base - groundH(q[0], q[2]) : 0, m = drop > 5 ? Math.min(6, Math.ceil(drop / 4.6)) : 0;   // (on a slope: steps down to the street, and a rail if it's a long way)
+          if (!m) box(B.trim, d0 - 3, d1 + 3, lo, 0.7, 0, 6, CONC); else { const t = 3.4 + (street ? 0 : 1.6); for (let i = 0; i < m; i++) box(B.trim, d0 - 3, d1 + 3, lo - 6, 0.7 - i * drop / m, i ? 4 + i * t : 0, 4 + (i + 1) * t, mul(CONC, i % 2 ? 0.93 : 1)); if (drop > 13) for (const u of [d0 - 2.2, d1 + 2.2]) { const o = 4 + m * t - 1; box(B.trim, u - 0.5, u + 0.5, 0, 15, 1, 2, DARK); box(B.trim, u - 0.5, u + 0.5, -drop, 15 - drop, o - 1, o, DARK); for (const s of [1, -1]) B.trim.quad(P(u + s * 0.5, 14, 1), P(u + s * 0.5, 15.2, 1), P(u + s * 0.5, 15.2 - drop, o), P(u + s * 0.5, 14 - drop, o), s > 0 ? Rgt : Lft, uv0, DARK); B.trim.quad(P(u - 0.5, 15.2, 1), P(u + 0.5, 15.2, 1), P(u + 0.5, 15.2 - drop, o), P(u - 0.5, 15.2 - drop, o), UP, uv0, DARK); } } }
         if (stone || (sash && hk(6) < 0.45)) { const f = stone ? col('#d8d3c4') : wc.map((v, i) => Math.min(1, v * 0.5 + dc[i] * 0.55)); box(B.trim, d0 - 3, d0, 0, 34, 0, 0.8, f); box(B.trim, d1, d1 + 3, 0, 34, 0, 0.8, f); box(B.trim, d0 - 3, d1 + 3, 32, 35, 0, 1, f); }
         row(two ? 9.5 : 10.5, true);
         if (b.plain && b.label && k === 0) { const s = Math.min(w - 6, 24 + b.label.length * 4.4, 84); box(B.trim, doorAt - s / 2 - 1.5, doorAt + s / 2 + 1.5, 35.4, 43.4, 0, 1.2, mul(col(b.wall), 0.8)); signs.push({ label: b.label, p: P(doorAt, 39.4, 1.5), w: s, h: 7, n: F, bg: b.wall }); }
       }
       for (let lv = 1; lv < lv1; lv++) row(10 + lv * 34, false); doors.push(doorAt); if (!k) wall0 = wc;
       front(wt, u0, u1, lo, hw, holes, wc, shopU ? null : pl, ws);
-      const bh = []; if (D === depth) for (const f of [0.28, 0.72]) for (let lv = 0; lv < lv1; lv++) bh.push({ s0: u0 + w * f - 8, s1: u0 + w * f + 8, y0: 12 + lv * 34, y1: 29 + lv * 34, cell: 2 });
+      const bh = []; if (D === depth) for (const f of dress && w > 170 ? Array.from({ length: Math.floor(w / 58) }, (_, i, a) => (i + 0.5) / Math.floor(w / 58)) : [0.28, 0.72]) for (let lv = 0; lv < lv1; lv++) bh.push({ s0: u0 + w * f - 8, s1: u0 + w * f + 8, y0: 12 + lv * 34, y1: 29 + lv * 34, cell: 2 });
       backW(wt, o0, u0, u1, lo, hw, bh, wc, pl, ws);
-      const gn = Math.floor(depth / 62), gw = depth > 100 ? Array.from({ length: gn * lv1 }, (_, i) => { const c = o0 * ((i % gn) + 0.5) / gn, y = 12 + Math.floor(i / gn) * 34; return { s0: c - 8, s1: c + 8, y0: y, y1: y + 18, cell: 2 }; }) : depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
+      const wide = dress && flat, gn = Math.floor(depth / (wide ? 44 : 62)), gh = wide ? 11 : 8, gw = depth > 100 ? Array.from({ length: gn * lv1 }, (_, i) => { const c = o0 * ((i % gn) + 0.5) / gn, y = 12 + Math.floor(i / gn) * 34; return { s0: c - gh, s1: c + gh, y0: y, y1: y + 18, cell: 2 }; }) : depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
       if (k === 0) { sideW(wt, u0, -1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u0, -1, o0, 0, hw, rise, wc, ws); }
       if (k === n - 1) { sideW(wt, u1, 1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u1, 1, o0, 0, hw, rise, wc, ws); }
-      if (flat) { box(B.trim, u0 - 2, u1 + 2, hw, hw + 5, o0 - 2, 2, mul(wc, 0.82)); box(B.trim, u0, u1, hw + 5, hw + 5.2, o0, 0, col('#77787a')); continue; }
+      if (flat) { box(B.trim, u0 - 2, u1 + 2, hw, hw + 5, o0 - 2, 2, mul(wc, 0.82)); box(B.trim, u0, u1, hw + 5, hw + 5.2, o0, 0, col('#77787a')); if (dress) dress.block({ B, box, h, hk, L, D, lo, hw, o0, u0, u1, w, doorAt, wc, lv1, shopU }); continue; }
       const rc = b.slate ? col(b.slate) : hip ? col('#8a7a70') : mul(sl, 0.92 + hk(9) * 0.16), rm = roof(u0, u1, o0, 0, hw, rise, rc, hip, [k === 0, k === n - 1]);
       if (dress) dress.unit({ B, b, P, Nn, box, hk, L, D, lo, F, Lft, Rgt, UP, depth, rise, hw, two, terr, bung, stone, shopU, sash, hip, flat, u0, u1, k, n, w, mid, doorAt, holes, wc, dc, rc, yard });
       if (!b.wing) chimney(hip ? mid + w * 0.12 : u0 + (k ? 0 : 7), rm, hw + rise, wc, two ? 3 : 2); if (k === n - 1 && !hip && !b.wing && w > 62) chimney(u1 - 7, rm, hw + rise, wc, 2);
@@ -229,7 +231,7 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
 
   const lam = o => new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true }, o));
   const mats = MATS = MATS || { render: lam({ map: tex.render, color: new THREE.Color(1.35, 1.35, 1.35) }), stone: lam({ map: tex.stone }), slate: lam({ map: tex.slate }), trim: lam(), metal: lam({ map: profiledSheet(THREE) }),
-    open: new THREE.MeshStandardMaterial({ vertexColors: true, map: openingsSheet(THREE), roughness: 0.14, metalness: 0, envMapIntensity: 1.5 }) };
+    open: new THREE.MeshStandardMaterial({ vertexColors: true, map: dress ? panesSheet(THREE) : openingsSheet(THREE), roughness: 0.14, metalness: 0, envMapIntensity: 1.5 }) };
   if (weather && !mats.worn) { mats.worn = true; for (const k of ['render', 'stone', 'slate', 'metal']) weather(mats[k], k); }
   const out = [];   // (this neighbourhood's meshes)
   for (const k in B) if (B[k].p.length) {

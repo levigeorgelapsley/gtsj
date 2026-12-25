@@ -350,8 +350,8 @@ export function createFoliage({ THREE, renderer, scene, trees = [], hedges = [],
   const grow = (t, i, o) => {
     const nb = hash(Math.floor(t.x / 1300) + 501, Math.floor(t.y / 1300) + 77), h = hash(i, 77), mixes = nb < 0.2 ? [0.1, 0.2, 0.28, 0.36, 0.44, 1] : nb < 0.34 ? [0.12, 0.26, 0.36, 0.5, 0.95, 1] : nb < 0.55 ? [0.18, 0.4, 0.62, 0.96, 0.98, 1] : [0.36, 0.7, 0.88, 0.96, 0.985, 1];
     const sp = t.sp ?? mixes.findIndex(v => h < v), r = t.r * (0.92 + hash(i, 5) * 0.2), y = (sp === 2 ? 1.05 : 0.92) + hash(i, 6) * 0.22;
-    const wa = (hash(i, 9) - 0.5) * 0.16, li = 0.88 + hash(i, 8) * 0.26;
-    return { x: t.x, z: t.y, g: groundH(t.x, t.y) - r * 0.04, r, y, sp, a: hash(i, 3) * TAU, c: [li * (1 + wa), li, li * (1 - Math.abs(wa) * 0.8)], d: 0, o };
+    const wa = (hash(i, 9) - 0.5) * 0.16, li = 0.88 + hash(i, 8) * 0.26, bk = live && sp === 0 && t.r > 26 ? hash(i, 14) : 1;   // (bk: some of the broad ones are beech, and the odd one a copper beech)
+    return { x: t.x, z: t.y, g: groundH(t.x, t.y) - r * 0.04, r, y, sp, a: hash(i, 3) * TAU, c: [li * (1 + wa), li, li * (1 - Math.abs(wa) * 0.8)], d: 0, o, ...(bk < 0.07 ? { y: y * 1.06, c: [li * 1.25, li * 0.4, li * 0.95] } : bk < 0.35 ? { y: y * 1.1, c: [li * 1.12, li * 1.06, li * 0.72] } : null) };
   }, list = trees.map((t, i) => grow(t, i));   // (live: { near, far }, room for as many trees as that at once, for a map whose trees come and go: see addTrees)
   const dyn = im => { im.setColorAt(0, C.set('#fff')); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage); group.add(im); return im; };
   const tm = material(tex, 'tree'), near = SPECIES.map((s, k) => {
