@@ -109,7 +109,7 @@ export function makeRoam(E) {
     const v = E.buildCar(c); G.R.cars.set(c, v); G.R.objs.push(v.G);
     if (v.rider && c.driver === 'nobody') { v.rider.mesh.visible = false; }
     if (c.garda && !c.ownLamps) dressGarda(v, c);
-    R.craft?.fitted?.(c, v); if (c.dead) v.G.traverse(o => { if (o.isMesh && o !== v.sh) o.material = char; });
+    R.craft?.fitted?.(c, v); if (c.dead) v.G.traverse(o => { if (o.isMesh && o !== v.sh && !(o.material.userData && o.material.userData.look)) o.material = char; });
     E.onePass(v.G);
   }
   const lampOn = [new THREE.MeshBasicMaterial({ color: '#2f6bff' }), new THREE.MeshBasicMaterial({ color: '#2f6bff' })], lampBase = new THREE.MeshStandardMaterial({ color: '#dfe6ee', roughness: 0.4 });
@@ -121,7 +121,7 @@ export function makeRoam(E) {
   })();
   const sideGeo = new THREE.PlaneGeometry(27, 5.2), lampGeo = new THREE.BoxGeometry(3, 2, 8), baseGeo = new THREE.BoxGeometry(4, 1.2, 20);   // (one of each for all of them: they're never let go)
   function dressGarda(v, c) { if (c.type !== 'polo') return;   // (their bigger ones come dressed)
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(sideGeo, livery); m.position.set(-7.5, 12.4, s * 17.35); if (s < 0) m.rotation.y = Math.PI; v.L.add(m);
+    const own = !!E.CTB.gardacar; for (const s of [-1, 1]) { if (!own) { const m = new THREE.Mesh(sideGeo, livery); m.position.set(-7.5, 12.4, s * 17.35); if (s < 0) m.rotation.y = Math.PI; v.L.add(m); }
       const b = new THREE.Mesh(lampGeo, lampOn[s < 0 ? 0 : 1]); b.position.set(-3, 27.6, s * 5.2); v.L.add(b); }
     const base = new THREE.Mesh(baseGeo, lampBase); base.position.set(-3, 26.2, 0); v.L.add(base);
   }
@@ -250,7 +250,7 @@ export function makeRoam(E) {
   function turf(c, side = 1) {
       const p = spares.find(p => p.gone) || spares[0], s = Math.sin(c.angle), k = Math.cos(c.angle), w = side * (c.wid / 2 + 12);
       Object.assign(p, { gone: false, state: 'fly', downT: 1.6, x: c.x - s * w, y: c.y + k * w, z: 7, vx: -s * side * 105 + c.vx * 0.5, vy: k * side * 105 + c.vy * 0.5, vz: 165, rot: 0, spin: side * 5, wait: 0, say: { text: pick(c.copOn ? ['Me hat! ME CAR!'] : LINES.jacked), t: 2 }, robbed: false, hits: 0, hitBy: { x: foot.x, y: foot.y, who: { complaints: c.copOn ? ['Me hat! ME CAR!', 'Lifford\'ll have me badge!'] : LINES.jacked } } });
-      if (c.type === 'hatch') { c.type = c.look % 2 ? 'micra' : 'polo'; Object.assign(c, { maxSpeed: SPEC[c.type].maxSpeed, accel: SPEC[c.type].accel, turn: SPEC[c.type].turn, name: c.look % 2 ? 'a wee hatchback' : 'a hatchback' }); }
+      if (c.type === 'hatch') { c.type = c.shape || (c.look % 2 ? 'micra' : 'polo'); Object.assign(c, { maxSpeed: SPEC[c.type].maxSpeed, accel: SPEC[c.type].accel, turn: SPEC[c.type].turn, name: c.type === 'micra' ? 'a wee hatchback' : c.type === 'polo' ? 'a hatchback' : SPEC[c.type].name }); }
       const q = SPEC[c.type]; if (q && !c.garda) Object.assign(c, { maxSpeed: q.maxSpeed, accel: q.accel, turn: q.turn });   // (they were only pottering)
       crime(c.copOn ? 3.5 : 0.75, c.copOn ? 'Ye stole a GARDA CAR' : 'Somebody\'s reported a stolen car'); scare(foot, 260); sfx('scream', { x: c.x, y: c.y, g: 0.5 });
       const v = G.R.cars.get(c); if (v && v.rider) v.rider.mesh.visible = false; c.turfed = true; c.ai = null; c.copOn = false; c.siren = false; c.driver = 'nobody'; return p;

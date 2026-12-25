@@ -9,32 +9,32 @@ import { makeCars } from './cars.js';
 
 export const GARAGE_SPECS = { hiace: { len: 76, wid: 34 }, corolla: { len: 66, wid: 32 }, landy: { len: 66, wid: 32 }, icecream: { len: 76, wid: 35 }, hearse: { len: 88, wid: 34 } };
 
-const rand = q => () => (q = q * 16807 % 2147483647) / 2147483647;
+export const rand = q => () => (q = q * 16807 % 2147483647) / 2147483647;
 // where everything goes on a car's sheet: the side as big as fits, front and back at the same scale
 // (crownX in the shapes: how far back the roof starts to rise to its middle. Vans need it: their tails are too upright for cars.js's own guess)
-const cells = (y0, y1) => (cell, s) => { const X = s.x0 + 1, k = Math.min(870 / (2 * X), 352 / (y1 - y0)), w = 16.6 * k;
+export const cells = (y0, y1) => (cell, s) => { const X = s.x0 + 1, k = Math.min(870 / (2 * X), 352 / (y1 - y0)), w = 16.6 * k;
   return { side: cell(0, 0, k, -X, X, y0, y1), front: cell(0, 360, k, -0.6, 16, y0, y1), rear: cell(w + 4, 360, k, -0.6, 16, y0, y1) }; };
 const SPOT = { a: [420, 364, 340, 120], b: [420, 490, 340, 120], c: [420, 616, 340, 120], d: [420, 740, 340, 116], e: [770, 364, 250, 80], f: [770, 448, 250, 84], g: [770, 624, 250, 110] };   // free places for signs
-const sign = (T, n, spot, fn) => { T.P[n] = T.px(...SPOT[spot]); T.P[n].raw(fn); };
-const write = (c, txt, x, y, size, col, font = 'Impact, "Arial Black", sans-serif', max) => { c.font = /\dpx/.test(font) ? font : `${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(txt, x, y, max); };
+export const sign = (T, n, spot, fn) => { T.P[n] = T.px(...SPOT[spot]); T.P[n].raw(fn); };
+export const write = (c, txt, x, y, size, col, font = 'Impact, "Arial Black", sans-serif', max) => { c.font = /\dpx/.test(font) ? font : `${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(txt, x, y, max); };
 const HAND = '"Segoe Print", "Comic Sans MS", "Chalkboard SE", cursive';
-function plate(T, txt, old) {   // old: the black plates with silver letters that older cars had
+export function plate(T, txt, old) {   // old: the black plates with silver letters that older cars had
   T.P.plate = T.px(770, 740, 224, 48); T.P.plate.raw((c, w, h) => { c.fillStyle = old ? '#101012' : '#f3f3ee'; c.fillRect(0, 0, w, h); c.strokeStyle = old ? '#c9ccd0' : '#111'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4);
     if (!old) { c.fillStyle = '#0b3fa8'; c.fillRect(4, 4, 26, h - 8); write(c, 'IRL', 17, h - 12, 12, '#fff', 'sans-serif'); write(c, '★', 17, 16, 12, '#ffd400', 'sans-serif'); }
     write(c, txt, old ? w / 2 : 126, h / 2 + 2, 36, old ? '#e2e4e6' : '#111', 'bold 35px ' + T.F1, 184); });
 }
-const plates = (T, K, xf, yf, xr, yr, zr = 0, w = 8.6) => { T.card(K, T.P.plate, w, w * 0.214, xf, yf, 0, Math.PI / 2); T.card(K, T.P.plate, w, w * 0.214, xr, yr, zr, -Math.PI / 2); };
+export const plates = (T, K, xf, yf, xr, yr, zr = 0, w = 8.6) => { T.card(K, T.P.plate, w, w * 0.214, xf, yf, 0, Math.PI / 2); T.card(K, T.P.plate, w, w * 0.214, xr, yr, zr, -Math.PI / 2); };
 // dirt, in car units: thickest at the bottom, thrown up behind the wheels, in splashes
-function mud(T, seed, col, top, n, wheels = [], big = 0.55) {
+export function mud(T, seed, col, top, n, wheels = [], big = 0.55) {
   const { cx } = T, R = rand(seed), rgba = a => `rgba(${col},${a})`, g = cx.createLinearGradient(0, 2, 0, top); g.addColorStop(0, rgba(0.8)); g.addColorStop(0.4, rgba(0.42)); g.addColorStop(1, rgba(0)); cx.fillStyle = g; cx.fillRect(-60, 0, 120, top);
   for (const [w, r] of wheels) for (let i = 0; i < n; i++) { const a = R() * Math.PI, d = r + R() * R() * 9, x = w + Math.cos(a) * d - R() * 5, y = r * 0.9 + Math.sin(a) * d * 0.9, s = 0.07 + R() ** 4 * big; cx.beginPath(); cx.ellipse(x, y, s * 1.5, s, a, 0, 7); cx.fillStyle = rgba(0.3 + R() * 0.45); cx.fill(); }
 }
-function rust(T, x, y, w, h, seed) {   // a patch: ragged, dark in the middle, with a stain running down from it
+export function rust(T, x, y, w, h, seed) {   // a patch: ragged, dark in the middle, with a stain running down from it
   const { cx } = T, R = rand(seed); const g = cx.createLinearGradient(0, y, 0, y - 5); g.addColorStop(0, 'rgba(110,62,30,.4)'); g.addColorStop(1, 'rgba(140,72,24,0)'); cx.fillStyle = g; cx.fillRect(x - w * 0.6, y - 5, w * 1.2, 5);
   for (const [c, k] of [['rgba(136,82,44,.5)', 1], ['rgba(112,58,26,.8)', 0.75], ['#4a2814', 0.45]]) for (let i = 0; i < 16; i++) { cx.beginPath(); cx.ellipse(x + (R() - 0.5) * 2 * w * k, y + (R() - 0.5) * 2 * h * k, w * k * (0.12 + R() * 0.25), h * k * (0.2 + R() * 0.3), R() * 3, 0, 7); cx.fillStyle = c; cx.fill(); }
 }
-const steel = (T, a, b, extra) => T.rim('rx', 0, c => { T.disc(c, 60, T.metal(c, a, b)); T.nuts(c, 8, 42, 6, '#17181a'); T.lipRing(c, 58, 5, a); T.lipRing(c, 31, 3, 'rgba(0,0,0,.35)'); T.disc(c, 21, T.metal(c, a, b)); T.nuts(c, 5, 14, 2.6, '#3c3f43'); T.disc(c, 7, '#6f757b'); if (extra) extra(c); });
-const matt = (T, K, g = 0.05) => (geo, c, o) => K.put(geo, c, Object.assign({ g }, o));
+export const steel = (T, a, b, extra) => T.rim('rx', 0, c => { T.disc(c, 60, T.metal(c, a, b)); T.nuts(c, 8, 42, 6, '#17181a'); T.lipRing(c, 58, 5, a); T.lipRing(c, 31, 3, 'rgba(0,0,0,.35)'); T.disc(c, 21, T.metal(c, a, b)); T.nuts(c, 5, 14, 2.6, '#3c3f43'); T.disc(c, 7, '#6f757b'); if (extra) extra(c); });
+export const matt = (T, K, g = 0.05) => (geo, c, o) => K.put(geo, c, Object.assign({ g }, o));
 
 // ================================================================ the cars
 const CARS = {
@@ -66,14 +66,14 @@ const CARS = {
         for (const [x, y, r] of [[-15, 12.8, 2.6], [2, 11, 2], [-30, 14, 1.8], [18, 14.4, 1.4]]) { p.oval(x, y, r, r * 0.7, 'rgba(30,30,40,.13)'); p.oval(x + 0.3, y - r * 0.5, r * 0.8, r * 0.22, 'rgba(255,255,255,.3)'); }
         p.line([[-32, 11.6], [-22, 12.1], [-9, 11.4]], 'rgba(70,64,60,.5)', 0.16); p.line([[-31, 11.1], [-20, 11.5]], 'rgba(70,64,60,.4)', 0.12);   // where a gate got it
         p.tail([[-35.4, 16.8, 0.4], [-38, 16.8], [-38, 9.6], [-35.4, 9.6, 0.4]], 0.4);
-        p.fill([[31.4, 14.2, 0.5], [38, 13.7], [38, 10.2], [32.4, 10.4, 0.8]], '#17191c', 0.4); p.fill([[32, 13.6, 0.4], [34, 13.5], [34.2, 10.9], [32.8, 11, 0.5]], '#e58a1c', 0.2); p.fill([[34.3, 13.5], [38, 13.2], [38, 10.8], [34.5, 10.9]], '#aab4bc', 0.2);
+        p.fill([[31.4, 14.2, 0.5], [38, 13.7], [38, 10.2], [32.4, 10.4, 0.8]], '#17191c', 0.4); p.lens([[32, 13.6, 0.4], [34, 13.5], [34.2, 10.9], [32.8, 11, 0.5]], '#e58a1c', 0.2); p.lens([[34.3, 13.5], [38, 13.2], [38, 10.8], [34.5, 10.9]], '#aeb8c0', 0.2);
         mud(T, 11, '112,92,68', 11, 34, [[23, 6.8], [-21, 6.8]]);
         for (const [x, y, w, h, q] of [[14.6, 5.4, 2.4, 1, 3], [-11.6, 5.6, 2.6, 1.1, 7], [-28.6, 9.4, 1.5, 0.9, 9], [30.4, 8.6, 1.2, 0.9, 13], [0, 5.5, 3.2, 0.7, 17], [-21, 13.4, 3.6, 0.7, 23], [23, 13.4, 3.6, 0.6, 29], [-33.6, 29.4, 1.6, 0.6, 31]]) rust(T, x, y, w, h, q);
       });
       c.front.draw(p => {
         base(p, s, 7); p.fill([[-9, 2], [16, 2], [16, 7.6], [-9, 7.6]], '#26272a', 0.4); mesh(p, -1, 3.6, 8, 5.4); p.rect(-1, 7, 16, 7.3, '#4a4c50');
         p.fill([[-9, 10], [7.4, 10, 0.4], [7.4, 13.4, 0.4], [-9, 13.4]], '#141517', 0.3); mesh(p, -1, 10.2, 7, 13.2, 0.8);
-        p.fill([[7.8, 9.8, 0.4], [7.8, 13.7, 0.4], [16, 13.9], [16, 9.8]], '#17191c', 0.4); p.fill([[8.3, 10.2, 0.4], [8.3, 13.3, 0.4], [13, 13.3, 0.3], [13, 10.2, 0.3]], '#dfe6ea', 0.3); p.oval(10.6, 11.7, 1.3, 1.1, '#fff'); for (let x = 8.8; x < 13; x += 0.7) p.rect(x, 10.3, x + 0.15, 13.2, 'rgba(90,100,108,.5)'); p.fill([[13.4, 10.2], [16, 10.2], [16, 13.3], [13.4, 13.3]], '#e58a1c', 0.2);
+        p.fill([[7.8, 9.8, 0.4], [7.8, 13.7, 0.4], [16, 13.9], [16, 9.8]], '#17191c', 0.4); p.lens([[8.3, 10.2, 0.4], [8.3, 13.3, 0.4], [13, 13.3, 0.3], [13, 10.2, 0.3]], '#dfe6ea', 0.3); p.oval(10.6, 11.7, 1.3, 1.1, '#fff'); for (let x = 8.8; x < 13; x += 0.7) p.rect(x, 10.3, x + 0.15, 13.2, 'rgba(90,100,108,.5)'); p.lens([[13.4, 10.2], [16, 10.2], [16, 13.3], [13.4, 13.3]], '#e58a1c', 0.2);
         p.gap([[-1, 14.4], [16, 14.6]]); p.rect(-1, 15.6, 16, 17.8, '#1b1c1e'); p.glass(screen(s, 17.8, 28.8, 0.87), 1.2, 1); p.line([[-1, 18.1], [6, 18.5], [11.6, 19.4]], '#08080a', 0.45);
         rust(T, 5, 14.6, 2.2, 0.5, 41); rust(T, 13.6, 8.4, 1.4, 0.7, 43); mud(T, 5, '112,92,68', 9, 0);
       });
@@ -140,12 +140,12 @@ const CARS = {
         const F = y => pillarX(s, y, 0.72), top = x => s.roof(x) - 0.9;
         p.glass([[F(15.4) - 0.5, 15.4, 0.3], [F(21.2) - 0.7, 21.3, 0.8], [-5.8, top(-5.8), 0.3], [-5.8, 15.5, 0.3]], 0.4, 0.7); p.glass([[-7.4, 15.5, 0.3], [-7.4, top(-7.4), 0.3], [-12, top(-12) - 0.2, 0.8], [-17.8, 15.8, 0.4]], 0.4, 0.7);
         for (let i = 0; i < 4; i++) p.line([[-19.2 - i * 0.9, 16.2], [-16.8 - i * 0.6, 18.4]], '#141518', 0.35);
-        p.tail([[-29.4, 11.9, 0.3], [-34, 11.9], [-34, 8.6], [-29.4, 8.6, 0.3]], 0.3); p.fill([[29.6, 9.9], [34, 9.7], [34, 7.6], [29.6, 7.6]], '#e58a1c', 0.2);
+        p.tail([[-29.4, 11.9, 0.3], [-34, 11.9], [-34, 8.6], [-29.4, 8.6, 0.3]], 0.3); p.lens([[29.6, 9.9], [34, 9.7], [34, 7.6], [29.6, 7.6]], '#e58a1c', 0.2);
         p.fill([[-24.4, 12.6], [-22.6, 12.6], [-22.6, 14], [-24.4, 14]], '#c8ced4', 0.6);
       });
       c.front.draw(p => {
         base(p, s, 5); band(p); p.fill([[-9, 2.6], [10, 2.6, 0.6], [9.4, 5, 0.6], [-9, 5]], '#060607', 0.4); mesh(p, -1, 2.7, 9.2, 4.9); p.rect(-1, 5.4, 16, 5.9, pink);
-        p.fill([[-9, 7.2], [16, 7.2], [16, 10.3], [-9, 10.3]], '#101113', 0.2); mesh(p, -1, 7.5, 5.6, 10, 0.7); p.fill([[6, 7.5], [13, 7.5], [13, 10], [6, 10]], '#e6edf0', 0.25); p.oval(9.5, 8.75, 1.5, 1.1, '#fff'); p.rect(9.4, 7.5, 9.6, 10, '#4b5157'); p.rect(13.3, 7.5, 16, 10, '#e58a1c');
+        p.fill([[-9, 7.2], [16, 7.2], [16, 10.3], [-9, 10.3]], '#101113', 0.2); mesh(p, -1, 7.5, 5.6, 10, 0.7); p.lens([[6, 7.5], [13, 7.5], [13, 10], [6, 10]], '#dfe6ea', 0.25); p.oval(9.5, 8.75, 1.5, 1.1, '#fff'); p.rect(9.4, 7.5, 9.6, 10, '#4b5157'); p.lens([[13.3, 7.5], [16, 7.5], [16, 10], [13.3, 10]], '#e58a1c', 0);
         p.rect(-1, 12.6, 16, 15, '#0c0d10'); p.glass(screen(s, 14.9, 21.6, 0.87), 0.8, 0.8);
         cx.globalCompositeOperation = 'source-over'; p.rect(-1, 19.7, 10.4, 21.6, pink);                                        // sun strip (its lettering is a card)
         p.line([[-1, 15.2], [5, 15.6], [9, 16.2]], '#08080a', 0.36);
@@ -205,7 +205,7 @@ const CARS = {
       });
       c.front.draw(p => {
         base(p, s, 10); p.fill([[-9, 8.6], [8.2, 8.6, 0.4], [8.2, 18, 0.4], [-9, 18]], '#191c18', 0.3); for (let y = 9; y < 17.8; y += 0.75) p.rect(-1, y, 7.8, y + 0.28, '#6d7365'); for (let x = 0; x < 8; x += 1.5) p.rect(x, 8.8, x + 0.14, 17.8, '#6d7365');
-        p.ring(10.9, 14.6, 2.3, '#30362c', 0.6); p.lamp(10.9, 14.6, 1.8); p.oval(10.9, 14.6, 1.5, 1.5, '#e9f0f2'); p.oval(10.4, 15.1, 0.8, 0.7, '#fff'); p.oval(10.9, 10.8, 0.95, 0.95, '#e58a1c'); p.oval(8.9, 18.6, 0.2, 0.2, '#222');
+        p.ring(10.9, 14.6, 2.3, '#30362c', 0.6); p.lamp(10.9, 14.6, 1.8); p.oval(10.9, 14.6, 1.5, 1.5, '#e9f0f2'); p.oval(10.4, 15.1, 0.8, 0.7, '#fff'); p.lens([[10, 9.9, 0.9], [10, 11.7, 0.9], [11.8, 11.7, 0.9], [11.8, 9.9, 0.9]], '#e58a1c', 0.9); p.oval(8.9, 18.6, 0.2, 0.2, '#222');
         p.rect(-1, 20.4, 16, 40, cream); p.rect(-1, 19.4, 16, 21.4, '#5f7a56'); p.glass([[0.4, 21.9, 0.4], [0.4, 28.9, 0.4], [10.9, 28.9, 0.5], [11.7, 21.9, 0.5]], 0.4, 0.9); p.line([[2, 22.2], [8.4, 23.4]], '#08080a', 0.34); mud(T, 81, M, 17, 60, [[12, 6]], 0.8);
       });
       c.rear.draw(p => {
@@ -339,7 +339,7 @@ const CARS = {
         p.edge([[F(15.7) - 0.4, 15.7, 0.4], [F(23.6) - 0.8, 23.8, 1.4], [2.4, top(2.4), 0.6], [-35.4, 23.6, 2.6], [-38, 15.7, 0.8]], chrome, 1.25, 0.8);
         p.glass([[F(15.7) - 0.4, 15.7, 0.3], [F(23.6) - 0.8, 23.8, 1.2], [2.6, top(2.6), 0.4], [2.6, 15.7, 0.3]], 0.4, 0.4);
         p.glass([[0.4, 15.7, 0.3], [0.4, top(0.4), 0.4], [-17, top(-17), 0.4], [-17, 15.7, 0.3]], 0.4, 0.4); p.glass([[-18.6, 15.7, 0.3], [-18.6, top(-18.6), 0.4], [-34.2, 23.6, 2.4], [-37.4, 15.7, 0.6]], 0.4, 0.4);
-        p.tail([[-39.4, 13.2, 0.4], [-45, 13.2], [-45, 8.4], [-39.4, 8.4, 0.4]], 0.3); p.fill([[38.4, 11.8], [45, 11.6], [45, 8.6], [38.8, 8.6]], '#aab4bc', 0.3); p.fill([[38.4, 11.8], [39.8, 11.8], [40, 8.6], [38.8, 8.6]], '#e58a1c', 0.2);
+        p.tail([[-39.4, 13.2, 0.4], [-45, 13.2], [-45, 8.4], [-39.4, 8.4, 0.4]], 0.3); p.lens([[38.4, 11.8], [45, 11.6], [45, 8.6], [38.8, 8.6]], '#aeb8c0', 0.3); p.lens([[38.4, 11.8], [39.8, 11.8], [40, 8.6], [38.8, 8.6]], '#e58a1c', 0.2);
       });
       c.front.draw(p => {
         base(p, s, 5); p.rect(-1, 4.8, 16, 6.8, chrome); p.rect(-1, 4.6, 16, 5, '#6a7077'); p.fill([[-9, 2.4], [9, 2.4, 0.5], [9, 4.2, 0.5], [-9, 4.2]], '#08080a', 0.3);

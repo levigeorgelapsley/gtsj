@@ -83,3 +83,9 @@ About 11 x 18 km, 11,700 buildings and 50,000 road points: **never go through al
 - A building's `front` (when it has one) says where its street side is: ox, oz corner, tx, tz along, nx, nz out, L, D, base.
 - At start-up `gradeRoads` (stream.js) shapes the ground to the roads: no steeper than 0.3, up to each bridge's ends, out of the water. `makeHouses` moves or trims houses that stood on a road or in the river. A bridge over a road is left out (one height anywhere), so those are crossroads.
 - `c.flat` is null or four numbers, one a tyre (1 is burst): never a plain number.
+
+## How the vehicles look
+- `real/car-paint.js` is the one shader every car, boat and aircraft is painted with; `real/wheels.js` the spoked wheels. In a car's `aM`: gloss 1 is paint and 2 to 5 is paint that's been scraped (so anything else shiny stays under 1.9); the third number is 0.3 for a tyre, 0.45 a wheel, 0 or 1 glass, over 1.9 broken. On a sheet, alpha 1 is solid, 0.7 to 1 a groove, 0.5 window, 0.25 a lamp (orange is an indicator, red a tail lamp, white a headlamp or, at the back, the reversing light).
+- `c.looks` is a car's own knobs (one or more of `{ lamp: (head, left, right, reverse), wear: (muck, wet, rust, burnt 1..2) }`), set each frame by `game/carlook.js` from `c.lit`, `c.ind` (-1, 1, 2 both), `c.muck`, `c.rust`, `c.dead` and `c.burn`. `c.skins` keeps its materials.
+- Traffic (`type: 'hatch'`): `c.shape` (from `c.look`) is polo, micra, estate, jeep, saloon or pickup (`game/traffic-looks.js`, `real/traffic-cars.js`), and becomes `c.type` when he takes it. `game/car-extras.js` gives them plates, roof racks, dogs and the rest. A Garda polo is drawn as `gardacar`. `real/service-cars.js` is the ambulance and the fire engine.
+- `c.driver === 'nobody'` is an empty car.
