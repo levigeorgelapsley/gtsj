@@ -8,7 +8,7 @@ Nobody at the moment.
 ## The end of the road
 25 December 2026: the owner is leaving this one be and carrying on with the desktop version, https://github.com/levigeorgelapsley/godot-gtsj. Don't start anything new here unless asked.
 
-The last thing done, on branch `controller`: the controller is laid out like GTA V (triggers drive, LT and RT aim and fire, a weapon wheel), nobody's asked to set up an Xbox pad any more, and SHOW CONTROLS is on the pause screen. `W.PADTEST(W)` tries every button with a pretend controller, and it's in `check.sh`. Not tried with a real one. **Goes to `main` when the owner says.**
+The last thing done: the controller is laid out like GTA V (triggers drive, LT and RT aim and fire, a weapon wheel), nobody's asked to set up an Xbox pad any more, and SHOW CONTROLS is on the pause screen. `W.PADTEST(W)` tries every button with a pretend controller, and it's in `check.sh`. Not tried with a real one. Live since 25 December 2026, on the owner's word.
 
 ## Live now
 Everything on `main`. 25 December 2026: the whole valley from Killea to Lifford, seven jobs, blood, new people, buildings, countryside, light and vehicles. The freeze when getting into some cars is fixed, so are two errors around burning cars and people, an error can't stop the game any more, and far fewer things are drawn each frame.
