@@ -3424,6 +3424,8 @@ class Mesher {
 }
 const col = h => new THREE.Color(h);
 // split a Mesher's triangles into square tiles (by each triangle's first corner): one mesh per tile, culled on its own
+const SIGN_FACES = [];   // (the big map's road signs: hidden when they'd be a dot)
+function signsFor(cam) { const p = cam.position; for (const o of SIGN_FACES) { const q = o.position, dx = q.x - p.x, dz = q.z - p.z; o.visible = dx * dx + dz * dz < 5500 * 5500; } }
 const FAR_CULL = [];   // meshes 2-player hides when they're past the fog (fully fogged = invisible anyway)
 function tiledMeshes(m, mat, tile) {
   const by = new Map();
@@ -3457,7 +3459,7 @@ function addGround(geo, mat, order) {
   if (pos.count < 6000 || geo.index) { const m = new THREE.Mesh(geo, mat); m.renderOrder = order; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; }
   // big layers go in square tiles (by each triangle's first corner), so each view only draws the ones in front of it
   // (and 2-player skips the ones past the fog)
-  const TILE = 3200, by = new Map(), names = Object.keys(geo.attributes);
+  const TILE = BIG ? 9600 : 3200, by = new Map(), names = Object.keys(geo.attributes);
   for (let t = 0; t < pos.count; t += 3) {
     const k = rgKey(Math.floor(pos.getX(t) / TILE), Math.floor(pos.getZ(t) / TILE));
     let l = by.get(k); if (!l) by.set(k, l = []); l.push(t);
@@ -3733,7 +3735,7 @@ function skyMaterial(clouds) {
   }
   if (walls) for (const w of walls.meshes()) { scene.add(w); FAR_CULL.push(w); }
   // (in tiles, so each view only draws the ones in front of it; 2-player also skips tiles beyond the fog)
-  for (const hm of tiledMeshes(m, vcMat({ flatShading: true, roughness: 0.95 }), 2400)) { hm.castShadow = hm.receiveShadow = true; scene.add(hm); FAR_CULL.push(hm); }
+  for (const hm of tiledMeshes(m, vcMat({ flatShading: true, roughness: 0.95 }), BIG ? 7200 : 2400)) { hm.castShadow = hm.receiveShadow = true; scene.add(hm); FAR_CULL.push(hm); }
 }
 
 // ---- river Foyle (from OSM)
@@ -4324,7 +4326,7 @@ if (REAL) {   // the realistic ones: six species, leafy hedges, long grass and w
       const g = gs[k % 4].attributes.position, ca = Math.cos(k), sa = Math.sin(k), gh = groundH(x, y), c0 = rc[k % 4], q = i => { a.fromBufferAttribute(g, i); return [x + (a.x * ca - a.z * sa) * r * 1.25, gh + (a.y * 0.72 + 0.12) * r, y + (a.x * sa + a.z * ca) * r]; };
       for (let i = 0; i < g.count; i += 3) { const v = [q(i), q(i + 1), q(i + 2)], top = (v[0][1] + v[1][1] + v[2][1]) / 3 - gh; m.tri(...v, c0.clone().lerp(moss, top > r * 0.45 && hash(i, k) < 0.5 ? 0.45 : 0).multiplyScalar(0.8 + hash(i, k + 9) * 0.3)); }
     }
-    for (const t of tiledMeshes(m, vcMat({ flatShading: true, roughness: 0.95 }), 2400)) { t.castShadow = t.receiveShadow = true; scene.add(t); FAR_CULL.push(t); }
+    for (const t of tiledMeshes(m, vcMat({ flatShading: true, roughness: 0.95 }), BIG ? 7200 : 2400)) { t.castShadow = t.receiveShadow = true; scene.add(t); FAR_CULL.push(t); }
   }
 }
 function lumpy(geo, amt, seed) { // push vertices in and out a little (same position -> same push, so no cracks)
@@ -4393,7 +4395,7 @@ function signCanvas(s) {
   const k = REAL ? 1.05 : 1.4; return { c, w: w * k, h: h * k };   // (nearer a real sign's size, still readable at speed)
 }
 {
-  const postM = stdM({ color: REAL ? '#8d9296' : '#666' }), backM = stdM({ color: '#8a8f94' });
+  const postM = stdM({ color: REAL ? '#8d9296' : '#666' }), backM = stdM({ color: '#8a8f94' }), posts = [], backs = [];
   for (const s of signs) {
     const [i] = nearestIdx(s.x, s.y), a = s.dir ?? T[i].a, sc = signCanvas(s), t = new THREE.CanvasTexture(sc.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const g = new THREE.Group(), bottom = 44;
@@ -4410,7 +4412,17 @@ function signCanvas(s) {
     }
     g.position.set(s.x, groundH(s.x, s.y) - 1, s.y); g.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    if (BIG) { fuseSign(g, posts, backs); continue; }
     scene.add(g);
+  }
+  for (const [l, m] of [[posts, postM], [backs, backM]]) if (l.length) { const o = new THREE.Mesh(mergeGeometries(l), m); o.castShadow = true; o.matrixAutoUpdate = false; scene.add(o); }
+  // the big map: every sign's post and back is one thing to draw, and only its face is its own, and that only while it's near enough to read
+  function fuseSign(g, posts, backs) {
+    g.updateMatrixWorld(true); for (const o of [...g.children]) {
+      let q = o.geometry; if (o.material === postM || o.material === backM) { (o.material === postM ? posts : backs).push(q.applyMatrix4(o.matrixWorld)); continue; }
+      let m = o.material; if (Array.isArray(m)) { m = m[4]; q.computeBoundingBox(); const b = q.boundingBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y; q.setIndex([...q.index.array].filter((_, i) => i < 24 || i >= 30)); q.clearGroups(); backs.push(q.applyMatrix4(o.matrixWorld)); q = new THREE.PlaneGeometry(w, h).translate(0, 0, 1); }
+      const f = new THREE.Mesh(q, m); f.applyMatrix4(o.matrixWorld); f.updateMatrix(); f.matrixAutoUpdate = false; f.castShadow = !!m.alphaTest; scene.add(f); SIGN_FACES.push(f);
+    }
   }
 }
 
@@ -5020,13 +5032,14 @@ const ultraNear = [];
 function drawUltra(dt) {
   ultraNear.length = 0; for (const c of traffic.length ? cars.concat(traffic) : cars) if (Math.abs(c.x - player.x) < 700 && Math.abs(c.y - player.y) < 700 && c !== player) ultraNear.push(c);
   if (ultraNear.length > 4) { ultraNear.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y)); ultraNear.length = 4; } if (R.cars.has(player)) ultraNear.unshift(player);   // (on foot he's no car to have)
+  signsFor(camera);
   try { ultra.render(camera, { player, R, near: ultraNear, time: now / 1000, still: paused || state !== 'race' && state !== 'finished' }); } catch (e) { ultraFail(e); renderer.render(scene, camera); }
 }
 // 2-player: top half P1, bottom half P2, each through its own camera; then each half's 2D overlay, clipped to it and
 // scaled down (W/H are swapped for the half's own size while it's drawn, so the HUD code needn't know)
 // a thing whose shader the graphics chip is still building is left out of the picture till it is ready, where the whole game used to stop and wait for it (vendor/three: skipUnready). The very first pictures do wait, so nobody sees half a street
 let drawnOnce = 0;
-function drawOn(cam) { renderer.skipUnready = drawnOnce++ > 2; try { renderer.render(scene, cam); } finally { renderer.skipUnready = false; } }
+function drawOn(cam) { signsFor(cam); renderer.skipUnready = drawnOnce++ > 2; try { renderer.render(scene, cam); } finally { renderer.skipUnready = false; } }
 function renderSplit(dt) {
   const hTop = Math.floor(H / 2), W0 = W, H0 = H;
   VIEWS.forEach((v, k) => Object.assign(v, { car: humans[k], x: 0, y: k ? hTop : 0, w: W, h: k ? H - hTop : hTop }));

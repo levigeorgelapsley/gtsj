@@ -374,7 +374,7 @@ export function makeStream(c) {
   const KEEP = new Set(); for (const o of [lampG, poleG, kit.pylon, kit.bus, ...kit.bits, ...kit.masts, kit.signs[1], kit.signs[2]]) KEEP.add(o);
   function drop(k, C) { chunks.delete(k); mask(k, 0); scene.remove(C.g); C.g.removeFromParent(); C.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !KEEP.has(o.geometry)) o.geometry.dispose(); if (o.userData.sign && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); c.foliage()?.dropHedges(k); WX.lift(k); for (const i of C.low) { const l = LOW.get(i); if (!l) continue; const m = l.filter(q => q.own !== k); if (m.length) LOW.set(i, m); else LOW.delete(i); } }
   function start(k) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.visible = false; ROOT.add(g); const C = { g, k, cx: k >> 8, cy: k & 255, low: [], ready: false }; chunks.set(k, C); C.gen = build(k, C); return C; }
-  function finish(C) { C.gen = null; C.ready = true; C.g.visible = true; mask(C.k, 1); done++; }
+  function finish(C) { C.gen = null; C.g.traverse(o => { if (o.matrixAutoUpdate) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); C.ready = true; C.g.visible = true; mask(C.k, 1); done++; }
   const ROOT = new THREE.Group(); ROOT.name = 'country'; ROOT.matrixAutoUpdate = false; scene.add(ROOT);
   function plan(x, y) { queue.length = 0; const n = Math.ceil(R1 / CHUNK) + 1, cx = Math.floor((x - TX0) / CHUNK), cy = Math.floor((y - TY0) / CHUNK); for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) { if (i < 0 || j < 0 || i >= NX || j >= NY) continue; const k = i * 256 + j, d = gap(k, x, y); if (d < R1 && !chunks.get(k)?.ready && now?.k !== k) queue.push([d, k]); } queue.sort((a, b) => b[0] - a[0]); }
   function trees(x, y, all) { const f = c.foliage(); if (!f) return; const TR = 8200; sown.length = 0; const n = Math.ceil(TR / CHUNK) + 1, cx = Math.floor((x - TX0) / CHUNK), cy = Math.floor((y - TY0) / CHUNK); for (let i = Math.max(0, cx - n); i <= Math.min(NX - 1, cx + n); i++) for (let j = Math.max(0, cy - n); j <= Math.min(NY - 1, cy + n); j++) { const k = i * 256 + j, d = gap(k, x, y); if (d < TR && !grown.has(k) && (all === undefined || d < all)) sown.push([d, k]); } for (const k of grown) if (gap(k, x, y) > TR + 1500) { grown.delete(k); f.dropTrees('t' + k); WX.lift('t' + k); } sown.sort((a, b) => b[0] - a[0]); }
@@ -426,7 +426,7 @@ export function makeStream(c) {
     c.lod = cam => { for (const t of tiles) { const d = Math.max(Math.abs(cam.x - t.x), Math.abs(cam.z - t.y)) - t.w / 2, l = t.coarse ? 4 : d < 7000 ? 1 : d < 17000 ? 2 : d < 40000 ? 4 : 8; if (l !== t.lod) { t.lod = l; t.m.geometry.setIndex(idx[l]); } } };
     c.lod({ x: 0, z: 0 });
   }
-  for (const m of farHouses({ THREE, buildings, hash, U, TX0, TY0, FAR, skip: b => isChurch(b) || b.label === COURT || b.odd })) far.add(m);   // the houses
+  for (const m of farHouses({ THREE, buildings, hash, U, TX0, TY0, FAR: FAR * 2, skip: b => isChurch(b) || b.label === COURT || b.odd })) far.add(m);   // the houses
   scene.add(far);
 
   { const l = (c.lamps || []).map(([x, y]) => [x, groundH(x, y) + 95, y, 1]); for (const b of BY.values()) for (const [x, y] of b.lamp) l.push([x, groundH(x, y) + 95, y, 1]); buildings.forEach((b, i) => { if (!b.prop && !b.shed && !b.church && hash(i, 77) < 0.6) l.push([b.x, (b.base ?? groundH(b.x, b.y)) + (b.levels > 1 ? 46 : 24), b.y, 0]); }); WX.distant(l); }
