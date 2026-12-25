@@ -58,7 +58,7 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
     // the lamps: a round of light each, as far as the first wall in every direction
     const soft = (() => { const k = document.createElement('canvas'); k.width = k.height = 128; const y = k.getContext('2d'), g = y.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 16; i++) { const r = i / 16, v = (1 - r * r) ** 2.6; g.addColorStop(r, `rgba(255,255,255,${v})`); } y.fillStyle = g; y.fillRect(0, 0, 128, 128); return k; })();
     wipe(); put(); x.globalCompositeOperation = 'lighter';
-    for (const l of lamps) { const R = l.r || 330, N = 72; x.save(); x.beginPath(); for (let k = 0; k < N; k++) { const a = k / N * 6.2832, ca = Math.cos(a), sa = Math.sin(a); let d = 24, w = 0; for (; d < R; d += U * 0.8) { const i = Math.floor((l.x + ca * d - X0) / U), j = Math.floor((l.z + sa * d - Z0) / U); if (i < 0 || j < 0 || i >= MN || j >= H) break; if (wall[j * MN + i] && ++w > 1) break; } x[k ? 'lineTo' : 'moveTo'](l.x + ca * d, l.z + sa * d); } x.closePath(); x.clip(); x.globalAlpha = l.k || 0.72; x.drawImage(soft, l.x - R, l.z - R, R * 2, R * 2); x.restore(); }
+    for (const l of lamps) { const R = l.r || 300, N = 72; x.save(); x.beginPath(); for (let k = 0; k < N; k++) { const a = k / N * 6.2832, ca = Math.cos(a), sa = Math.sin(a); let d = 24, w = 0; for (; d < R; d += U * 0.8) { const i = Math.floor((l.x + ca * d - X0) / U), j = Math.floor((l.z + sa * d - Z0) / U); if (i < 0 || j < 0 || i >= MN || j >= H) break; if (wall[j * MN + i] && ++w > 1) break; } x[k ? 'lineTo' : 'moveTo'](l.x + ca * d, l.z + sa * d); } x.closePath(); x.clip(); x.globalAlpha = l.k || 0.72; x.drawImage(soft, l.x - R, l.z - R, R * 2, R * 2); x.restore(); }
     const lit = new Uint8Array(MN * H); read((i, v) => { lit[i] = v; }); blur(lit, MN, H, 1); for (let i = 0; i < lit.length; i++) out[i * 4] = lit[i];
     // light out of windows, on the ground in front: long and narrow close to, wider and fainter further out
     for (const [shop, ch] of [[false, 1], [true, 2]]) {
@@ -111,7 +111,7 @@ export function makeAtmos({ THREE, renderer, world, hash, groundH }) {
     gxSun = sh; reflectedLight.indirectDiffuse *= a3; reflectedLight.directDiffuse *= sh * (1.0 - ao * 0.4); reflectedLight.directSpecular *= sh; reflectedLight.indirectSpecular *= 1.0 - ao;
   }`;
   const LAMPS = `
-  if (uGx[1].y > 0.0) { float up = 0.5 + 0.5 * max(wxNw.y, 0.0); reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(1.0, 0.58, 0.24) * (gxM.r * gxM.r * 6.0 + gxM.r * 1.1) * uGx[1].y * up * smoothstep(120.0, 50.0, gxH)
+  if (uGx[1].y > 0.0) { float up = 0.36 + 0.64 * max(wxNw.y, 0.0); reflectedLight.directDiffuse += diffuseColor.rgb * (vec3(1.0, 0.53, 0.19) * (gxM.r * gxM.r * 2.9 + gxM.r * 0.45) * uGx[1].y * up * smoothstep(104.0, 34.0, gxH)
     + vec3(1.0, 0.6, 0.27) * gxM.g * uGx[3].z * up * smoothstep(64.0, 6.0, gxH) + vec3(1.0, 0.74, 0.45) * gxM.b * uGx[3].w * up * smoothstep(84.0, 14.0, gxH)); }
   if (uGx[5].w > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * gxFx(uGx[4], uGx[5].rgb, wxP, wxNw);
   if (uGx[7].w > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * gxFx(uGx[6], uGx[7].rgb, wxP, wxNw);`;

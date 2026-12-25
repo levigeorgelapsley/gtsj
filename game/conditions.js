@@ -55,7 +55,7 @@ function look(o) {
   for (const k of COLS) { const v = o[k]; for (let i = 0; i < 3; i++) L[AT[k] + i] = Array.isArray(v) ? v[i] : k === 'fglow' && !v ? chan(o.glow, i) : toLin(chan(v, i)) * (k === 'glow' ? o.glowK || 1 : 1); }
   for (const k of NUMS) L[AT[k]] = o[k]; return L;
 }
-const NIGHT = look({ light: '#ff9a60', shade: '#6f8fd0', bounce: '#26303c', haze: '#1d2b48', glow: '#33496f', mid: '#14264d', top: '#060d22', cl0: '#0d1730', cl1: '#3a4c74', far: '#8f87a6', fglow: '#263757',
+const NIGHT = look({ light: '#ff9a60', shade: '#7b92c2', bounce: '#2a3038', haze: '#1f2a3f', glow: '#384861', mid: '#141f36', top: '#070c19', cl0: '#0d1423', cl1: '#42506a', far: '#8f87a6', fglow: '#263757',
   power: 0, fill: 0.62, exp: 1.9, near: 900, solid: 4200, dark: 1, stars: 1, hillD: 0.05, hillM: 0.45 });
 const NOON = look({ light: '#fff1da', shade: '#cfe0f8', bounce: '#8f966c', haze: '#c6dcee', glow: '#e4eef4', mid: '#76abea', top: '#1c58b8', cl0: '#b9c8dc', cl1: '#ffffff', far: '#7f9cc0',
   power: 10.2, fill: 1.8, exp: 1.42, near: 1300, solid: 4200, dark: 0, stars: 0, hillD: 1, hillM: 0.05 });
@@ -103,8 +103,8 @@ export function moonAt(h, o) {
   o.x = Math.cos(el) * Math.cos(az); o.y = Math.sin(el); o.z = Math.cos(el) * Math.sin(az); return o;
 }
 // the grade: the last touch, on the finished picture (see gxGrade in game/atmos.js). [hour, tint of the darks x3, contrast, tint of the lights x3, colour]
-const GR = [[0, -0.05, 0.0, 0.1, 0.16, -0.03, 0, 0.05, -0.06], [4.4, -0.05, 0.0, 0.1, 0.16, -0.03, 0, 0.05, -0.06], [5.6, -0.02, -0.02, 0.09, 0.22, 0.04, 0, 0.01, 0.06], [6.8, -0.03, -0.01, 0.07, 0.3, 0.06, 0.012, -0.06, 0.1], [9.5, -0.035, 0, 0.05, 0.34, 0.03, 0.01, -0.025, 0.12], [16, -0.035, 0, 0.05, 0.34, 0.03, 0.01, -0.03, 0.12], [18.8, -0.03, -0.02, 0.06, 0.34, 0.055, 0.01, -0.08, 0.12],
-  [20.4, -0.01, -0.04, 0.09, 0.3, 0.075, -0.005, -0.06, 0.12], [21.2, -0.03, -0.03, 0.12, 0.24, 0.035, -0.01, 0.02, 0.05], [22.3, -0.05, 0, 0.1, 0.16, -0.03, 0, 0.05, -0.06], [24, -0.05, 0, 0.1, 0.16, -0.03, 0, 0.05, -0.06]];
+const GR = [[0, -0.03, 0.0, 0.05, 0.24, 0.0, 0, 0.0, -0.02], [4.4, -0.03, 0.0, 0.05, 0.24, 0.0, 0, 0.0, -0.02], [5.6, -0.02, -0.02, 0.09, 0.22, 0.04, 0, 0.01, 0.06], [6.8, -0.03, -0.01, 0.07, 0.3, 0.06, 0.012, -0.06, 0.1], [9.5, -0.035, 0, 0.05, 0.34, 0.03, 0.01, -0.025, 0.12], [16, -0.035, 0, 0.05, 0.34, 0.03, 0.01, -0.03, 0.12], [18.8, -0.03, -0.02, 0.06, 0.34, 0.055, 0.01, -0.08, 0.12],
+  [20.4, -0.01, -0.04, 0.09, 0.3, 0.075, -0.005, -0.06, 0.12], [21.2, -0.03, -0.03, 0.12, 0.24, 0.035, -0.01, 0.02, 0.05], [22.3, -0.03, 0, 0.05, 0.24, 0, 0, 0, -0.02], [24, -0.03, 0, 0.05, 0.24, 0, 0, 0, -0.02]];
 const GDULL = [-0.03, 0, 0.035, 0.26, -0.01, 0.002, 0.015, -0.06];
 export function gradeAt(h, over, fog, out) {
   let k = 0; while (GR[k + 1][0] < h) k++; const a = GR[k], b = GR[k + 1], u = (h - a[0]) / (b[0] - a[0]);

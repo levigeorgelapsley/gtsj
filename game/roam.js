@@ -18,7 +18,7 @@ import { makeInteriors } from './interiors.js';
 import { makeEconomy } from './economy.js';
 import { makeGarda } from './garda.js';
 import { makeWorld } from './world.js';
-import { makeActivities } from './activities.js';
+import { makeActivities } from './activities.js'; import { ringMat } from './glow.js';
 
 const SAVE = 'gtsj.save', HIDE = 2700, GONE = 1e6;
 const STARS = [1, 2.4, 4.6, 8, 13];   // how much trouble each star takes
@@ -305,7 +305,7 @@ export function makeRoam(E) {
   const TAPES = (() => { const out = []; let k = 0; while (out.length < 20 && k++ < 900) { const i = graph.all[Math.floor(E.hash(k, 71) * graph.all.length)], n = ND[i], a = E.hash(k, 72) * 6.28, d = n.hw + 40 + E.hash(k, 73) * 150, x = n.x + Math.cos(a) * d, y = n.y + Math.sin(a) * d; if (inB(x, y) && !inBuilding(x, y, 14) && !inRiver(x, y, 20) && roadEdge(x, y) > 20 && !out.some(o => Math.hypot(o.x - x, o.y - y) < 900)) out.push({ x, y, id: out.length }); } return out; })();
   const tapeGeo = new THREE.CylinderGeometry(4, 4, 13, 12), tapeMat = new THREE.MeshStandardMaterial({ color: '#ff3fa0', emissive: '#c01060', emissiveIntensity: 0.9 }), tape3 = TAPES.map(p => { const m = new THREE.Mesh(tapeGeo, tapeMat); m.position.set(p.x, groundH(p.x, p.y) + 18, p.y); m.rotation.z = 0.5; m.visible = false; scene.add(m); return m; });
   // the glowing rings: where the story wants him
-  const ringGeo = new THREE.CylinderGeometry(1, 1, 46, 28, 1, true), rings = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, fog: true })); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
+  const ringGeo = new THREE.CylinderGeometry(1, 1, 46, 28, 1, true), rings = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(ringGeo, ringMat(THREE)); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
 
   // ---------------------------------------------------------------- a fresh start (or back to the title)
   let fresh = false;

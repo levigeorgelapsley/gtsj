@@ -3920,6 +3920,7 @@ if (!MD.ISLAND) {
       run -= L;
     }
   }
+  if (WX?.ATM) WX.moreLamps(lamps, { T, SIDE, buildings, free, roadEdge, onSide, clear: (x, y) => !inBuilding(x, y, 9) && !signs.some(g => Math.abs(g.x - x) < 30 && Math.abs(g.y - y) < 30) });
   const lm = new Mesher(), grey = col('#6d7277'), head = col('#f3f0d8');
   if (REAL) lampInto(lm, col('#8b9094'), col('#5b6064'), head); else { lm.box(0, 2, 0, 7, 4, 7, grey); lm.box(0, 40, 0, 3, 80, 3, grey); lm.box(9, 80, 0, 20, 2.5, 2.5, grey); lm.box(19, 78, 0, 11, 3.5, 6, head); }
   const lampsIM = new THREE.InstancedMesh(lm.geo(), vcMat({ side: THREE.FrontSide }), Math.max(1, lamps.length));

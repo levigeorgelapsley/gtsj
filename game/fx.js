@@ -40,14 +40,14 @@ export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL,
         vH = w.y - max(textureLod(tLand, (w.xz - uGx[0].xy) * uGx[0].zw, 0.0).r, 0.0); vL = uAmb + near(c); vD = uSunC; mv = viewMatrix * vec4(w, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying vec2 vU; varying vec4 vC, vK; varying vec3 vL, vS, vD; varying float vH, vZ, vSeed; uniform sampler2D tNoise; uniform vec3 uFogC; uniform vec2 uFogR; uniform vec4 uGx[${NG}]; uniform vec4 uWet; ${GRADE} ${OUT}
-      vec3 hot(float t) { return vec3(1.0, 0.17, 0.012) * smoothstep(0.0, 0.45, t) * 0.75 + vec3(1.0, 0.33, 0.025) * smoothstep(0.3, 0.8, t) * 1.5 + vec3(1.0, 0.62, 0.2) * smoothstep(0.72, 1.2, t) * 3.4; }
+      vec3 hot(float t) { return vec3(1.0, 0.17, 0.012) * smoothstep(0.0, 0.45, t) * 0.75 + vec3(1.0, 0.24, 0.012) * smoothstep(0.3, 0.8, t) * 1.25 + vec3(1.0, 0.44, 0.07) * smoothstep(0.78, 1.4, t) * 2.0; }
       void main() {
         float r = length(vU), soft = smoothstep(16.0, 60.0, vZ);
         if (vK.y < 0.5) {   // smoke, dust, steam, and a fireball while it's still hot
           if (r > 1.0) discard; vec2 q = vU * 0.19 + vSeed; float e = vK.z * 0.05; float n = texture2D(tNoise, q + vec2(e, -e)).r, n2 = texture2D(tNoise, q * 2.7 - e).g, nx = texture2D(tNoise, q + vec2(e + 0.012, -e)).r - n, ny = texture2D(tNoise, q + vec2(e, -e + 0.012)).r - n;
-          float d = 1.0 - r * r + (n - 0.5) * 2.1 + (n2 - 0.5) * 0.8 - 0.22 - vK.z * 0.25, k = smoothstep(0.0, 0.62, d) * (1.0 - smoothstep(0.72, 1.0, r)); if (k < 0.004) discard;
+          float hk = min(vK.w, 1.0), d = 1.0 - r * r + (n - 0.5) * 2.1 + (n2 - 0.5) * (0.8 - 0.4 * hk) - 0.22 - vK.z * 0.25, k = smoothstep(0.0, 0.62, d) * (1.0 - smoothstep(0.72, 1.0, r)); if (k < 0.004) discard;
           vec3 N = normalize(vec3(vU * 0.9 - vec2(nx, ny) * 6.0, 0.75)); float l = dot(N, vS); vec3 c = vC.rgb * (vL * (0.72 + 0.28 * N.y) + vD * (max(l * 0.62 + 0.38, 0.0) * (0.55 + 0.45 * (1.0 - k)) + 0.35 * pow(max(-vS.z, 0.0), 3.0) * (1.0 - k)));
-          float a = k * vC.a * soft * smoothstep(-2.0, max(6.0, 9.0), vH); vec3 g = vec3(0.0); if (vK.w > 0.0) { float t = vK.w * (0.42 + d * 0.66 + (n2 - 0.5) * 0.8) - vK.z * 1.15; g = hot(t); c *= 1.0 - 0.7 * smoothstep(0.0, 0.5, t); }
+          float a = k * vC.a * soft * smoothstep(-2.0, max(6.0, 9.0), vH); vec3 g = vec3(0.0); if (vK.w > 0.0) { float t = vK.w * (0.5 + (n - 0.5) * 1.9 + (n2 - 0.5) * 0.45 + 0.3 * (1.0 - r * r)) - vK.z * 1.3; g = hot(t); c *= 1.0 - 0.7 * smoothstep(0.0, 0.5, t); }
           vec4 o = fin(c, g, a, vZ); gl_FragColor = vec4(o.rgb * a, a); return;
         }
         if (vK.y < 1.5) {   // a tongue of flame: broad at the foot, torn at the top, always climbing
@@ -207,7 +207,7 @@ export function makeFx({ THREE, scene, renderer, groundH, inRiver, ATM, now, WL,
   // ---------------------------------------------------------------- drops on the lens: the picture itself, upside down and small in each, as a real drop shows it
   let lensT = null, LW = 0, LH = 0, drops = null; const LD = 46, lbuf = new Float32Array(LD * 4), lg = quad(), lb = inst(lg, [['aP', 4]], lbuf, 4), ls = new THREE.Scene(), lc = new THREE.OrthographicCamera(), uL = { t: { value: null }, uAsp: { value: 1.7 } };
   const lm = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: uL, vertexShader: 'attribute vec4 aP; varying vec2 vU, vP; varying float vA; uniform float uAsp; void main() { vU = position.xy; vA = aP.w; vec2 s = vec2(aP.z / uAsp, aP.z * 1.15); vP = aP.xy; gl_Position = vec4((aP.xy + position.xy * s) * 2.0 - 1.0, 0.0, 1.0); }',
-    fragmentShader: `varying vec2 vU, vP; varying float vA; uniform sampler2D t; void main() { vec2 u = vU; u.x *= 1.0 + 0.22 * u.y; float r = length(u); if (r > 1.0) discard; vec2 q = clamp(vP - u * (0.1 + 0.12 * r * r), 0.002, 0.998); vec3 c = texture2D(t, q).rgb; c *= 1.12 - 0.62 * smoothstep(0.62, 1.0, r) * (0.6 + 0.4 * u.y); c += 0.35 * smoothstep(0.24, 0.0, length(u - vec2(-0.34, 0.42))); gl_FragColor = vec4(c, smoothstep(1.0, 0.8, r) * vA); }` });
+    fragmentShader: `varying vec2 vU, vP; varying float vA; uniform sampler2D t; void main() { vec2 u = vU; u.x *= 1.0 + 0.22 * u.y; float r = length(u); if (r > 1.0) discard; vec2 q = clamp(vP - u * (0.1 + 0.12 * r * r), 0.002, 0.998); vec3 c = texture2D(t, q).rgb; c *= 1.16 - 0.26 * smoothstep(0.62, 1.0, r) * (0.6 + 0.4 * u.y); c = max(c, texture2D(t, vP).rgb * 0.72) + 0.02; c += 0.3 * smoothstep(0.24, 0.0, length(u - vec2(-0.34, 0.42))); gl_FragColor = vec4(c, smoothstep(1.0, 0.8, r) * vA); }` });
   { const m = new THREE.Mesh(lg, lm); m.frustumCulled = false; ls.add(m); }
   function lens(cam, car, dt) {
     if (tier() < 2 || CALM || now.inside) { if (lensT && drops?.length) drops.length = 0; return; } const wet = now.rain > 0.12, v = Math.hypot(car.vx || 0, car.vy || 0), driving = car.type !== 'foot'; drops ||= []; if (!wet && !drops.length) return;

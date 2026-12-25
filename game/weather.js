@@ -12,6 +12,7 @@ import { AT, gradeAt } from './conditions.js';
 import { makeAtmos } from './atmos.js';
 import { makeRiver } from './river.js';
 import { makeFx } from './fx.js';
+import { ROOM, PANES, SHINE, shopKind, moreLamps } from './glow.js';
 
 const NB = 4, NP = 8, NT = 4, NV = 23;   // vectors 0-7: headlights x y z 1/reach, way they point x y z, strength; then three lots of lamps, each x y z 1/reach² strength
 const v3 = c => `vec3(${c.map(v => v.toFixed(3))})`;
@@ -31,8 +32,8 @@ vec3 wxLights(vec3 P, vec3 N) {
 }
 // the same lamps in a wet road: long streaks towards you. R: the way the road mirrors, r: 1 / how flat that is
 float wxS(vec4 X, vec4 Y, vec4 Z, vec4 R, vec4 K, vec3 rf, float r) {
-  vec4 h2 = X * X + Z * Z + 1.0, d2 = h2 + Y * Y, s = clamp(((rf.x * X + rf.z * Z) * inversesqrt(h2) * r - 0.93) / 0.07, 0.0, 1.0), dy = rf.y - Y * inversesqrt(d2);
-  return dot(s * s * s * exp2(-dy * dy * 20.0) * max(1.0 - d2 * R * 0.4, 0.0), K);
+  vec4 h2 = X * X + Z * Z + 1.0, d2 = h2 + Y * Y, s = clamp(((rf.x * X + rf.z * Z) * inversesqrt(h2) * r - 0.982) / 0.018, 0.0, 1.0), dy = (rf.y - Y * inversesqrt(d2)) * 1.25;
+  return dot(s * s * s * exp2(-dy * dy * 20.0) * max(1.0 - d2 * R * 0.14, 0.0), K);
 }
 vec3 wxStreaks(vec3 P, vec3 rf, vec3 V) {
   float r = inversesqrt(rf.x * rf.x + rf.z * rf.z + 1e-4); vec4 face = smoothstep(0.1, 0.8, V.x * uWL[4] + V.y * uWL[5] + V.z * uWL[6]);
@@ -95,7 +96,7 @@ export function makeWeather(o) {
       vec4 m = texture2D(tMap, (wxP.xz + rr.xz * max(t - 26.0, 8.0) - uGx[0].xy) * uGx[0].zw); sk = mix(sk, sk * 0.3 + vec3(1.0, 0.6, 0.28) * gxCap(m.g * uGx[3].z * 0.6 + m.b * uGx[3].w * 0.5 + m.r * m.r * uGx[1].y * 0.6), hit * (1.0 - smoothstep(900.0, 1500.0, dist))); }` : ''}
     outgoingLight = mix(outgoingLight * mix(1.0, 0.62, pud * uWet.x), sk, min(fr, 0.85));
     // lamps in it: long streaks towards you, as they are on a wet road
-    if (uWet.z > 0.0) { vec3 ws = wxStreaks(wxP, Rf, V) * (0.12 + 1.6 * fr) * uWet.x; outgoingLight += ws / (1.0 + 1.1 * ws.r); }   // (never a white-out right under one)
+    if (uWet.z > 0.0) { vec3 ws = wxStreaks(wxP, Rf, V) * (0.12 + 2.4 * fr) * uWet.x; outgoingLight += ws / (1.0 + 1.3 * ws.r); }   // (never a white-out right under one)
   }
   #endif
   ` + C.opaque_fragment;
@@ -112,7 +113,7 @@ export function makeWeather(o) {
     ATM.bake(lamps, wins); wins.length = 0;
   }
   // each flat window is a quad of its own: aLit = 0, or 1 and how early its light goes on (and what colour it is). uAir[4].w: how many are on now
-  const litDone = new Set();
+  const litDone = new Set(); const kindAt = (x, z) => { let k = 4, m = 160; for (const b of o.world?.buildings || []) if (b.label && b.front) { const d = Math.hypot(b.front.x - x, b.front.y - z); if (d < m) { m = d; k = shopKind(b.label); } } return k; };
   function litWindows(mesh) {
     const g = mesh.geometry, p = g.attributes.position, u = g.attributes.uv, c = g.attributes.color, sheet = mesh.name === 'real-open', idx = g.index;
     const a = new Float32Array(p.count), n = idx ? idx.count : p.count, at = k => idx ? idx.getX(k) : k, win = lin('#2b3a4a');
@@ -120,32 +121,24 @@ export function makeWeather(o) {
       const v = [0, 1, 2, 3, 4, 5].map(j => at(k + j)); let x = 0, z = 0, y = 0; for (const i of v) { x += p.getX(i) / 6; y += p.getY(i) / 6; z += p.getZ(i) / 6; }
       if (sheet) { let mu = 0, mv = 0; for (const i of v) { mu += u.getX(i) / 6; mv += u.getY(i) / 6; } const cell = Math.floor(mu * 4) + (mv < 0.5 ? 4 : 0); if (cell === 5 || cell === 7) { k += 3; continue; } }   // (not the doors)
       else if (Math.abs(c.getX(v[0]) - win.r) + Math.abs(c.getY(v[0]) - win.g) + Math.abs(c.getZ(v[0]) - win.b) > 0.004) continue;
-      const shop = sheet && Math.floor(u.getX(v[0]) * 4.001) % 4 + (Math.min(...v.map(i => u.getY(i))) < 0.4 ? 4 : 0) === 4, r = shop ? 0.02 : o.hash(Math.round(x), Math.round(z) + Math.round(y) * 7), s = 1 + r + (shop ? 1 : 0); for (const i of v) a[i] = s; k += 3;   // (a quad: two triangles)
-      if (ATM && g.attributes.normal) { const ng = g.attributes.normal, w = Math.max(...v.map(i => Math.hypot(p.getX(i) - x, p.getZ(i) - z))) * 2; if (mesh.position.lengthSq() < 1 && w > 5 && r < 0.62) wins.push([x, y, z, ng.getX(v[0]), ng.getZ(v[0]), w, shop]); }
+      const shop = sheet && Math.floor(u.getX(v[0]) * 4.001) % 4 + (Math.min(...v.map(i => u.getY(i))) < 0.4 ? 4 : 0) === 4, r = shop ? 0.1 * kindAt(x, z) + 0.09 * o.hash(Math.round(x), Math.round(z)) : o.hash(Math.round(x), Math.round(z) + Math.round(y) * 7), s = 1 + r + (shop ? 1 : 0); for (const i of v) a[i] = s; k += 3;   // (a quad: two triangles)
+      if (ATM && g.attributes.normal) { const ng = g.attributes.normal, w = Math.max(...v.map(i => Math.hypot(p.getX(i) - x, p.getZ(i) - z))) * 2; if (mesh.position.lengthSq() < 1 && w > 5 && (shop || r < 0.62)) wins.push([x, y, z, ng.getX(v[0]), ng.getZ(v[0]), w, shop]); }
     }
     g.setAttribute('aLit', new THREE.BufferAttribute(a, 1));
     const m = mesh.material; if (litDone.has(m)) return; litDone.add(m);
     const old = m.onBeforeCompile, key = m.customProgramCacheKey?.() || '';
     m.onBeforeCompile = sh => {
       old?.call(m, sh);
+      if (ATM && sheet) { sh.vertexShader = 'attribute float aLit; varying float vLit;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLit = aLit;'); sh.fragmentShader = 'varying float vLit;\n' + sh.fragmentShader.replace('void main() {', ROOM + '\nvoid main() {').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + PANES).replace('#include <opaque_fragment>', SHINE); return; }   // (rooms behind the glass: game/glow.js)
       sh.vertexShader = 'attribute float aLit; varying float vLit;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLit = aLit;');
       sh.fragmentShader = 'varying float vLit;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       if (vLit > 0.5 && uAir[4].w > 0.0) {
-        float shop = step(2.0, vLit), r = vLit - 1.0 - shop, on = 1.0, wk = mix(smoothstep(r, r + 0.012, uAir[4].w), ${ATM ? 'clamp(uGx[3].w * 0.7, 0.0, 1.0)' : '1.0'}, shop); r = fract(r * 7.31);
+        float shop = step(2.0, vLit), r = vLit - 1.0 - shop, on = 1.0, wk = mix(smoothstep(r, r + 0.012, uAir[4].w), 1.0, shop); r = fract(r * 7.31);
         ${sheet ? 'on = (1.0 - smoothstep(0.58, 0.74, dot(diffuseColor.rgb, vec3(0.333)))) * (0.4 + 1.6 * dot(diffuseColor.rgb, vec3(0.333)));' : `
         // Sea Point's flats: long strips of glass, a room every few metres, each lit or not
         vec3 T0 = normalize(vec3(wxNw.z, 0.0, -wxNw.x) + 1e-5); float s = dot(wxP, T0) / 38.0, cell = floor(s), lv = floor(wxP.y / 17.0), e = fract(s);
         r = wxH(vec2(cell + floor(vLit * 977.0), lv * 3.0)); on = step(0.52, r) * step(0.05, e) * step(e, 0.95) * (0.72 + 0.28 * smoothstep(0.1, 0.5, abs(e - 0.5) * 2.0)); r = fract(r * 7.3);`}
         vec3 wm = r < 0.12 ? vec3(0.35, 0.55, 1.0) : mix(vec3(1.0, 0.45, 0.13), vec3(1.0, 0.66, 0.3), r);   // (a telly in the odd one)
-        ${ATM && sheet ? `// what's behind the glass: curtains drawn across or tied back, a blind half down, a bulb hanging in the room, or the telly's light jumping about
-        vec2 q = fract(vMapUv * vec2(4.0, 2.0)); float r2 = fract(r * 13.7), r3 = fract(r * 37.1), fold = 0.72 + 0.28 * sin(q.x * (46.0 + 20.0 * r3) + 5.0 * r2), side = abs(q.x - 0.5) * 2.0; vec3 cloth = r3 < 0.4 ? vec3(1.0, 0.72, 0.42) : r3 < 0.7 ? vec3(1.0, 0.5, 0.3) : vec3(0.85, 0.85, 0.5);
-        float bulb = exp(-dot((q - vec2(0.35 + 0.3 * r3, 0.62)) * vec2(1.2, 1.6), (q - vec2(0.35 + 0.3 * r3, 0.62)) * vec2(1.2, 1.6)) * 6.0);
-        if (shop > 0.5) { wm = vec3(1.0, 0.64, 0.32) * (0.3 + 0.42 * smoothstep(0.2, 0.9, q.y)); }
-        else if (r < 0.14) { float t = uWet.y * 1.7 + r * 90.0, f = 0.45 + 0.75 * wxN(vec2(t * 2.3, r * 50.0)) * (0.6 + 0.4 * wxH(vec2(floor(t * 2.0), r))); wm = mix(vec3(0.3, 0.5, 1.0), vec3(0.75, 0.8, 1.0), wxH(vec2(floor(t), 3.0))) * f * (0.5 + 0.9 * (1.0 - q.y)); }
-        else if (r2 < 0.34) wm *= cloth * fold * (0.5 + 0.35 * bulb);
-        else if (r2 < 0.66) wm *= mix(0.7 + 1.1 * bulb, 0.42 * fold, smoothstep(0.42, 0.5, side)) * mix(vec3(1.0), cloth, smoothstep(0.42, 0.5, side));
-        else if (r2 < 0.82) wm *= mix(0.7 + 1.1 * bulb, 0.5 + 0.1 * sin(q.y * 120.0), smoothstep(0.49, 0.51, q.y));
-        else wm *= 0.65 + 1.2 * bulb; wm *= 0.7 + 0.6 * r3;` : ''}
         totalEmissiveRadiance += wm * on * wk * ${sheet ? '1.7' : '0.8'} * (0.25 + 0.75 * uAir[0].w);
       }`);
     };
@@ -261,12 +254,12 @@ export function makeWeather(o) {
       beams.length = points.length = tails.length = 0;
       const beam = (c, k) => { const ca = Math.cos(c.angle), sn = Math.sin(c.angle), f = c.len * 0.42, rise = (groundH(c.x + ca * 30, c.y + sn * 30) - groundH(c.x - ca * 30, c.y - sn * 30)) / 60; beams.push([c.x + ca * f, (c.z ?? groundH(c.x, c.y)) + 16 + rise * f, c.y + sn * f, 1 / (c.player ? reach[ql] : 760), ca, rise, sn, k]); };
       const day = clamp((now.dark - 0.12) / 0.3, 0, 1), tail = (c, k) => { const f = c.len * 0.62, r = c.braking ? 150 : 95; tails.push([c.x - Math.cos(c.angle) * f, (c.z ?? 0) + 13, c.y - Math.sin(c.angle) * f, 1 / r / r, k * (c.braking ? 1.2 : 0.3)]); };
-      for (const h of humans) if (h.type !== 'foot' && !h.boat && !(h.alt > 4) && !h.dead) if (h === car || Math.hypot(h.x - car.x, h.y - car.y) < 1900) { beam(h, (8 + 6 * now.wet) * lampK * day * (h.lit ?? 1)); tail(h, day); }
+      for (const h of humans) if (h.type !== 'foot' && !h.boat && !(h.alt > 4) && !h.dead) if (h === car || Math.hypot(h.x - car.x, h.y - car.y) < 1900) { beam(h, (13 + 6 * now.wet) * lampK * day * (h.lit ?? 1)); tail(h, day); }
       // the rest by how near they are to a spot a bit down the road, fading in as they come (so none of them pops on)
       cam.getWorldDirection(V3); const fx = car.x + V3.x * 330, fz = car.y + V3.z * 330, near = [], fade = (d, far) => 1 - clamp((d - far * 0.6) / (far * 0.4), 0, 1);
       for (const c of cars) if (c.lit > 0 && !humans.includes(c) && !(c.sunk > 0) && !c.boat && !(c.alt > 4) && !c.dead) near.push([Math.hypot(c.x - fx, c.y - fz), c]);
       near.sort((a, b) => a[0] - b[0]); const farB = Math.min(1500, near[NB - beams.length]?.[0] ?? 1500);   // (the first one left out sets how far off they've faded away)
-      for (const [d, c] of near) { const k = fade(d, farB); if (k > 0 && beams.length < NB) beam(c, 4.5 * k * day * c.lit); if (d < 500 && tails.length < NT) tail(c, fade(d, 500) * day); }
+      for (const [d, c] of near) { const k = fade(d, farB); if (k > 0 && beams.length < NB) beam(c, 8 * k * day * c.lit); if (d < 500 && tails.length < NT) tail(c, fade(d, 500) * day); }
       const nl = []; for (const l of lamps) if (l.on > 0) { const d = Math.hypot(l.x - fx, l.z - fz); if (d < 1500) nl.push([d, l]); } nl.sort((a, b) => a[0] - b[0]);
       const farL = Math.min(1500, nl[NP]?.[0] ?? 1500); for (const [d, l] of nl) if (points.length < NP) points.push([l.x, l.y, l.z, 1 / 360 / 360, 3.9 * fade(d, farL) * lampK * l.on * day]);
       wetF[2] = beams.length + points.length ? 1 : 0; WL.fill(0); beams.slice(0, NB).forEach((l, i) => { for (let k = 0; k < 8; k++) WL[k * 4 + i] = l[k]; }); points.concat(Array(NP - points.length).fill(null), tails.slice(0, NT)).forEach((l, i) => { if (l) for (let k = 0; k < 5; k++) WL[(8 + (i >> 2) * 5 + k) * 4 + (i & 3)] = l[k]; });
@@ -318,7 +311,7 @@ export function makeWeather(o) {
     for (const k of ['night', 'dark', 'wet', 'rain', 'storm', 'wind', 'inside']) now[k] = a[k]; now.chim = a.h === undefined || a.rain > 0.5 ? 0 : a.h < 10 ? ss(5.5, 7, a.h) * (1 - ss(8.5, 10, a.h)) : ss(16.5, 18.5, a.h) * 0.9; NIGHT = a.night;
     // the sun hands over to the moon while neither of them is giving any light. (Never quite flat along the ground: a shadow has to end somewhere)
     const D = up ? a.sun : a.moon; SUN_DIR.set(D.x, Math.max(D.y, 0.085), D.z).normalize();
-    if (up) { C3(sun.color, 'light'); sun.intensity = L[AT.power] * ss(0, 0.07, a.sun.y); } else { sun.color.copy(MOON); sun.intensity = (ATM ? 2.1 : 1.15) * ss(0.03, 0.17, -a.sun.y) * (1 - 0.72 * a.over) * (1 - 0.5 * a.fog); }
+    if (up) { C3(sun.color, 'light'); sun.intensity = L[AT.power] * ss(0, 0.07, a.sun.y); } else { sun.color.copy(MOON); sun.intensity = (ATM ? 1.6 : 1.15) * ss(0.03, 0.17, -a.sun.y) * (1 - 0.72 * a.over) * (1 - 0.5 * a.fog); }
     C3(hemi.color, 'shade'); C3(hemi.groundColor, 'bounce'); hemi.intensity = hemi0 = L[AT.fill]; if (flV > 0.001) hemi.intensity *= 1 + flV * 2.6;
     if (ATM) ATM.air(a, gradeAt(a.h ?? 12, a.over, a.fog, GRD), o.tier?.() ?? 2); renderer.toneMappingExposure = L[AT.exp]; C3(HORIZON, 'haze'); scene.fog.color.copy(HORIZON); scene.fog.near = L[AT.near]; scene.fog.far = L[AT.solid]; fogU.uFogR.value.set(L[AT.near], L[AT.solid]);
     // the sky
@@ -337,5 +330,5 @@ export function makeWeather(o) {
     scene.environmentIntensity = 0.4 + 0.15 * a.night; envT -= dt; if (envT <= 0) { let e = 0, t = 0; for (let i = 0; i < 9; i++) { const v = L[AT.haze + (i > 2 ? AT.mid - AT.haze + i - 3 : i)]; e += Math.abs(v - envWas[i]); t += v; } if (e > t * 0.1) { for (let i = 0; i < 9; i++) envWas[i] = L[AT.haze + (i > 2 ? AT.mid - AT.haze + i - 3 : i)]; envT = 2.5; S.bake(); } }
   }
   const FX = ATM ? makeFx({ THREE, scene, renderer, groundH, inRiver: o.world.inRiver, ATM, now, WL: LU, LIGHT_PARS, uWet: { value: wetF }, fogU, sun, hemi, hash: o.hash, SUN_DIR, tier: () => o.tier?.() ?? 2, CALM }) : null;
-  return { ATM, FX, road, built, setLamps, frame, view, at, sound, link, air, now, uFlash, get wet() { return now.wet; }, get night() { return NIGHT; }, get flash() { return flV; }, get lights() { return [beams.length, points.length, tails.length]; }, flashNow() { flT = 0; }, thunder() { snd?.thunder(); } };
+  return { ATM, FX, get lamps() { return lamps; }, moreLamps, road, built, setLamps, frame, view, at, sound, link, air, now, uFlash, get wet() { return now.wet; }, get night() { return NIGHT; }, get flash() { return flV; }, get lights() { return [beams.length, points.length, tails.length]; }, flashNow() { flT = 0; }, thunder() { snd?.thunder(); } };
 }
