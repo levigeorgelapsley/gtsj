@@ -16,6 +16,7 @@ export const CHUNK = 2560, FAR = 10240;
 // towns and villages besides the two the game started with: name in PLACE_NAMES, and what it says under it when ye arrive
 const MORE = { LIFFORD: 'The county town. Mind the council', KILLEA: 'One foot in Derry', PORTHALL: 'Down by the water', BALLINDRAIT: 'Home o\' the wee bridge', BALLYMAGORRY: 'Straight on through', BREADY: 'Halfway to somewhere', MAGHERAMASON: 'Last hill before the city', STRABANE: 'Over the bridge' };
 export function adapt(F) {
+  const gs = F.BUILDINGS.find(b => Math.hypot(b[0] + 2204.8, b[1] - 11807.8) < 2); if (gs) gs[5] = 'garda';   // (Lifford's guards: next the courthouse, handy)
   const L = F.FLAG, foyle = F.RIVERS.find(r => r[0] === 'Foyle')[2], RIVER_M = []; for (let i = 0; i < foyle.length; i += 4) RIVER_M.push(foyle[i], foyle[i + 1], foyle[i + 2]);
   const near = (x, y) => [F.CARRIGANS_M, F.STJOHNSTON_M].some(c => Math.hypot(c[0] - x, c[1] - y) < 900);
   const villages = F.PLACE_NAMES.filter(p => MORE[p[0]]).sort((a, b) => Object.keys(MORE).indexOf(a[0]) - Object.keys(MORE).indexOf(b[0])).map(([name, ga, x, y, r]) => ({ name, ga: ga || '', x, y, r, tag: MORE[name] }));
@@ -63,6 +64,9 @@ export function makeWater(F, HS, x0, y0, w, h) {
   return { polys, dist, get z() { return hit ? hit.z : 0; } };   // (z: the level of the water whose bank it last measured to)
 }
 
+// wires are a pixel wide however far off they are: they thin out, or they'd be a black smear along every far road
+export function wireMat(THREE) { const m = new THREE.LineBasicMaterial({ color: "#222", transparent: true, depthWrite: false }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n#ifdef USE_FOG\n gl_FragColor.a *= 1.0 - smoothstep(350.0, 2000.0, vFogDepth);\n#endif"); }; return m; }
+
 // ---------------------------------------------------------------- the bridges
 export function makeBridges(F, SIDE, HS) {
   const G = new Grid(512), list = F.BRIDGES.map(([ri, h0, h1, over]) => {
@@ -73,6 +77,7 @@ export function makeBridges(F, SIDE, HS) {
   const topH = (b, s) => lerp(b.z0, b.z1, clamp(s / b.L, 0, 1));
   function deckH(x, y) { let h = -1e9; for (const g of G.at(x, y)) { const dx = g.q.x - g.a.x, dy = g.q.y - g.a.y, l = g.l || 1, u = ((x - g.a.x) * dx + (y - g.a.y) * dy) / l, v = Math.abs((x - g.a.x) * dy - (y - g.a.y) * dx) / l; if (v > g.b.w || u < -3 || u > l + 3) continue; h = Math.max(h, topH(g.b, g.s + u)); } return h; }
   // what they're made of: a deck, a parapet each side (solid) and piers down to the river bed
+  const piers = [], pierAt = (x, y, r) => piers.find(p => { const X = x - p.x, Y = y - p.y, u = X * p.c + Y * p.s, v = Y * p.c - X * p.s; return Math.abs(u) < 8 + r && Math.abs(v) < p.w + r; });
   function body(m, col, meshH, buildings) {
     const st = col('#a39d90'), dk = col('#7d786e'), cp = col('#b8b2a4');
     for (const b of list) { const P = b.r.pts, w = b.w, big = b.r.code < 2; for (let i = 1; i < P.length; i++) { const a = P[i - 1], q = P[i], L = b.run[i] - b.run[i - 1]; if (L < 1) continue; const ux = (q.x - a.x) / L, uy = (q.y - a.y) / L, n = Math.max(1, Math.round(L / 90));
@@ -80,9 +85,9 @@ export function makeBridges(F, SIDE, HS) {
           m.quad(at(s0, -w, h0 - 0.6), at(s1, -w, h1 - 0.6), at(s1, w, h1 - 0.6), at(s0, w, h0 - 0.6), dk); m.quad(at(s0, -w, h0 - 16), at(s1, -w, h1 - 16), at(s1, w, h1 - 16), at(s0, w, h0 - 16), dk);
           for (const o of [-1, 1]) { const A = w * o, B = (w + 7) * o, t = 17; m.quad(at(s0, B, h0 - 20), at(s1, B, h1 - 20), at(s1, B, h1 + t), at(s0, B, h0 + t), st); m.quad(at(s0, A, h0 - 1), at(s1, A, h1 - 1), at(s1, A, h1 + t), at(s0, A, h0 + t), st); m.quad(at(s0, A - o, h0 + t), at(s1, A - o, h1 + t), at(s1, B + o, h1 + t), at(s0, B + o, h0 + t), cp); } }
         for (const o of [-1, 1]) { const x = (a.x + q.x) / 2 - uy * (w + 3.5) * o, y = (a.y + q.y) / 2 + ux * (w + 3.5) * o, z = topH(b, (b.run[i] + b.run[i - 1]) / 2); buildings.push({ x, y, w: L, h: 7, a: Math.atan2(uy, ux), own: true, prop: true, span: true, levels: 0, label: null, low: true, base: z - 20, top: z + 17 }); } }
-      if (b.over && b.L > 260) { const n = Math.round(b.L / 230); for (let k = 1; k < n; k++) { const s = b.L * k / n; let i = 1; while (i < P.length - 1 && b.run[i] < s) i++; const a = P[i - 1], q = P[i], l = b.run[i] - b.run[i - 1] || 1, t = (s - b.run[i - 1]) / l, x = lerp(a.x, q.x, t), y = lerp(a.y, q.y, t), an = Math.atan2(q.y - a.y, q.x - a.x), ca = Math.cos(an), sa = Math.sin(an), top = topH(b, s) - 14, bot = Math.min(meshH(x, y), -10) - 10; m.xf = v => [x + v[0] * ca - v[2] * sa, v[1], y + v[0] * sa + v[2] * ca]; m.box(0, (top + bot) / 2, 0, 16, top - bot, w * 2, st); m.box(0, top - 5, 0, 24, 10, w * 2 + 8, st); m.xf = null; } } }
+      if (b.over && b.L > 260) { const n = Math.round(b.L / 230); for (let k = 1; k < n; k++) { const s = b.L * k / n; let i = 1; while (i < P.length - 1 && b.run[i] < s) i++; const a = P[i - 1], q = P[i], l = b.run[i] - b.run[i - 1] || 1, t = (s - b.run[i - 1]) / l, x = lerp(a.x, q.x, t), y = lerp(a.y, q.y, t), an = Math.atan2(q.y - a.y, q.x - a.x), ca = Math.cos(an), sa = Math.sin(an), top = topH(b, s) - 14, bot = Math.min(meshH(x, y), -10) - 10; m.xf = v => [x + v[0] * ca - v[2] * sa, v[1], y + v[0] * sa + v[2] * ca]; m.box(0, (top + bot) / 2, 0, 16, top - bot, w * 2, st); m.box(0, top - 5, 0, 24, 10, w * 2 + 8, st); m.xf = null; piers.push({ x, y, c: ca, s: sa, w }); } } }
   }
-  return { list, deckH, topH, body, onDeck: (x, y) => G.at(x, y).length > 0 && deckH(x, y) > -1e8 };
+  return { list, deckH, topH, body, pierAt, onDeck: (x, y) => G.at(x, y).length > 0 && deckH(x, y) > -1e8 };
 }
 
 // ---------------------------------------------------------------- the buildings, as the engine wants them, each with its front worked out
@@ -166,7 +171,7 @@ export function makeStream(c) {
   layer('path', -9.8, '#a5a198', asphaltTex, 'paving', 34, '#a0a09d', 0.4); layer('asph', -9.5, '#7a7b7f', asphaltTex, 'tarmac', 120, '#767b83'); layer('lane', -9.7, '#8a8478', asphaltTex, 'tarmac', 90, '#9c9486', 0.6); layer('dirt', -9.75, '#8b7a5a', asphaltTex, 'tarmac', 90, '#a08c68', 0.7);
   layer('white', -9.3, '#dddbd1'); layer('yellow', -9.2, '#d9b64a'); layer('stopL', -7.9, '#ecebe4'); layer('yard', -11.5, '#b5b2a8', asphaltTex, 'tarmac', 90, '#9a9a96', 0.35); layer('track', -11, '#8f8a7c', asphaltTex, 'tarmac', 90, '#a59f90', 0.6);
   layer('brook', -12.6, '#3f6a7c');
-  const solid = vcMat({ flatShading: true, roughness: 0.9 }), glassM = stdM({ color: '#cfe3df', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), wireM = new THREE.LineBasicMaterial({ color: '#222' });
+  const solid = vcMat({ flatShading: true, roughness: 0.9 }), glassM = stdM({ color: '#cfe3df', roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), wireM = c.STREET?.wireM || wireMat(THREE);
   const { lampG, lampM, poleG, poleM } = c.street, kit = makeKit(THREE, Mesher, col, vcMat, stdM);
   const blocked = [1, 4, 5, 6, 7, 12, 13, 15, 16], fence = (x, y) => roadEdge(x, y) > 70 && !PLX.zone(x, y, 20) && !inRiver(x, y, 45) && !inBuilding(x, y, 20) && sideClear(x, y) > 25 && !blocked.includes(landAt(x, y));
   const chunks = new Map(), LOW = new Map(), LC = 160;

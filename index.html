@@ -2438,7 +2438,7 @@ function updateCar(c, inp, dt) {
     return;
   }
   // buildings, barricades & trees
-  for (const b of PLX.nearBlds(buildings, c.x, c.y)) collideBox(c, b, b.label ? 'Mind the ' + b.label.toLowerCase() + '!' : null);
+  for (const b of PLX.nearBlds(buildings, c.x, c.y)) if (!(c.boat && b.span)) collideBox(c, b, b.label ? 'Mind the ' + b.label.toLowerCase() + '!' : null);
   for (const b of barriers) collideBox(c, b, 'ROAD CLOSED!');
   for (const t of treesBy(c.x, c.y)) {
     const dx = c.x - t.x, dy = c.y - t.y; if (Math.abs(dx) > 80 || Math.abs(dy) > 80 || c.alt > t.r * 3) continue;
@@ -3965,7 +3965,7 @@ if (!MD.ISLAND) {
   poles.forEach(([x, y, a, lean], i) => { M.compose(V.set(x, groundH(x, y), y), Q.setFromEuler(E.set(lean * 0.05, -a, 0)), one); polesIM.setMatrixAt(i, M); });
   polesIM.count = poles.length; polesIM.castShadow = true; polesIM.frustumCulled = false; scene.add(polesIM); PROPS.push(polesIM);
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-  const wl = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#222' })); wl.frustumCulled = false; scene.add(wl); PROPS.push(wl);
+  const wl = new THREE.LineSegments(wg, STREET.wireM = STREAM.wireMat(THREE)); wl.frustumCulled = false; scene.add(wl); PROPS.push(wl);
   // the real stone walls (OSM barrier=wall), kept off the roads
   const wm = new Mesher(), stone = [col('#8d8a82'), col('#9b978c')], wb = REAL ? wallBuilder({ THREE, hash, tex: photo.stone, tile: MD.ISLAND ? 1300 : 2400 }) : null; let wk = 0;
   for (const f of OSM_WALLS) for (let i = 0; i + 3 < f.length; i += 2) {

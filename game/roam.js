@@ -57,8 +57,10 @@ export function makeRoam(E) {
     ['chipper', 'THE CHIPPER', -850, 560], ['pub', 'THE PUB', -905, 650], ['garage', 'WEE HUGHIE\'S GARAGE', -1100, 850], ['school', 'THE SCHOOL', -1151, 745], ['church', 'THE CHURCH', -1262, 878],
     ['packie', 'BIG PACKIE\'S', ...at(0.79)], ['monreagh', 'THE UPPER SCHOOL', 73, -1442], ['foyle', 'THE FOYLE SHORE', ...at(0.2)], ['bridie', 'BRIDIE\'S', -700, 420], ['ciaran', 'YOUNG CIARÁN\'S', -1330, 1010], ['bingo', 'BINGO HALL', 1340, -1090],
     ['hills', 'THE HILL ROAD', -450, -1660], ['west', 'THE BACK ROAD', -1600, 610], ['south', 'THE LIFFORD ROAD', -1330, 1240],
+    ...(E.STR ? [['lifford', 'LIFFORD', -2350, 11925], ['courthouse', 'THE OLD COURTHOUSE', -2150, 11830], ['bridge', 'LIFFORD BRIDGE', -2330, 11990], ['liffordgarda', 'LIFFORD GARDA STATION', -2205, 11808], ['tinnies', 'THE TINNIES', -1746, 12185], ['dogs', 'THE DOG TRACK', -2629, 11683], ['strabane', 'STRABANE', -1230, 12480], ['ballindrait', 'BALLINDRAIT', -5205, 10520], ['porthall', 'PORTHALL', -1101, 7577], ['killea', 'KILLEA', 2277, -4201], ['derry', 'THE DERRY ROAD', 1900, -5000], ['bready', 'BREADY', 1562, 2657], ['ballymagorry', 'BALLYMAGORRY', 970, 8964]] : []),
   ]) { const k = kerb(x, y); if (k) PLACES[id] = Object.assign({ id, name }, k); }
 
+  graph.here = () => human();
   // ---------------------------------------------------------------- what's kept between visits
   const blank = () => ({ v: 1, money: 20, done: [], tapes: [], best: {}, knocked: 0, lifted: 0, flattened: 0, ext: {} });
   let save = blank(); try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.v === 1) save = Object.assign(blank(), s); } catch (_) {}
@@ -293,13 +295,13 @@ export function makeRoam(E) {
 
   // ---------------------------------------------------------------- filling the place
   // (what's on the road, and tidying up after him: game/worldcars.js)
-  let tidyT = 0;
+  let tidyT = 0, townT = 1, town = -1;
   // where things are left, to be borrowed: [vehicle, metres east, metres south, paint]
   const LEFT = [['polo', 958, -1186, null, true], ['van', 1118, -1210], ['tractor', ...at(0.785)], ['subaru', -1322, 1006], ['micra', -712, 428], ['honda50', -880, 600], ['racer', -1160, 900], ['quad', ...at(0.72)], ['landy', ...at(0.66)], ['hiace', -1080, 840], ['icecream', -1130, 750], ['hearse', 1220, -1190], ['corolla', 1330, -1100],
-    ['micra', -840, 660, '#2b4a7a'], ['polo', -1010, 760, '#8a1f24'], ['micra', -1240, 960, '#c07a2a'], ['polo', -780, 330, '#2f5a3a'], ['micra', 1040, -1290, '#e8e6de'], ['polo', 1420, -1060, '#30343a'], ['tractor', ...at(0.1)], ['vintage', 70, -1460], ['tourer', -460, -1650]];
+    ['micra', -840, 660, '#2b4a7a'], ['polo', -1010, 760, '#8a1f24'], ['micra', -1240, 960, '#c07a2a'], ['polo', -780, 330, '#2f5a3a'], ['micra', 1040, -1290, '#e8e6de'], ['polo', 1420, -1060, '#30343a'], ['tractor', ...at(0.1)], ['vintage', 70, -1460], ['tourer', -460, -1650], ...(E.STR ? [['micra', -2380, 11900, '#6a2f6f'], ['hiace', -2540, 11620], ['polo', -1290, 12450, '#d8b23a'], ['landy', 2240, -4160], ['tractor', -1040, 7640], ['quad', -5160, 10560], ['corolla', 1010, 9040, '#7a8a94']] : [])];
   const spots = LEFT.map(([k, x, y, paint, mine]) => { const q = kerb(x, y, 21); return q && { k, q, paint, mine }; }).filter(Boolean);
   // Dezzie's lost bingo dabbers, hidden all over
-  const TAPES = (() => { const out = []; let k = 0; while (out.length < 20 && k++ < 900) { const i = graph.all[Math.floor(E.hash(k, 71) * graph.all.length)], n = ND[i], a = E.hash(k, 72) * 6.28, d = n.hw + 40 + E.hash(k, 73) * 150, x = n.x + Math.cos(a) * d, y = n.y + Math.sin(a) * d; if (inB(x, y) && !inBuilding(x, y, 14) && !inRiver(x, y, 20) && roadEdge(x, y) > 20 && !out.some(o => Math.hypot(o.x - x, o.y - y) < 900)) out.push({ x, y, id: out.length }); } return out; })();
+  const TAPES = (() => { const out = []; let k = 0; while (out.length < 20 && k++ < 900) { const i = graph.all[Math.floor(E.hash(k, 71) * graph.all.length)], n = ND[i], a = E.hash(k, 72) * 6.28, d = n.hw + 40 + E.hash(k, 73) * 150, x = n.x + Math.cos(a) * d, y = n.y + Math.sin(a) * d; if (inB(x, y) && (!E.STR || VILLAGES.some(v => Math.hypot(x - v.x, y - v.y) < v.r * 1.5)) && !inBuilding(x, y, 14) && !inRiver(x, y, 20) && roadEdge(x, y) > 20 && !out.some(o => Math.hypot(o.x - x, o.y - y) < 900)) out.push({ x, y, id: out.length }); } return out; })();
   const tapeGeo = new THREE.CylinderGeometry(4, 4, 13, 12), tapeMat = new THREE.MeshStandardMaterial({ color: '#ff3fa0', emissive: '#c01060', emissiveIntensity: 0.9 }), tape3 = TAPES.map(p => { const m = new THREE.Mesh(tapeGeo, tapeMat); m.position.set(p.x, groundH(p.x, p.y) + 18, p.y); m.rotation.z = 0.5; m.visible = false; scene.add(m); return m; });
   // the glowing rings: where the story wants him
   const ringGeo = new THREE.CylinderGeometry(1, 1, 46, 28, 1, true), rings = [0, 1, 2, 3, 4, 5, 6, 7].map(() => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, fog: true })); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
@@ -355,7 +357,8 @@ export function makeRoam(E) {
     for (const p of spares) if (!p.gone && dist(p, human()) > 1900) { p.gone = true; p.x = p.y = GONE; }
     guards(dt); each('update', dt); tidyT -= dt; if (tidyT <= 0) { tidyT = 0.8; R.world.tidyUp(); }
     const h = human(); if (h === foot && (foot.locT = (foot.locT || 0) - 1) <= 0) { foot.locT = 9; locate(foot); }
-    if (h.rd < 900) { const v = T[h.idx].vil; if (v !== h.lastVillage) { if (v >= 0) HUD.place(VILLAGES[v].name, VILLAGES[v].tag); h.lastVillage = v; } }
+    if (E.STR) { if ((townT -= dt) <= 0 && !inside) { townT = 0.7; const v = VILLAGES.findIndex((v, i) => Math.hypot(h.x - v.x, h.y - v.y) < v.r * (i === town ? 1.1 : i < 2 ? 1.6 : 0.9)); if (v !== town) { if (v >= 0) HUD.place(VILLAGES[v].name, VILLAGES[v].tag); town = v; } } }
+    else if (h.rd < 900) { const v = T[h.idx].vil; if (v !== h.lastVillage) { if (v >= 0) HUD.place(VILLAGES[v].name, VILLAGES[v].tag); h.lastVillage = v; } }
     // the dabbers
     for (const p of TAPES) if (!save.tapes.includes(p.id) && Math.hypot(p.x - h.x, p.y - h.y) < (car ? 34 : 24)) { save.tapes.push(p.id); earn(50); HUD.note(save.tapes.length === TAPES.length ? 'EVERY LAST DABBER! FULL HOUSE! +€1000' : `BINGO DABBER ${save.tapes.length} OF ${TAPES.length}`, '#ff8ac8'); if (save.tapes.length === TAPES.length) earn(1000); keep(); }
     story.update(dt); siren(dt);

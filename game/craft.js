@@ -38,7 +38,7 @@ export function makeCraft(R) {
   const inside = (b, x, y) => { const X = x - b.x, Y = y - b.y, c = cos(b.a), s = sin(b.a); return abs(X * c + Y * s) < b.w / 2 && abs(-X * s + Y * c) < b.h / 2; };
   // the height of what a thing at height z would come down on: the land, the water, a ramp or a roof
   function surf(x, y, z) {
-    let h = groundH(x, y); if (h < 0 && inRiver(x, y)) h = 0; h += rampAt(x, y); if (z - h < 30) return h;
+    let h = groundH(x, y); if (E.STR && x < R.INSIDE && z < h - 26) h = max(E.meshH(x, y), E.WATER.dist(x, y) < 0 ? 0 : -1e9); if (h < 0 && inRiver(x, y)) h = 0; h += rampAt(x, y); if (z - h < 30) return h;
     const t = R.places?.topAt ? R.places.topAt(x, y, z + 6) : null; if (t !== null && t !== undefined) return max(h, t);
     for (const b of E.bldsBy(x, y)) if (inside(b, x, y)) { const q = topOf(b); if (q < z + 6) h = max(h, q); } return h;
   }
@@ -162,7 +162,9 @@ export function makeCraft(R) {
   // ================================================================ boats
   const wave = (x, y) => { const t = G.now * 0.001; return sin(t * 1.3 + x * 0.013) * 1.1 + sin(t * 0.9 + y * 0.017 + x * 0.004) * 1.2; };
   function bob(c) { const w = c.mass > 3 ? 0.6 : 1.25, ca = cos(c.angle), sa = sin(c.angle), l = c.len * 0.4, a = wave(c.x + ca * l, c.y + sa * l), b = wave(c.x - ca * l, c.y - sa * l), p = wave(c.x - sa * 14, c.y + ca * 14), q = wave(c.x + sa * 14, c.y - ca * 14); c.zz = (a + b) / 2 * w + (c.lift || 0); c.pit = (a - b) / (2 * l) * w * 1.6 + (c.trim || 0); c.rol = (q - p) / 28 * w * 1.3 + (c.heel || 0); }
-  const wetAt = (c, f, m) => inRiver(c.x + cos(c.angle) * f, c.y + sin(c.angle) * f, m);
+  const wetAt = (c, f, m) => E.WATER && !R.places?.onDeck?.(c.x, c.y) ? E.WATER.dist(c.x + cos(c.angle) * f, c.y + sin(c.angle) * f) < m : inRiver(c.x + cos(c.angle) * f, c.y + sin(c.angle) * f, m);
+  // the big map has more rivers than the one: straight off the nearest bank, as if to a midstream a good way out
+  function shore(x, y) { const W = E.WATER, d = W.dist(x, y), gx = W.dist(x + 8, y) - W.dist(x - 8, y), gy = W.dist(x, y + 8) - W.dist(x, y - 8), l = hypot(gx, gy) || 1; return { x: x - gx / l * 1000, y: y - gy / l * 1000, d: 1000, h: 1000 - d }; }
   function sail(c, inp, dt) {
     if (c.zz === undefined) settle(c); const vm = c.maxSpeed * (c.hp < 30 ? 0.6 : 1), s = clamp(abs(c.speed) / c.maxSpeed, 0, 1.2), up = inp.up ? inp.upAmt ?? 1 : 0, dn = inp.down ? inp.downAmt ?? 1 : 0, bo = inp.boost && c.boost > 0.02 && up && c.type !== 'trawler';
     c.boosting = !!bo; c.boost = bo ? max(0, c.boost - 0.3 * dt) : min(1, c.boost + 0.04 * dt); c.gas = up > 0 || dn > 0; c.braking = false; if (c.arm > 0) c.arm -= dt;
@@ -172,9 +174,10 @@ export function makeCraft(R) {
     const hx = cos(c.angle), hy = sin(c.angle), grip = min(1, dt * (inp.hand ? 0.55 : c.mass > 3 ? 1.1 : 1.7)); c.vx += (hx * c.speed - c.vx) * grip; c.vy += (hy * c.speed - c.vy) * grip; const x0 = c.x, y0 = c.y; c.x += c.vx * dt; c.y += c.vy * dt;
     // the bank, and the pier
     const m = -3 - c.draught * 2; let dry = false; for (const f of [c.len * 0.36, 0, -c.len * 0.4]) if (!wetAt(c, f, m)) { dry = true; break; }
-    if (dry) {
-      const q = E.riverNear(c.x, c.y), out = q.d - q.h, nx = (q.x - c.x) / (q.d || 1), ny = (q.y - c.y) / (q.d || 1), vn = c.vx * nx + c.vy * ny, v = hypot(c.vx, c.vy);
-      if (out < -c.len * 0.75) { c.x = x0; c.y = y0; const k = v; c.vx *= -0.3; c.vy *= -0.3; c.speed *= -0.3; if (k > 40) { sfx(k > 260 ? 'crash' : 'bump', { x: c.x, y: c.y, g: clamp(k / 350, 0.3, 1), gap: 0.2 }); c.jar = k; } }   // (not the bank: the pier, or a post)
+    const post = E.BRIDGES?.pierAt(c.x + hx * c.len * 0.3, c.y + hy * c.len * 0.3, c.wid * 0.5) || E.BRIDGES?.pierAt(c.x - hx * c.len * 0.3, c.y - hy * c.len * 0.3, c.wid * 0.5);
+    if (dry || post) {
+      const q = E.WATER ? shore(c.x, c.y) : E.riverNear(c.x, c.y), out = q.d - q.h, nx = (q.x - c.x) / (q.d || 1), ny = (q.y - c.y) / (q.d || 1), vn = c.vx * nx + c.vy * ny, v = hypot(c.vx, c.vy);
+      if (post || out < -c.len * 0.75) { c.x = x0; c.y = y0; const k = v; c.vx *= -0.3; c.vy *= -0.3; c.speed *= -0.3; if (k > 40) { sfx(k > 260 ? 'crash' : 'bump', { x: c.x, y: c.y, g: clamp(k / 350, 0.3, 1), gap: 0.2 }); c.jar = k; } }   // (not the bank: the pier, or a post)
       else { if (!c.aground && v > 60) { sfx('scrape', { x: c.x, y: c.y, g: clamp(v / 300, 0.3, 1) }); puff(c.x + hx * c.len * 0.4, c.y + hy * c.len * 0.4, 12, 'rgba(110,90,60,.6)', 120, 8, 0.8); if (c === R.car) { c.shake = min(16, v / 25); if (v > 150) c.jar = v * 0.8; addText(c.x, c.y - 30, pick(['AGROUND!', 'That\'s the land, that!', 'Ye ran out o\' river!']), '#fff', 28); } }
         c.aground = 0.5; const k = max(0, 1 - 5 * dt); if (vn < 0) { c.vx = (c.vx - nx * vn) * k; c.vy = (c.vy - ny * vn) * k; if (c.speed > 0) c.speed *= k; } const deep = out + c.len * 0.3; if (deep > 0) { const s1 = min(deep, 60 * dt + deep * 6 * dt); c.x += nx * s1; c.y += ny * s1; } }
     } else if (c.aground > 0) { c.aground -= dt; if (c.aground <= 0) c.aground = 0; }
@@ -339,7 +342,8 @@ export function makeCraft(R) {
   function findSpots() {
     const out = [], P = R.PLACES, put = (k, x, y, a, o) => out.push([k, x, y, a, o]), wet = (x, y) => inRiver(x, y, -34);
     if (P.pier?.moor) { const m = P.pier.moor, ca = cos(m.a), sa = sin(m.a), px = P.pier.x - ca * 60, py = P.pier.y - sa * 60, at = (u, v) => [px + ca * u - sa * v, py + sa * u + ca * v]; for (const [k, l] of [['speedboat', [[350, -90], [400, -90], [600, 100]]], ['trawler', [[480, -125], [600, 104], [380, 150]]], ['currach', [[235, -84], [280, -90], [230, 120]]]]) { const q = l.map(([u, v]) => at(u, v)).find(([x, y]) => wet(x + ca * SPEC[k].len * 0.55, y + sa * SPEC[k].len * 0.55) && wet(x - ca * SPEC[k].len * 0.55, y - sa * SPEC[k].len * 0.55)); if (q) put(k, q[0], q[1], m.a); } }
-    if (!out.length) { const f = P.foyle || { x: -741, y: -2421 }, q = E.riverNear(f.x, f.y), a = atan2(q.y - f.y, q.x - f.x), n = { x: q.x, y: q.y }; let d = 0; while (d < 6000 && !inRiver(f.x + cos(a) * d, f.y + sin(a) * d, -30)) d += 10; const ex = f.x + cos(a) * d, ey = f.y + sin(a) * d, along = a + PI / 2; let u = 0; for (const [k, l, o] of [['currach', 110, 30], ['speedboat', 130, 38], ['trawler', 190, 62]]) { let x = ex + cos(along) * u, y = ey + sin(along) * u, g = 0; const inn = (x, y) => [-1, 0, 1].every(s => inRiver(x + cos(along) * s * l * 0.4, y + sin(along) * s * l * 0.4, -o)); while (!inn(x, y) && g++ < 60) { x += cos(a) * 6; y += sin(a) * 6; } put(k, x, y, along); u += l; } }
+    if (E.WATER) for (const [k, id, l] of [['currach', 'bridge', 130], ['speedboat', 'porthall', 150], ['currach', 'bready', 130]]) { const p = P[id]; if (!p) continue; let b = null, bd = 1e9; for (let r = 60; r < 9000 && !b; r += 60) for (let i = 0; i < 48; i++) { const A = i / 48 * 6.283, x = p.x + cos(A) * r, y = p.y + sin(A) * r, d = E.WATER.dist(x, y); if (d < -46 && d > -110 && d < bd && !E.BRIDGES.onDeck(x, y)) { b = [x, y]; break; } } if (b) { const q = shore(b[0], b[1]); put(k, b[0], b[1], atan2(q.y - b[1], q.x - b[0]) + PI / 2); } }
+    if (!out.some(q => q[0] === 'trawler')) { const f = P.foyle || { x: -741, y: -2421 }, q = E.riverNear(f.x, f.y), a = atan2(q.y - f.y, q.x - f.x), n = { x: q.x, y: q.y }; let d = 0; while (d < 6000 && !inRiver(f.x + cos(a) * d, f.y + sin(a) * d, -30)) d += 10; const ex = f.x + cos(a) * d, ey = f.y + sin(a) * d, along = a + PI / 2; let u = 0; for (const [k, l, o] of [['currach', 110, 30], ['speedboat', 130, 38], ['trawler', 190, 62]]) { let x = ex + cos(along) * u, y = ey + sin(along) * u, g = 0; const inn = (x, y) => [-1, 0, 1].every(s => inRiver(x + cos(along) * s * l * 0.4, y + sin(along) * s * l * 0.4, -o)); while (!inn(x, y) && g++ < 60) { x += cos(a) * 6; y += sin(a) * 6; } put(k, x, y, along); u += l; } }
     const st = P.airstrip?.strip; if (st) { const ca = cos(st.a), sa = sin(st.a), at = (u, v) => [st.x + ca * u - sa * v, st.y + sa * u + ca * v]; put('duster', ...at(40, 0), st.a); put('gyro', ...at(70, min(st.w * 0.36, 115)), st.a); } else { const f = field(); if (f) { put('duster', f.x, f.y, f.a); put('gyro', f.x + cos(f.a) * 90 - sin(f.a) * 140, f.y + sin(f.a) * 90 + cos(f.a) * 140, f.a); } }
     for (const [k, p, dx, dy] of [['ambulance', 'health', 6, 4], ['scooter', 'chapel', -8, 5], ['scooter', 'health', -10, 0], ['trolley', 'chipper', 10, 6], ['trolley', 'bingo', -10, 8], ['lorry', 'west', 20, 10]]) { const q = P[p] && R.kerb(P[p].x / S + dx, P[p].y / S + dy, k === 'lorry' ? 27 : 20); if (q) put(k, q.x, q.y, q.a); }
     return out;
