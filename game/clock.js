@@ -49,9 +49,9 @@ export function makeClock(R) {
   function start(c) { clock.h = c.h; turn(c.wx, true); clock.wet = c.wet; tell(); }
 
   function reset() {
-    const s = R.slot('clock', DEF), given = /[?&]cond=/.test(location.search);
+    const s = R.slot('clock', DEF), given = /[?&]cond=/.test(location.search); clock.day = s.day;
     if (picked) { start(CONDS[picked]); carried = false; }   // (what was asked for on the title)
-    else if (s.h === null || given && !played) { start(E.cond); carried = false; } else { carried = true; clock.h = s.h % 24; clock.day = s.day; turn(s.weather, true); clock.wet = s.wet; left = s.left; tell(); }
+    else if (s.h === null || given && !played) { start(E.cond); carried = false; } else { carried = true; clock.h = s.h % 24; turn(s.weather, true); clock.wet = s.wet; left = s.left; tell(); }
     picked = null; told = 0;
   }
   function update(dt) {
