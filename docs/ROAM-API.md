@@ -64,6 +64,9 @@ Everybody else's files: leave alone, or make the smallest possible edit and say 
 - world: `ambulanceTo(ped)`, event `brawl(x, y)`; `crowd` peds have `p.gang` 'stj' or 'carr'.
 - craft: `dent(c, x, y, force)`, boats `c.boat`, aircraft `c.air`, `c.alt` height above the ground, `R.craft.spawn(kind, x, y, a)`.
 - places: adds to `R.PLACES`: pier, airstrip, pitch, mart, quarry, plus any more it builds; exports `RAMPS` [{ x, y, a, w, l, h }] that craft makes drivable (cars take off) and activities uses for stunt jumps.
+  - `RAMPS`: `{ x, y, a, l, w, h, kind }`, x, y the middle, `a` the way you drive up, `h` the height at the far end over the slope of the ground (0 at the near one). They aren't in `groundH`: use `topAt`. `topAt` is null for the church and the school (no roof heights noted).
+  - In `R.PLACES` besides the usual: `pier.end`, `pier.moor` (free water alongside), `airstrip.strip { x, y, a, l, w }`; all of ours have `.site`.
+  - Buildings of ours: `prop` (a wall, a bench...), `low` (can be seen over), `top` and `base` heights, `extra` (an infill house). Go through `nearBlds(buildings, x, y)` from places.js instead of the whole list in anything run every frame. `LOOSE`, `knock(l, vx, vy)`: bins, crates and the like. `?places=0` leaves it all out.
 
 ## Tone and rules
 Warm, daft Donegal comedy, a St Johnston pensioner on a crime spree. Nobody dies: people get flattened, huff and get up. No blood on children, and no children in this game at all. Weapons are daft (hurl, spud gun, slurry gun...), nothing that's a real gun. Everybody and every business is made up. No real brands. No swearing beyond "eejit". No sectarian or political jokes, nothing about real gangs or the Troubles.

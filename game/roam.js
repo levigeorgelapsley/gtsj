@@ -9,7 +9,7 @@ import { makeStory } from './story.js';
 import { makeRoamHUD } from './roamhud.js';
 import { makeRoamMenu } from './rmenu.js';
 // each of these adds one thing to the world: see docs/ROAM-API.md for what it can hook into
-import { makePlaces } from './places.js';
+import { makePlaces, nearBlds } from './places.js';
 import { makeClock } from './clock.js';
 import { makeMoves } from './moves.js';
 import { makeCombat } from './combat.js';
@@ -247,7 +247,7 @@ export function makeRoam(E) {
   // move somebody, going round what's solid
   function step(p, dx, dy, r) {
     p.x += dx; p.y += dy;
-    for (const b of E.buildings) {
+    for (const b of nearBlds(E.buildings, p.x, p.y)) {
       const X = p.x - b.x, Y = p.y - b.y; if (Math.abs(X) > 330 || Math.abs(Y) > 330) continue; pushOut(p, b.x, b.y, b.w / 2, b.h / 2, b.a, r);
     }
     for (const t of E.trees) { const X = p.x - t.x, Y = p.y - t.y; if (Math.abs(X) > 40 || Math.abs(Y) > 40) continue; const d = Math.hypot(X, Y) || 1, m = t.r * 0.22 + r; if (d < m) { p.x = t.x + X / d * m; p.y = t.y + Y / d * m; } }
@@ -459,7 +459,7 @@ export function makeRoam(E) {
     const px = me.x, py = me.y, gy = groundH(px, py) + (me.z || 0) * 0.6; if (!cam.init) { cam.init = true; cam.gx = px; cam.gy = gy; cam.gz = py; cam.d = 86; }
     const k = Math.min(1, dt * 14); cam.gx += (px - cam.gx) * k; cam.gz += (py - cam.gz) * k; cam.gy += (gy - cam.gy) * Math.min(1, dt * 9);
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); const D0 = cam.want.d; let d = D0; const side = cam.side = (cam.side ?? 9) + (cam.want.side - (cam.side ?? 9)) * Math.min(1, dt * 10); cam.fov = (cam.fov ?? 62) + (cam.want.fov - (cam.fov ?? 62)) * Math.min(1, dt * 10);
-    for (let q = 14; q <= D0; q += 8) { const x = cam.gx - cy * cp * q, y = cam.gz - sy * cp * q; if (inBuilding(x, y, 7)) { d = Math.max(12, q - 10); break; } }
+    for (let q = 14; q <= D0; q += 8) { const x = cam.gx - cy * cp * q, y = cam.gz - sy * cp * q; if (inBuilding(x, y, 7, true)) { d = Math.max(12, q - 10); break; } }
     cam.d += (d - cam.d) * Math.min(1, dt * (d < cam.d ? 18 : 4)); const X = cam.gx - cy * cp * cam.d - sy * side, Z = cam.gz - sy * cp * cam.d + cy * side, Y = Math.max(cam.gy + 31 + sp * cam.d, groundH(X, Z) + 9);
     v.cam.position.set(X, Y, Z); v.cam.lookAt(cam.gx + cy * 60 - sy * side, cam.gy + 31 - sp * 40, cam.gz + sy * 60 + cy * side); lens(v, cam.fov); E.skyFollow(v.cam); E.placeSun(px + cy * 250, py + sy * 250, 950); cam.x = X; cam.y = Z; return true;
   }
