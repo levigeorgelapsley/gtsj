@@ -28,7 +28,7 @@ export const NAMES = {
   pets: ['shop', ['THE DAMP SPANIEL', 'WHO\'S A GOOD BOY']],
   misc: ['shop', ['THIS THAT & THE OTHER', 'CLOSING DOWN SINCE 1987', 'WIRES & CHARGERS', 'THE BACK ROOM', 'ASK INSIDE', 'IT FELL OFF A LORRY', 'NO REFUNDS', 'YER MAN\'S PLACE']],
   post: ['po', ['POST OFFICE']], library: ['public', ['LIBRARY']], town: ['public', ['THE COUNTY HOUSE', 'COUNCIL OFFICES']], court: ['public', ['COURTHOUSE']], hall: ['public', ['COMMUNITY HALL', 'THE DRAUGHTY HALL', 'PARISH HALL', 'THE BADMINTON HALL']],
-  clinic: ['hospital', ['HEALTH CENTRE', 'THE CLINIC']], hospital: ['hospital', ['COMMUNITY HOSPITAL']], police: ['police', ['POLICE STATION']], garda: ['garda', ['GARDA STATION']], fire: ['fire', ['FIRE STATION']], stage: ['public', ['THE PICTURE HOUSE', 'THE WEE THEATRE']], sport: ['public', ['LEISURE CENTRE', 'THE SPORTS HALL']], bus: ['public', ['BUS STATION']], hotel: ['pub', ['THE GRAND-ISH HOTEL', 'THE DAMP SHEETS INN']],
+  tech: ['public', ['THE TECH']], clinic: ['hospital', ['HEALTH CENTRE', 'THE CLINIC']], hospital: ['hospital', ['COMMUNITY HOSPITAL']], police: ['police', ['POLICE STATION']], garda: ['garda', ['GARDA STATION']], fire: ['fire', ['FIRE STATION']], stage: ['public', ['THE PICTURE HOUSE', 'THE WEE THEATRE']], sport: ['public', ['LEISURE CENTRE', 'THE SPORTS HALL']], bus: ['public', ['BUS STATION']], hotel: ['pub', ['THE GRAND-ISH HOTEL', 'THE DAMP SHEETS INN']],
 };
 // the city has far more of everything: these are used up first there, and only there
 export const CITY_NAMES = {
@@ -54,11 +54,12 @@ export const LK_NAMES = {
   office: ['SHRUG & PARTNERS', 'THE UPPER FLOOR (LIFT BROKE)', 'HUMPHREY, HUMPHREY & SON', 'ASK BRENDA', 'THE LONG LUNCH LTD', 'FILED UNDER F', 'COME BACK MONDAY', 'SOMEBODY ELSE\'S JOB'],
   home: ['THE GOOD ROOM', 'COUCH & RECOVER', 'RUGS, NO DRUGS'], gift: ['A WEE MINDING', 'CANDLES & CRYING'], fuel: ['THE STEEP PUMP', 'FUMES & FABLES'],
   misc: ['THE LAST SHOP ON THE LEFT', 'BITS FOR THINGS', 'MIND THE STEP', 'WHATEVER YE\'RE HAVIN\'', 'THE BARGAIN BUNKER', 'SALE ENDS NEVER'],
+  hospital: ['THE SWILLY GENERAL'], tech: ['THE BIG TECH'],
   hotel: ['THE FOUR-ISH STARS HOTEL', 'THE COLD SHOWER ARMS', 'THE WEDDING FACTORY'],
 };
 export const KIND_OF = [
   [/amenity=(pub|bar|nightclub|biergarten)/, 'pub'], [/amenity=(fast_food|restaurant)/, 'chips'], [/amenity=cafe|shop=(ice_cream|coffee)/, 'cafe'], [/amenity=fuel|shop=fuel/, 'fuel'], [/amenity=post_office/, 'post'],
-  [/amenity=(bank|bureau_de_change)|shop=money_lender/, 'bank'], [/amenity=pharmacy|shop=(chemist|medical_supply)/, 'chemist'], [/amenity=dentist/, 'teeth'], [/amenity=(clinic|doctors)/, 'clinic'], [/amenity=hospital/, 'hospital'],
+  [/amenity=(bank|bureau_de_change)|shop=money_lender/, 'bank'], [/amenity=pharmacy|shop=(chemist|medical_supply)/, 'chemist'], [/amenity=dentist/, 'teeth'], [/amenity=(clinic|doctors)/, 'clinic'], [/amenity=hospital/, 'hospital'], [/amenity=tech$/, 'tech'],
   [/amenity=library/, 'library'], [/amenity=townhall/, 'town'], [/amenity=courthouse/, 'court'], [/amenity=community_centre/, 'hall'], [/amenity=police/, 'police'], [/amenity=fire_station/, 'fire'], [/amenity=(cinema|theatre)/, 'stage'], [/amenity=bus_station/, 'bus'], [/amenity=(car_wash|taxi)/, 'car'], [/amenity=(casino|gambling)|leisure=amusement/, 'fun'], [/leisure=(sports_centre|fitness)/, 'sport'], [/tourism=(hotel|guest_house|hostel)/, 'hotel'],
   [/shop=(supermarket|frozen_food)/, 'super'], [/shop=(bookmaker|lottery)/, 'bookies'], [/shop=(hairdresser|beauty|tattoo|cosmetics|massage)/, 'hair'], [/shop=(clothes|tailor|fashion|baby_goods|boutique)/, 'clothes'], [/shop=(shoes|sports|outdoor|hunting|fishing)/, 'shoes'], [/shop=charity/, 'charity'], [/shop=(optician|hearing)/, 'eyes'], [/shop=(doityourself|paint|hardware|trade|tiles|garden_centre|agrarian)/, 'hard'],
   [/shop=(furniture|interior|bathroom|bed|carpet|kitchen|curtain|electr|appliance|catalogue)/, 'home'], [/shop=(gift|florist|toys|books|stationery|frame|craft|art)/, 'gift'], [/shop=jewel/, 'jewel'], [/shop=(butcher|bakery|deli|greengrocer|seafood)/, 'butcher'], [/shop=(car|car_repair|car_parts|tyres|motorcycle|bicycle)( |$)/, 'car'], [/shop=(laundry|dry_cleaning)/, 'laundry'], [/shop=(pet|pet_grooming)/, 'pets'], [/shop=(convenience|alcohol|newsagent|variety_store|general|kiosk|department)/, 'shop'], [/shop=/, 'misc'], [/office=/, 'office'],

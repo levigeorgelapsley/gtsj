@@ -83,6 +83,8 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
     // the building's own frame: u along the front, y up from the floor, o out from the front wall (inside is negative)
     const P = (u, y, o) => [ox + tx * u + nx * o, base + y, oz + tz * u + nz * o], Nn = (u, y, o) => [tx * u + nx * o, y, tz * u + nz * o];
     const F = Nn(0, 0, 1), K = Nn(0, 0, -1), Lft = Nn(-1, 0, 0), Rgt = Nn(1, 0, 0);
+    // on Letterkenny's hills (map=west), where the ground falls away under a house by two metres or more: no black foot as high as a wall, but the wall itself going down, and windows in it where there's a storey's worth
+    const deep = ox < -53120 && lo < -15; const cellar = (list, a, z, at) => { if (!deep) return list; const cnt = Math.max(1, Math.floor((z - a) / 44)); for (let lv = 1; lv < 6; lv++) for (let j = 0; j < cnt; j++) { const c = a + (z - a) * (j + 0.5) / cnt, y = 11 - lv * 34; if ([c - 9, c + 9].every(s => { const q = at(s); return groundH(q[0], q[2]) - base < y - 4; })) list.push({ s0: c - 8.5, s1: c + 8.5, y0: y, y1: y + 18, cell: 2 }); } return list; };
     // a box; s: size of one texture repeat (0 = untextured)
     const box = (bt, u0, u1, y0, y1, o0, o1, c, s = 0) => {
       const w = u1 - u0, d = o1 - o0, hh = y1 - y0;
@@ -95,10 +97,10 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
     // Vertex colours shade it darker at the foot and under the eaves.
     const wall = (bt, at, n, side, s0, s1, y0, y1, holes, c, plinth, scale) => {
       const S = new Set([s0, s1]), Y = new Set([y0, y1]);
-      for (const y of [3, 9, 24, y1 - 9]) if (y > y0 && y < y1) Y.add(y);
+      for (const y of [...deep ? [lo + 4, lo + 14] : [3, 9, 24], y1 - 9]) if (y > y0 && y < y1) Y.add(y);
       for (const q of holes) { S.add(q.s0); S.add(q.s1); Y.add(q.y0); Y.add(q.y1); }
       const ss = [...S].sort((a, e) => a - e), yy = [...Y].sort((a, e) => a - e);
-      const sh = y => y < 3 ? 0.62 : y < 9 ? 0.8 : y < 24 ? 0.93 : y > y1 - 1 ? 0.66 : 1;
+      const sh = y => deep ? y < lo + 3 ? 0.6 : y < lo + 13 ? 0.76 : y > y1 - 1 ? 0.66 : y < 0 ? 0.94 : 1 : y < 3 ? 0.62 : y < 9 ? 0.8 : y < 24 ? 0.93 : y > y1 - 1 ? 0.66 : 1;
       for (let j = 0; j + 1 < yy.length; j++) {
         const a = yy[j], e = yy[j + 1], bc = plinth && e <= 9.01 ? plinth : c, c0 = mul(bc, sh(a)), c1 = mul(bc, sh(e)); let run = null;
         const put = (r0, r1) => bt.quad(at(r0, a, 0), at(r1, a, 0), at(r1, e, 0), at(r0, e, 0), n, [[r0 / scale, a / scale], [r1 / scale, a / scale], [r1 / scale, e / scale], [r0 / scale, e / scale]], c0, c0, c1, c1);
@@ -172,7 +174,7 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
     const doors = []; let wall0 = WHITE;
     for (let k = 0; k < n; k++) {
       const u0 = L * k / n, u1 = L * (k + 1) / n, w = u1 - u0, mid = (u0 + u1) / 2, hk = j => h(j + k * 11 + 20), of = (a, j) => a[Math.floor(hk(j) * a.length) % a.length];
-      const wc = stone ? col('#c8c4ba') : b.paint ? col(b.paint) : !two && !bung ? col('#f0eee6') : of(WALL, 1), pl = stone ? null : of(PLINTH, 2), dc = of(DOOR, 3), shopU = shop && k === 0, sash = terr || stone;
+      const wc = stone ? col('#c8c4ba') : b.paint ? col(b.paint) : !two && !bung ? col('#f0eee6') : of(WALL, 1), pl = stone || deep ? null : of(PLINTH, 2), dc = of(DOOR, 3), shopU = shop && k === 0, sash = terr || stone;
       const holes = [], ww = two ? (sash ? 14 : 21) : bung ? 31 : 13, wh = two ? (sash ? 23 : 18) : bung ? 19 : 15, dw = 13.5;
       const cell = j => sash ? of([0, 1, 6, 0], j) : ww > 25 ? 3 : 2, doorAt = shopU || w > 74 ? mid : u0 + w * 0.27;
       // a row of windows, evenly spaced, leaving room for the door on the ground floor
@@ -200,12 +202,12 @@ export function* housesInTurn({ THREE, list, groundH, hash, tex, scene, signW = 
         if (b.plain && b.label && k === 0) { const s = Math.min(w - 6, 24 + b.label.length * 4.4, 84); box(B.trim, doorAt - s / 2 - 1.5, doorAt + s / 2 + 1.5, 35.4, 43.4, 0, 1.2, mul(col(b.wall), 0.8)); signs.push({ label: b.label, p: P(doorAt, 39.4, 1.5), w: s, h: 7, n: F, bg: b.wall }); }
       }
       for (let lv = 1; lv < lv1; lv++) row(10 + lv * 34, false); doors.push(doorAt); if (!k) wall0 = wc;
-      front(wt, u0, u1, lo, hw, holes, wc, shopU ? null : pl, ws);
+      front(wt, u0, u1, lo, hw, cellar(holes, u0, u1, u => P(u, 0, 5)), wc, shopU ? null : pl, ws);
       const bh = []; if (D === depth) for (const f of dress && w > 170 ? Array.from({ length: Math.floor(w / 58) }, (_, i, a) => (i + 0.5) / Math.floor(w / 58)) : [0.28, 0.72]) for (let lv = 0; lv < lv1; lv++) bh.push({ s0: u0 + w * f - 8, s1: u0 + w * f + 8, y0: 12 + lv * 34, y1: 29 + lv * 34, cell: 2 });
-      backW(wt, o0, u0, u1, lo, hw, bh, wc, pl, ws);
+      backW(wt, o0, u0, u1, lo, hw, cellar(bh, u0, u1, u => P(u, 0, o0 - 5)), wc, pl, ws); const cel = (g, u) => deep ? cellar([...g], o0, 0, o => P(u, 0, o)) : g;
       const wide = dress && flat, gn = Math.floor(depth / (wide ? 44 : 62)), gh = wide ? 11 : 8, gw = depth > 100 ? Array.from({ length: gn * lv1 }, (_, i) => { const c = o0 * ((i % gn) + 0.5) / gn, y = 12 + Math.floor(i / gn) * 34; return { s0: c - gh, s1: c + gh, y0: y, y1: y + 18, cell: 2 }; }) : depth > 50 && hk(8) < 0.5 ? [{ s0: o0 / 2 - 7, s1: o0 / 2 + 7, y0: two ? 46 : 12, y1: two ? 62 : 27, cell: 2 }] : [];
-      if (k === 0) { sideW(wt, u0, -1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u0, -1, o0, 0, hw, rise, wc, ws); }
-      if (k === n - 1) { sideW(wt, u1, 1, o0, 0, lo, hw, gw, wc, pl, ws); if (!hip && !flat) gable(wt, u1, 1, o0, 0, hw, rise, wc, ws); }
+      if (k === 0) { sideW(wt, u0, -1, o0, 0, lo, hw, cel(gw, u0 - 5), wc, pl, ws); if (!hip && !flat) gable(wt, u0, -1, o0, 0, hw, rise, wc, ws); }
+      if (k === n - 1) { sideW(wt, u1, 1, o0, 0, lo, hw, cel(gw, u1 + 5), wc, pl, ws); if (!hip && !flat) gable(wt, u1, 1, o0, 0, hw, rise, wc, ws); }
       if (flat) { box(B.trim, u0 - 2, u1 + 2, hw, hw + 5, o0 - 2, 2, mul(wc, 0.82)); box(B.trim, u0, u1, hw + 5, hw + 5.2, o0, 0, col('#77787a')); if (dress) dress.block({ B, box, h, hk, L, D, lo, hw, o0, u0, u1, w, doorAt, wc, lv1, shopU }); continue; }
       const rc = b.slate ? col(b.slate) : hip ? col('#8a7a70') : mul(sl, 0.92 + hk(9) * 0.16), rm = roof(u0, u1, o0, 0, hw, rise, rc, hip, [k === 0, k === n - 1]);
       if (dress) dress.unit({ B, b, P, Nn, box, hk, L, D, lo, F, Lft, Rgt, UP, depth, rise, hw, two, terr, bung, stone, shopU, sash, hip, flat, u0, u1, k, n, w, mid, doorAt, holes, wc, dc, rc, yard });
