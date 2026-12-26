@@ -2,11 +2,12 @@
 //   1. put the raw data in tools/_osm/ (not committed): bld.json roads.json water.json land.json things.json (Overpass, bbox
 //      54.82,-7.56,54.985,-7.38, "out geom tags": way["building"], way["highway"], water, land use, and everything else of interest)
 //      and N54W008.tif (Copernicus GLO-30, see tools/bake_dem.py for where from)
+//      and the same five in tools/_osm/city/ for Derry (bbox 54.955,-7.42,55.055,-7.23), and in tools/_osm/gap/ for the corner between them (54.930,-7.385,54.958,-7.335), with N55W008.tif: latitude 55 goes through the middle of the city
 //   2. perl tools/bake-recv.pl OUTDIR   (this page can't write to disk, so it posts what it makes to that, on port 8301)
 //   3. open tools/bake-map.html on any local web server; foyle.js, log.txt and the check pictures land in OUTDIR
 // Map data © OpenStreetMap contributors (ODbL). Heights: Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018.
 import * as OLD from '../maps/donegal.js';
-import { NAMES, KIND_OF } from './bake-names.js';
+import { NAMES, CITY_NAMES, KIND_OF } from './bake-names.js';
 
 const out = [], log = (...a) => { const s = a.map(v => typeof v === 'string' ? v : JSON.stringify(v)).join(' '); out.push(s); document.getElementById('log').textContent += s + '\n'; };
 const post = (n, b) => fetch('http://127.0.0.1:8301/' + n, { method: 'POST', body: b, mode: 'no-cors' });
@@ -15,11 +16,11 @@ const { hypot, abs, min, max, round, floor, ceil, PI } = Math, clamp = (v, a, b)
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); };
 
 // ------------------------------------------------------------ what's in and what's out
-// The heights cover the whole rectangle; roads and houses stop at LIMIT: all of the Donegal side, and on the other bank a strip along the A5
-const LIMIT = [[-7260, -4860], [4060, -4860], [4060, 700], [3000, 2300], [2600, 6900], [1950, 8300], [1750, 10200], [900, 11250], [620, 12200], [-250, 13180], [-7260, 13180]];
+// The heights cover the whole rectangle; roads and houses stop at LIMIT: all of the Donegal side, and on the other bank a strip along the A5. Derry: the middle of the city, both sides of the river, and the roads in to it from Killea, Carrigans and Newbuildings
+const LIMIT = [[-7260, -4860], [2900, -4860], [2900, -5500], [4500, -6250], [6000, -6650], [6100, -7300], [7000, -7600], [8400, -7600], [9300, -7100], [9350, -5000], [8700, -4700], [7400, -3700], [6300, -1700], [5900, -1200], [5000, 700], [4060, 700], [3000, 2300], [2600, 6900], [1950, 8300], [1750, 10200], [900, 11250], [620, 12200], [-250, 13180], [-7260, 13180]];
 // Strabane: only what's round the bridges and the middle of the town. In these two the estates go, the main roads and the houses along them stay
 const THIN = [[[-1040, 13300], [-1250, 12930], [-1560, 12690], [-2100, 12420], [-2500, 13300]], [[-820, 12600], [-700, 12050], [-880, 11600], [-640, 10900], [-200, 10500], [1000, 10900], [900, 12600], [-100, 13300], [-760, 13300]]];
-const BOX = { x0: -7850, y0: -5475, x1: 4650, y1: 13775, step: 25 };
+const BOX = { x0: -7850, y0: -8275, x1: 10150, y1: 13775, step: 25 };
 const GAME_HW = [85, 72, 60, 46, 32, 26], DRIVE_HW = 18;   // half widths the game draws the classes at, game units (index.html's SIDE_HW), and a private lane's
 const F = { START: 1, END: 2, PRI0: 4, PRI1: 8, PRIVATE: 16, TRUNK: 32, BRIDGE: 64, ONEWAY: 128, LIT: 256, TOWN: 512, ROUND: 1024, ROUGH: 2048, NORTH: 4096 };
 
@@ -58,7 +59,9 @@ async function tiff(url) {   // a tiled, deflated, floating point GeoTIFF
 
 async function bake() {
 const J = async n => (await (await fetch('_osm/' + n + '.json')).json()).elements;
-const [BLD, HWY, WAT, LND, THG] = await Promise.all(['bld', 'roads', 'water', 'land', 'things'].map(J));
+// the city's data goes after the valley's, so that everything in the valley comes out as it was. A big building drawn as a relation counts by its outer walls
+const whole = e => e.type !== 'relation' ? [e] : (e.members || []).filter(m => m.role === 'outer' && m.geometry && m.geometry.length > 3 && m.geometry[0].lat === m.geometry.at(-1).lat && m.geometry[0].lon === m.geometry.at(-1).lon).map((m, i) => ({ type: 'way', id: e.id * 10 + i, tags: e.tags, geometry: m.geometry }));
+const CITY = new Set(), [BLD, HWY, WAT, LND, THG] = await Promise.all(['bld', 'roads', 'water', 'land', 'things'].map(async n => { const a = await J(n), had = new Set(a.map(e => e.type + e.id)), b = [...await J('city/' + n), ...await J('gap/' + n)].filter(e => { const k = e.type + e.id; return !had.has(k) && had.add(k); }).flatMap(whole); for (const e of b) CITY.add(e); return [...a, ...b]; }));
 log('raw: buildings', BLD.length, 'highways', HWY.length, 'water', WAT.length, 'land', LND.length, 'things', THG.length);
 
 // ------------------------------------------------------------ the circuit: kept exactly as it was
@@ -118,7 +121,8 @@ for (const r of roads) { r.hw = (r.fl & F.PRIVATE ? DRIVE_HW : GAME_HW[r.code]) 
   for (let k = 0; k < 9; k++) { const f = reach(false), b = reach(true); let c = 0; for (const r of roads) if (r.fl & ONE && !(f[r.a] && b[r.b])) { r.fl &= ~ONE; c++; } if (!c) break; log('one-way roads opened up (they led nowhere)', c); } }
 
 // ------------------------------------------------------------ heights: the tile, with the houses and trees taken out
-const D = await tiff('_osm/N54W008.tif'), rc = (x, y) => [(D.lat0 - (54.94 - y / KY)) / D.dy, ((x / KX - 7.445) - D.lon0) / D.dx];
+const D = await tiff('_osm/N54W008.tif'); { const n = await tiff('_osm/city/N55W008.tif'); if (n.W !== D.W || abs(n.lat0 - n.H * n.dy - D.lat0) > n.dy / 9 || abs(n.lon0 - D.lon0) > n.dx / 9) throw Error('the two height tiles do not meet'); const A = new Float32Array(D.W * (n.H + D.H)); A.set(n.A); A.set(D.A, n.A.length); D.A = A; D.H += n.H; D.lat0 = n.lat0; }
+const rc = (x, y) => [(D.lat0 - (54.94 - y / KY)) / D.dy, ((x / KX - 7.445) - D.lon0) / D.dx];
 const [r0, c0] = rc(BOX.x0, BOX.y0).map(v => floor(v) - 8), [r1, c1] = rc(BOX.x1, BOX.y1).map(v => ceil(v) + 8), CW = c1 - c0, CH = r1 - r0, crop = new Float32Array(CW * CH); for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) crop[j * CW + i] = D.A[min(D.H - 1, r0 + j) * D.W + c0 + i];
 const filt = (A, f) => { const o = new Float32Array(A.length); for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { let v = null; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = A[clamp(j + a, 0, CH - 1) * CW + clamp(i + b, 0, CW - 1)]; v = v === null ? q : f(v, q); } o[j * CW + i] = v; } return o; };
 const blur = A => { const o = new Float32Array(A.length); for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { let v = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) v += A[clamp(j + a, 0, CH - 1) * CW + clamp(i + b, 0, CW - 1)] * (2 - abs(a)) * (2 - abs(b)) / 16; o[j * CW + i] = v; } return o; };
@@ -209,7 +213,7 @@ for (const e of BLD) { const t = e.tags, b = t.building; let g = geo(e); if (g.l
   else if (b === 'ruins' || t.historic === 'ruins' || t.ruins === 'yes') kind = 'ruin'; else if (b === 'greenhouse') kind = 'glass'; else if (/tank|digester/.test(b + (t.man_made || ''))) kind = 'tank'; else if (/silo/.test(b + (t.man_made || ''))) kind = 'silo';
   else if (/industrial|warehouse|works/.test(b + (t.man_made || '')) || A > 260 && inAny(...c, works)) kind = 'factory'; else if (b === 'apartments') kind = 'flats'; else if (/farm_aux|shed|garage|barn|livestock|hut|cowshed|stable/.test(b)) kind = 'shed'; else if (/civic|public|hospital/.test(b) || /townhall|library|hospital|clinic|community_centre|courthouse|police|fire_station|theatre|cinema/.test(t.amenity || '')) kind = 'public';
   else if (/retail|commercial|office|kiosk|supermarket/.test(b)) kind = 'shop'; else if (b === 'yes' && (A > 330 || A < 38 || farm && A > 120)) kind = 'shed';
-  blds.push({ id: e.id, c, A, R, kind, t, lv: clamp(round(+t['building:levels'] || 0), 0, 6), roof: ROOF[t['roof:shape']] ?? -1, wall: hex(t['building:colour']), rcol: hex(t['roof:colour'] ), label: '', farm }); }
+  blds.push({ id: e.id, c, A, R, kind, t, lv: clamp(round(+t['building:levels'] || 0), 0, 6), roof: ROOF[t['roof:shape']] ?? -1, wall: hex(t['building:colour']), rcol: hex(t['roof:colour'] ), label: '', farm, city: CITY.has(e) }); }
 { const nr = (x, y) => { let b = 1e9; for (const s of RI.at(x, y, 40)) if (s.r.code <= 3) b = min(b, segNear(x, y, s.a, s.b).d); return b; }; const n0 = blds.length; blds = blds.filter(b => !thin(...b.c) || [...RI.at(...b.c)].some(s => s.r.code <= 2 && segNear(...b.c, s.a, s.b).d < 40) || (b.kind === "church" || b.kind === "school") && nr(...b.c) < 90); drop.thin = n0 - blds.length; for (const b of blds) if (b.kind === "shed" && b.t.building === "yes" && b.A > 330 && !b.farm && nr(...b.c) < 45 && (inAny(...b.c, shops) || hypot(b.c[0] + 2300, b.c[1] - 11890) < 220 || hypot(b.c[0] + 1180, b.c[1] - 12520) < 330)) b.kind = "shop"; for (const b of blds) if (b.kind === 'shed' && b.t.building === 'yes' && b.A > 330 && !b.farm && b.R[0].h < 14 && b.R[0].w > 1.8 * b.R[0].h && nr(...b.c) < 60) { b.kind = ''; b.lv = 2; }
   const c = blds.reduce((a, b) => hypot(b.c[0] + 2150, b.c[1] - 11821) < hypot(a.c[0] + 2150, a.c[1] - 11821) ? b : a); c.kind = "public"; c.label = "THE OLD COURTHOUSE"; c.court = true; }
 log('buildings kept', blds.length, 'left out', drop, 'pieces', blds.reduce((a, b) => a + b.R.length, 0), 'kinds', count(blds.map(b => b.kind || 'house')));
@@ -217,7 +221,7 @@ const BI = new Index(); blds.forEach(b => BI.add(b.c[0], b.c[1], b.c[0], b.c[1],
 // shops, pubs and the rest: the building it's on gets a made-up front (see bake-names.js). Real trade names are never copied out
 const turn = {}, front = t => { let k = null; for (const [re, f] of KIND_OF) if (re.test(['shop', 'amenity', 'office', 'leisure', 'tourism', 'healthcare', 'emergency'].filter(q => t[q]).map(q => q + '=' + t[q]).join(' '))) { k = f; break; } return k; };
 const inB = (x, y, b) => b.R.some(r => { const dx = x - r.x, dy = y - r.y, c = Math.cos(r.a), s = Math.sin(r.a); return abs(dx * c + dy * s) < r.w / 2 + 0.5 && abs(-dx * s + dy * c) < r.h / 2 + 0.5; }); let homeless = 0, fronts = 0;
-const give = (b, k) => { const [kind, list] = NAMES[k], n = turn[k] = (turn[k] ?? -1) + 1; b.kind = kind; b.label = list[n % list.length]; fronts++; };
+const give = (b, k) => { const city = b.city, [kind, own] = NAMES[k], list = city ? [...(CITY_NAMES[k] || []), ...own] : own, tk = city ? 'city ' + k : k, n = turn[tk] = (turn[tk] ?? -1) + 1; b.kind = kind; b.label = list[n % list.length]; fronts++; };
 const old = OLD.OSM_BUILDINGS.filter(b => b[6]); for (const o of old) if (/POST OFFICE/.test(o[6])) { const b = [...BI.at(o[0], o[1], 40)].sort((p, q) => hypot(p.c[0] - o[0], p.c[1] - o[1]) - hypot(q.c[0] - o[0], q.c[1] - o[1]))[0]; if (b) { b.kind = 'po'; b.label = o[6]; } }
 // (Lifford's old courthouse has no tag of its own: it's the big one on the Diamond, by the county house)
 for (const b of blds) { if (b.label) continue; const n = (b.t.name || '').toUpperCase(); if (b.kind === 'church') b.label = b.R.some(r => r.w > 9) ? /CHURCH|CHAPEL/.test(n) && n.length < 40 ? n : b.t.denomination === 'roman_catholic' ? 'CHAPEL' : 'CHURCH' : ''; else if (b.kind === 'school') b.label = b.A > 250 ? 'SCHOOL' : ''; else { const k = front(b.t); if (k) give(b, k); } }
@@ -252,7 +256,7 @@ const REFS = roads.filter(r => r.code <= 1), at2 = (re1, re2) => { for (const p 
 const foyle = rivers.filter(r => r.name === 'Foyle'), xA40 = at2(/^R236/, /^A40/), xKil = at2(/^R237/, /^B193/); log('the roads change number at', xA40, xKil);
 const BORDER = [[2784, -5475], [2784, -5091], [2735, -3813], [2760, -3729], [2856, -3557], ...(xA40 ? [xA40] : []), [3368, -603]];
 { const L = WAT.filter(e => e.type === 'way' && e.tags.boundary && /Foyle|Finn/.test(e.tags.name || '')).map(geo); while (L.length) { const [x, y] = BORDER.at(-1); let b = null, bd = 60; for (const P of L) for (const rev of [0, 1]) { const p = rev ? P.at(-1) : P[0], d = hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = [P, rev]; } } if (!b) break; L.splice(L.indexOf(b[0]), 1); BORDER.push(...(b[1] ? b[0].slice().reverse() : b[0]).slice(1)); } log('border ends at', BORDER.at(-1).map(round), 'pieces not used', L.length); BORDER.splice(0, BORDER.length, ...rdp(BORDER, 4)); }
-const NORTHERN = [...BORDER, [9000, 14000], [9000, -5475]], north = (x, y) => inPoly(x, y, NORTHERN); for (const r of roads) if (north(...r.P[r.P.length >> 1])) r.fl |= F.NORTH;
+const NORTHERN = [...BORDER, [16000, 14000], [16000, -12000], [2784, -12000]], north = (x, y) => inPoly(x, y, NORTHERN); for (const r of roads) if (north(...r.P[r.P.length >> 1])) r.fl |= F.NORTH;
 
 // ------------------------------------------------------------ ground: 1 houses, 2 grass, 3 wood, 4 farmyard, 5 graveyard, 6 pitch, 7 car park (as the old map); new: 10 tilled, 11 scrub, 12 works, 13 quarry, 14 bog, 15 shops, 16 park or playground
 const LK = { residential: 1, grass: 2, meadow: 2, village_green: 2, religious: 2, recreation_ground: 2, grassland: 2, forest: 3, wood: 3, farmyard: 4, cemetery: 5, grave_yard: 5, pitch: 6, track: 6, parking: 7, farmland: 10, scrub: 11, heath: 11, industrial: 12, quarry: 13, brownfield: 13, construction: 13, wetland: 14, retail: 15, commercial: 15, park: 16, playground: 16, garden: 16 };
@@ -260,7 +264,7 @@ const land = []; const seenW = new Set(); for (const e of [...LND, ...THG]) { if
 land.sort((a, b) => abs(area(b.g)) - abs(area(a.g))); log('land', land.length, count(land.map(l => l.k)));
 
 // ------------------------------------------------------------ hedges, walls, fences, rows of trees, the old railway
-const LINE = t => t.railway && /abandoned|dismantled|razed|disused/.test(t.railway) ? 4 : t.barrier === 'hedge' ? 1 : /wall/.test(t.barrier || '') ? 0 : t.barrier === 'fence' ? 2 : t.natural === 'tree_row' ? 3 : -1, lines = [], seenL = new Set();
+const LINE = t => t.barrier === 'city_wall' || t.historic === 'citywalls' ? -1 : t.railway && /abandoned|dismantled|razed|disused/.test(t.railway) ? 4 : t.barrier === 'hedge' ? 1 : /wall/.test(t.barrier || '') ? 0 : t.barrier === 'fence' ? 2 : t.natural === 'tree_row' ? 3 : -1, lines = [], seenL = new Set();
 for (const e of [...THG, ...LND]) { if (e.type !== 'way' || seenL.has(e.id)) continue; const k = LINE(e.tags); if (k < 0) continue; seenL.add(e.id); let cur = []; const flush = () => { if (cur.length > 1 && len(cur) > 4) lines.push({ k, P: rdp(cur, k === 4 ? 1.5 : 0.7) }); cur = []; };
   if (k === 4) { for (const p of dense(geo(e), 15)) if (inside(...p)) cur.push(p); else flush(); flush(); continue; }
   const D = dense(geo(e), 5); D.forEach((p, i) => { if (!inside(...p) || wetAt(...p) > 0.5) { flush(); return; } let q = p; for (let n = 0; n < 4; n++) { const w = tooNear(...q, 1); if (!w) break; const a = D[max(0, i - 1)], b = D[min(D.length - 1, i + 1)], vx = w.s.b[0] - w.s.a[0], vy = w.s.b[1] - w.s.a[1], c = abs((b[0] - a[0]) * vx + (b[1] - a[1]) * vy) / (hypot(b[0] - a[0], b[1] - a[1]) * hypot(vx, vy) || 1); if (c < 0.7 || w.q.d < 0.5) { q = null; break; } q = [q[0] + (q[0] - w.q.x) / w.q.d * (w.by + 0.1), q[1] + (q[1] - w.q.y) / w.q.d * (w.by + 0.1)]; } if (!q || tooNear(...q, 1) || bldAt(...q, 0.2)) flush(); else cur.push(q); }); flush(); }
@@ -284,12 +288,12 @@ log('trees', trees.length, 'poles', poles.length, 'pylons', pylons.length, 'wire
 const PK = { path: 0, footway: 1, cycleway: 1, pedestrian: 2, steps: 3 }, paths = []; for (const e of HWY) { const k = PK[e.tags.highway]; if (k === undefined || e.tags.footway || e.tags.area === 'yes') continue; let c = []; const fl = () => { if (c.length > 1 && len(c) > 10) paths.push({ k, P: rdp(c, 1) }); c = []; }; for (const p of dense(geo(e), 10)) if (inside(...p) && !thin(...p)) c.push(p); else fl(); fl(); }
 
 // ------------------------------------------------------------ places
-const VR = { LIFFORD: 900, STRABANE: 1000, 'ST JOHNSTON': 430, CARRIGANS: 380, KILLEA: 420, BALLINDRAIT: 330, BALLYMAGORRY: 430, MAGHERAMASON: 430, BREADY: 300, ARTIGARVAN: 400 }, PT = { town: 0, village: 1, hamlet: 2, suburb: 3, neighbourhood: 3, locality: 4, isolated_dwelling: 4, farm: 4, islet: 5, island: 5 };
+const VR = { DERRY: 1500, LIFFORD: 900, STRABANE: 1000, 'ST JOHNSTON': 430, CARRIGANS: 380, KILLEA: 420, BALLINDRAIT: 330, BALLYMAGORRY: 430, MAGHERAMASON: 430, BREADY: 300, ARTIGARVAN: 400 }, PT = { town: 0, village: 1, hamlet: 2, suburb: 3, neighbourhood: 3, locality: 4, isolated_dwelling: 4, farm: 4, islet: 5, island: 5 };
 const places = []; for (const e of [...THG, ...LND]) { const t = e.tags || {}; if (PT[t.place] === undefined || !t.name && !t['name:en']) continue; const p = mid(e); if (!p || !inside(...p)) continue; const n = (t['name:en'] || t.name).toUpperCase().replace(/^SAINT /, 'ST '); if (/STREET|ROAD|PARK\b/.test(n) && PT[t.place] === 4) continue; if (places.some(q => q.n === n && hypot(q.x - p[0], q.y - p[1]) < 900)) continue; places.push({ n, ga: (t['name:ga'] || '').toUpperCase(), x: p[0], y: p[1], k: PT[t.place], r: VR[n] || 0 }); }
 { // Porthall isn't in the data as a place: it's the houses along the R265 between Carrickmore and Glenfad
   const H = blds.filter(b => !b.kind && b.c[0] > -1600 && b.c[0] < -500 && b.c[1] > 6400 && b.c[1] < 7900); let b = null, bn = 0; for (const h of H) { const n = H.filter(o => hypot(o.c[0] - h.c[0], o.c[1] - h.c[1]) < 300).length; if (n > bn) { bn = n; b = h; } } if (b) places.push({ n: 'PORTHALL', ga: 'PORT AN HALLA', x: b.c[0], y: b.c[1], k: 1, r: 400 }); log('Porthall put at', b && b.c.map(round), 'houses', bn); }
 for (const p of places) if (!p.r) { let d = 1e9; for (const q of places) if (q !== p) d = min(d, hypot(p.x - q.x, p.y - q.y)); p.r = clamp(d * 0.55, 90, 420); }
-places.sort((a, b) => a.k - b.k); log('places', count(places.map(p => p.k)), places.filter(p => p.k < 4).map(p => `${p.n} ${round(p.x)},${round(p.y)} r${round(p.r)}`));
+places.push({ n: 'DERRY', ga: 'DOIRE', x: 7909, y: -6150, k: 0, r: VR.DERRY }); places.sort((a, b) => a.k - b.k); log('places', count(places.map(p => p.k)), places.filter(p => p.k < 4).map(p => `${p.n} ${round(p.x)},${round(p.y)} r${round(p.r)}`));
 
 // where the roads leave the map
 const edges = []; roads.forEach((r, i) => { for (const e of [0, 1]) if (nodes[e ? r.b : r.a].edge) { const P = e ? r.P : r.P.slice().reverse(), p = P.at(-1), q = P.at(-2); edges.push({ i, e, x: p[0], y: p[1], a: Math.atan2(p[1] - q[1], p[0] - q[0]), code: r.code, n: strs[r.name], len: len(r.P) }); } });
@@ -308,7 +312,7 @@ const rows = []; for (const b of blds) b.R.forEach((r, k) => { const v = [f1(r.x
 const dm = Int16Array.from(Z, v => round(v * 10)), by = []; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, p = j ? i ? dm[k - 1] + dm[k - NX] - dm[k - NX - 1] : dm[k - NX] : i ? dm[k - 1] : 0, d = dm[k] - p, z = d < 0 ? -2 * d - 1 : 2 * d; if (z < 255) by.push(z); else by.push(255, z & 255, z >> 8); }
 let bin = ''; for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode(...by.slice(i, i + 8192)); const b64 = btoa(bin); log('heights', NX, 'x', NY, 'highest', round(max(...Array.from({ length: NY }, (_, j) => max(...Z.subarray(j * NX, j * NX + NX))))), 'escapes', by.filter(v => v === 255).length);
 const keep = n => `export const ${n} = ${JSON.stringify(OLD[n])};`, LMK = [['tinnies', 'LET THE DANCE BEGIN', -1746, 12185], ['dogs', 'LIFFORD GREYHOUND STADIUM', -2629, 11683], ['court', 'THE OLD COURTHOUSE', ...COURT(blds)], ['council', 'THE COUNTY HOUSE', -2221, 11793], ['abbey', 'CLONLEIGH ABBEY', -2420, 10250], ['liffbridge', 'LIFFORD BRIDGE', ...BRG(roads, strs, dense, wetAt)]];
-const js = `// The Foyle valley from Killea to Lifford: the whole map of Grand Theft St Johnston, 11.5 x 18.25 km. Made by tools/bake-map.js: change that, not this.
+const js = `// The Foyle valley from the middle of Derry to Lifford: the whole map of Grand Theft St Johnston. Made by tools/bake-map.js: change that, not this.
 // Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL). Shop fronts are made up.
 // Everything is in metres east (x) and south (y) of 54.94 N, 7.445 W, as in maps/donegal.js.
 // ---- the racing circuit, exactly as it was
@@ -351,6 +355,8 @@ export const POLES = [${pts(poles)}], PYLONS = [${pts(pylons)}], BUS = [${pts(bu
 export const LAMPS = [${pts(lamps)}];
 export const STOPS = [${pts(stops)}], YIELDS = [${pts(yields)}], LIGHTS = [${pts(lights)}], CROSSINGS = [${pts(cross)}];
 export const WIRES = [${wires.map(w => `[${w.k},${pl(w.P)}]`).join()}];
+// ---- the walls of Derry, which aren't among the lines above: [closed?, name, points]
+export const CITY_WALLS = [${THG.filter(e => e.type === 'way' && (e.tags.barrier === 'city_wall' || /citywalls|city_gate/.test(e.tags.historic || ''))).map(e => { const g = geo(e), c = hypot(g[0][0] - g.at(-1)[0], g[0][1] - g.at(-1)[1]) < 0.1; return `[${c ? 1 : 0},${q(e.tags.name || '')},${pl(g)}]`; }).join()}];
 // ---- places: [name, Irish, x, y, radius, 0 town, 1 village, 2 hamlet, 3 part of a town, 4 townland, 5 island]; landmarks: [id, name, x, y]
 export const PLACE_NAMES = [${places.map(p => `[${q(p.n)},${q(p.ga)},${round(p.x)},${round(p.y)},${round(p.r)},${p.k}]`).join()}];
 export const LANDMARKS = [${LMK.map(l => `['${l[0]}',${q(l[1])},${f1(l[2])},${f1(l[3])}]`).join()}];
@@ -369,7 +375,7 @@ log('buildings', blds.length, 'rectangles', rows.length, count(blds.map(b => b.k
   const d = [], bad = []; for (const [c, , f] of OLD.OSM_SIDE) { const P = []; for (let i = 0; i < f.length; i += 2) P.push([f[i], f[i + 1]]); for (const p of dense(P, 5)) { let b = 1e9; for (const s of RI.at(...p)) b = min(b, segNear(...p, s.a, s.b).d); d.push(b); if (b > 4) bad.push([c, ...p.map(round), round(min(b, 999))]); } } d.sort((a, b) => a - b); log('old side roads against the new (m): median', d[d.length >> 1].toFixed(2), '95%', d[d.length * .95 | 0].toFixed(2), 'over 2 m', d.filter(v => v > 2).length, 'of', d.length, bad.filter((_, i) => i % ceil(bad.length / 12) === 0)); }
 return { strs, nodes };
 }
-const TO = [[-7260, 5157, 'LETTERKENNY'], [4060, -3696, 'DERRY'], [4060, -230, 'DERRY'], [4060, -4136, 'DERRY'], [-7260, 4331, 'RAPHOE'], [-7260, 8420, 'RAPHOE'], [-3675, 13180, 'STRANORLAR'], [-2192, 13180, 'OMAGH'], [-2638, 13180, 'CASTLEDERG'], [1816, 9577, 'DUNNAMANAGH'], [2851, 4019, 'DUNNAMANAGH']];
+const TO = [[9335, -5636, 'DUNGIVEN'], [9305, -6907, 'LIMAVADY'], [8062, -7600, 'MOVILLE'], [-7260, 5157, 'LETTERKENNY'], [4060, -3696, 'DERRY'], [4060, -230, 'DERRY'], [4060, -4136, 'DERRY'], [-7260, 4331, 'RAPHOE'], [-7260, 8420, 'RAPHOE'], [-3675, 13180, 'STRANORLAR'], [-2192, 13180, 'OMAGH'], [-2638, 13180, 'CASTLEDERG'], [1816, 9577, 'DUNNAMANAGH'], [2851, 4019, 'DUNNAMANAGH']];
 const count = L => L.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {});
 const COURT = B => { let b = null; for (const o of B) if (o.court) b = o; log('the courthouse', b && [b.c.map(round), round(b.A), b.kind, b.label, b.t.name || '']); return b ? b.c : [-2190, 11833]; };
 const BRG = (roads, strs, dense, wetAt) => { let s = [0, 0, 0]; for (const r of roads) if (r.fl & 64 && r.code === 0) for (const p of dense(r.P, 4)) if (p[1] > 11900 && p[1] < 12330 && p[0] < -2150 && p[0] > -2500 && wetAt(...p) > 0.4) s = [s[0] + p[0], s[1] + p[1], s[2] + 1]; log('Lifford bridge', s); return s[2] ? [s[0] / s[2], s[1] / s[2]] : [-2310, 12150]; };

@@ -30,6 +30,17 @@ export const NAMES = {
   post: ['po', ['POST OFFICE']], library: ['public', ['LIBRARY']], town: ['public', ['THE COUNTY HOUSE', 'COUNCIL OFFICES']], court: ['public', ['COURTHOUSE']], hall: ['public', ['COMMUNITY HALL', 'THE DRAUGHTY HALL', 'PARISH HALL', 'THE BADMINTON HALL']],
   clinic: ['hospital', ['HEALTH CENTRE', 'THE CLINIC']], hospital: ['hospital', ['COMMUNITY HOSPITAL']], police: ['police', ['POLICE STATION']], garda: ['garda', ['GARDA STATION']], fire: ['fire', ['FIRE STATION']], stage: ['public', ['THE PICTURE HOUSE', 'THE WEE THEATRE']], sport: ['public', ['LEISURE CENTRE', 'THE SPORTS HALL']], bus: ['public', ['BUS STATION']], hotel: ['pub', ['THE GRAND-ISH HOTEL', 'THE DAMP SHEETS INN']],
 };
+// the city has far more of everything: these are used up first there, and only there
+export const CITY_NAMES = {
+  pub: ['THE TILTED STOOL', 'THE SLOW PINT', 'THE BRASS HERRING', 'THE UPSTAIRS DOWNSTAIRS', 'THE WINDY CORNER BAR', 'THE BORROWED FIDDLE', 'THE STEEP STREET INN', 'THE THIRD VERSE', 'THE GULL AND CHIP', 'THE TWO BRIDGES', 'THE LONG WAY HOME', 'THE SPARE ROOM', 'THE FOGGY QUAY', 'THE OUT OF TUNE PIANO', 'THE WET UMBRELLA', 'THE LAST BUS', 'THE WEE SNUG', 'THE GOOD COAT', 'THE CREAKY STAIR', 'THE HAPPY ANCHOR'],
+  chips: ['THE STOLEN CHIP', 'SEAGULL\'S SHARE', 'NOODLE DOODLE', 'THE HOT PLATE', 'GRAVY TRAIN', 'WRAP IT UP', 'THE SPICE IS RIGHT', 'THE HUNGRY HILL', 'TWO FORKS', 'PASTA CARING', 'BUN INTENDED', 'THE LATE SUPPER', 'EXTRA SALT', 'FULL AS AN EGG', 'THE SAUCY TRAY', 'RICE TO MEET YE'],
+  cafe: ['THE WOBBLY SAUCER', 'BREW HA HA', 'A DROP MORE', 'THE CRUMB', 'THOU SHALT NOT PASTRY', 'FROTH AND BOTHER', 'THE WARM SEAT', 'BEANS TO AN END', 'THE STICKY TABLE', 'WAN MORE CUP'],
+  shop: ['THE CORNER OF THE CORNER', 'BITS AND BREAD', 'THE LATE SHOP', 'LUCKY DIP', 'THE HILL STORES', 'MILK RUN', 'EVERYTHING BUT', 'THE HANDY WAN', 'TOP OF THE STEPS', 'SPUDS & SUNDRIES'],
+  hair: ['WAVES BY THE QUAY', 'THE SPLIT END', 'HEAD FIRST', 'CUT IT OUT', 'THE BIG WET WASH', 'HAIR TODAY', 'COMB AS YE ARE', 'THE SHORT BACK', 'TEASE MAIDS', 'THE LAST STRAND', 'BRUSH WITH FAME', 'A CLOSE SHAVE'],
+  clothes: ['THE BIG COAT', 'HEMS & HAWS', 'THE ODD GLOVE', 'JEAN GENIUS', 'THE GOOD SHIRT', 'BUTTONED UP', 'THE FITTING ROOM', 'ZIP IT', 'SLEEVES', 'THE FROCK EXCHANGE'],
+  office: ['MUMBLE & SONS', 'THE THIRD FLOOR', 'STAMP, STAPLE & FOLD', 'HOLD THE LINE LTD', 'BACK IN FIVE MINUTES', 'THE MIDDLE DRAWER', 'PENDING & CO', 'CARBON COPY', 'HUM, HAW & HALF', 'THE KETTLE COMMITTEE'],
+  misc: ['THE GOOD SCISSORS', 'BATTERIES NOT INCLUDED', 'THE BOTTOM SHELF', 'WHAT YE SEE', 'UNDER THE STAIRS', 'SPARE PARTS', 'THE ODD SHOP', 'A BIT OF EVERYTHING'],
+};
 export const KIND_OF = [
   [/amenity=(pub|bar|nightclub|biergarten)/, 'pub'], [/amenity=(fast_food|restaurant)/, 'chips'], [/amenity=cafe|shop=(ice_cream|coffee)/, 'cafe'], [/amenity=fuel|shop=fuel/, 'fuel'], [/amenity=post_office/, 'post'],
   [/amenity=(bank|bureau_de_change)|shop=money_lender/, 'bank'], [/amenity=pharmacy|shop=(chemist|medical_supply)/, 'chemist'], [/amenity=dentist/, 'teeth'], [/amenity=(clinic|doctors)/, 'clinic'], [/amenity=hospital/, 'hospital'],
