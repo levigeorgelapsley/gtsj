@@ -1,7 +1,7 @@
 // The road network, for anybody who has to find their way about: traffic, the guards and the map's route line.
 // Points every 60 units or so along the circuit (T) and the side roads, joined up where the roads really meet.
 // big: the whole valley (game/stream.js). Far too many roads to go through them all for anything while the game's running, so what's asked for by chance is found near where he is (here)
-export function makeGraph({ T, N, SIDE, inBounds, big = false }) {
+export function makeGraph({ T, N, SIDE, inBounds, big = false, from = 1e9 }) {   // (from: roads that come in from further east than that count as joined to the circuit. For maps/west.js)
   const nodes = [];   // { x, y, hw, to: [node numbers], loop: index on the circuit or -1, code }
   const GR = 300, grid = new Map(), key = (x, y) => Math.floor(x / GR) * 4096 + Math.floor(y / GR);
   const add = (x, y, hw, loop, code) => { const i = nodes.length; nodes.push({ x, y, hw, to: [], loop, code }); const k = key(x, y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); return i; };
@@ -40,7 +40,7 @@ export function makeGraph({ T, N, SIDE, inBounds, big = false }) {
     if (big && met) return; const o = near(p.x, p.y, (q, i) => own[i] !== e >> 1, 95); if (o >= 0) join(n, o);
   });
   // only what can be driven to from the circuit. A road that stops short of the one it belongs to (at a wide junction) is joined to it
-  const seen = new Set(), flood = a => { const q = [a]; seen.add(a); while (q.length) for (const j of nodes[q.pop()].to) if (!seen.has(j)) { seen.add(j); q.push(j); } }; flood(loop[0]);
+  const seen = new Set(), flood = a => { const q = [a]; seen.add(a); while (q.length) for (const j of nodes[q.pop()].to) if (!seen.has(j)) { seen.add(j); q.push(j); } }; flood(loop[0]); for (const [n] of ends) if (nodes[n].x > from && !seen.has(n)) flood(n);
   if (big) for (let k = 0; k < 4; k++) for (const [n] of ends) if (!seen.has(n)) { const o = near(nodes[n].x, nodes[n].y, (_, i) => seen.has(i), 130); if (o >= 0) { join(n, o); flood(n); } }
   if (!big) for (let go = true; go;) { go = false; let b = null, bd = 330; for (const [n] of ends) if (!seen.has(n)) { const o = near(nodes[n].x, nodes[n].y, (_, i) => seen.has(i), bd), d = o < 0 ? Infinity : Math.hypot(nodes[o].x - nodes[n].x, nodes[o].y - nodes[n].y); if (d < bd) { bd = d; b = [n, o]; } } if (b) { join(...b); flood(b[0]); go = true; } }
   const on = i => seen.has(i), nearest = (x, y, ok) => near(x, y, (n, i) => on(i) && (!ok || ok(n, i)));

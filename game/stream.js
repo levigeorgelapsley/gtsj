@@ -20,7 +20,7 @@ export const CHUNK = 2560, FAR = 10240;
 
 // ---------------------------------------------------------------- the data
 // towns and villages besides the two the game started with: name in PLACE_NAMES, and what it says under it when ye arrive
-const MORE = { LIFFORD: 'The county town. Mind the council', KILLEA: 'One foot in Derry', PORTHALL: 'Down by the water', BALLINDRAIT: 'Home o\' the wee bridge', BALLYMAGORRY: 'Straight on through', BREADY: 'Halfway to somewhere', MAGHERAMASON: 'Last hill before the city', STRABANE: 'Over the bridge' };
+const MORE = { LIFFORD: 'The county town. Mind the council', KILLEA: 'One foot in Derry', PORTHALL: 'Down by the water', BALLINDRAIT: 'Home o\' the wee bridge', BALLYMAGORRY: 'Straight on through', BREADY: 'Halfway to somewhere', MAGHERAMASON: 'Last hill before the city', STRABANE: 'Over the bridge', LETTERKENNY: 'Biggest town in Donegal, and well it knows it', MANORCUNNINGHAM: 'Ye\'ll be through it before ye say it' };
 export function adapt(F) {
   const gs = F.BUILDINGS.find(b => Math.hypot(b[0] + 2204.8, b[1] - 11807.8) < 2); if (gs) gs[5] = 'garda';   // (Lifford's guards: next the courthouse, handy)
   const L = F.FLAG, foyle = F.RIVERS.find(r => r[0] === 'Foyle')[2], RIVER_M = []; for (let i = 0; i < foyle.length; i += 4) RIVER_M.push(foyle[i], foyle[i + 1], foyle[i + 2]);

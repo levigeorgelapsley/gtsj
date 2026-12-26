@@ -1,9 +1,20 @@
 // The whole valley for the Godot version (its stage 2), in two sorts of file. VBASE -> base.gz: what covers all of it (heights, roads, walls, trees, water, the sky, the far country).
 // VSQ -> sq-<strip>-<part>.gz: everything drawn in each square of the map (2560 units), a strip of three columns at a time. The game's own streaming builds the squares; this only writes down what it made.
 // A shape here is { o: [middle x, y, z], k: units to a step, p: i16 x3, n: i8 x3, uv: u16 x2 with uk: [least u, v, step u, v], c: u8 with cm: the most (a colour is (c / 255)² x cm), cs: how many to a point, i: u16 or u32 }
+// Letterkenny and the way out to it is a map of its own (index.html?map=west, maps/west.js), written down the same way with w- before the names, after VFLD has written down the valley's fields that lie over the join.
+// It takes the place of the valley's two westmost columns; its own go from 0 to 45 (45 * 2560 and one more is the join, x = -53120)
+const vWest = W => /map=west/.test(W.location.search), W_COLS = 46;
+// how far a square of the west map is from anywhere there's a road. Past 2400 m nothing is written down but the ground
+const vOut = (F, X, Y) => { const L = F.LIMIT, x = (X + 1280) / 7.5, y = (Y + 1280) / 7.5; let c = false, d = 1e9; for (let i = 0, j = L.length - 2; i < L.length; j = i, i += 2) { const ax = L[j], ay = L[j + 1], bx = L[i], by = L[i + 1]; if ((by > y) !== (ay > y) && x < (ax - bx) * (y - by) / (ay - by) + bx) c = !c; const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); d = Math.min(d, Math.hypot(ax + dx * t - x, ay + dy * t - y)); } return c ? 0 : d; };
+// the valley's fields that touch x = -53120 or lie east of it, for eight columns: which dot is whose, what's in them, and the hedges
+window.VFLD = async W => {
+  const { S, X0 } = await vStart(W), G = S.fields, seam = -53120, n = 512, H = G.H, lab = new Uint16Array(n * H), ids = new Set(), d = (seam - X0) / 40; for (let j = 0; j < H; j++) for (let i = 0; i < n; i++) { const v = lab[j * n + i] = G.lab[j * G.W + i]; if (i >= d && v && v < 65000) ids.add(v); }
+  const own = (x, y) => ids.has(G.idAt(x, y)), o = [], A = G.hedges; for (let i = 0; i < A.length; i += 6) { const x = (A[i] + A[i + 2]) / 2, y = (A[i + 1] + A[i + 3]) / 2, l = Math.hypot(A[i + 2] - A[i], A[i + 3] - A[i + 1]) || 1, nx = -(A[i + 3] - A[i + 1]) / l * 60, ny = (A[i + 2] - A[i]) / l * 60; if (x < X0 + n * 40 && (x >= seam || own(x + nx, y + ny) || own(x - nx, y - ny))) for (let k = 0; k < 6; k++) o.push(A[i + k]); }
+  const put = (f, b) => fetch('/put/' + f, { method: 'PUT', body: b }); await put('west-lab.bin', new Blob([lab])); await put('west-segs.bin', new Blob([Float32Array.from(o)])); await put('west-join.json', new Blob([JSON.stringify({ x0: X0, seam, w: n, info: [...ids].map(i => [i, G.info[i - 1]]) })])); return [ids.size, o.length / 6];
+};
 const VSL = ms => new Promise(r => setTimeout(r, ms));
 async function vStart(W) {
-  const R = W.DZ.ROAM, E = R.E; R.key('1'); await VSL(1500); R.story.fail('x'); R.clock2.set(13); R.clock2.weather('dry', true); const p = R.PLACES.post; R.moveTo(p.x, p.y, p.a || 0); await VSL(9000); W.requestAnimationFrame = () => 0; await VSL(100);
+  const R = W.DZ.ROAM, E = R.E; R.key('1'); await VSL(1500); R.story.fail('x'); R.clock2.set(13); R.clock2.weather('dry', true); const p = vWest(W) ? { x: -138600, y: -9300, a: 0 } : R.PLACES.post; R.moveTo(p.x, p.y, p.a || 0); await VSL(9000); W.requestAnimationFrame = () => 0; await VSL(100);
   const S = E.STR, G = S.growth; G.update = () => {}; G.setQuality = () => {}; const [X0, Y0, BW, BH] = S.box; return { R, E, S, F: W.DZ.foliage, SC: W.DZ.scene, p, X0, Y0, NX: Math.round(BW / 2560), NY: Math.round(BH / 2560), PLX: await W.eval("import('/game/places.js')") };
 }
 function vShapes(W, P) {
@@ -30,7 +41,7 @@ function vShapes(W, P) {
 const vBig = h => { let a = [1e9, 1e9], b = [-1e9, -1e9]; for (let i = 0; i < h.p.length; i += 3) { a[0] = Math.min(a[0], h.p[i]); b[0] = Math.max(b[0], h.p[i]); a[1] = Math.min(a[1], h.p[i + 2]); b[1] = Math.max(b[1], h.p[i + 2]); } return Math.max(b[0] - a[0], b[1] - a[1]) > 9000; };
 
 window.VBASE = async W => {
-  const { R, E, S, F, SC, p, X0, Y0, NX, NY, PLX } = await vStart(W), P = PACK(W), T = P.T, H = vShapes(W, P), out = { at: [p.x, p.y, p.a || 0], box: [X0, Y0, NX, NY], squares: [], big: [], many: [] }, D = await W.eval("import('/maps/foyle.js')"), stats = {}, r2 = v => +v.toFixed(2); SC.updateMatrixWorld(true);
+  const { R, E, S, F, SC, p, X0, Y0, NX, NY, PLX } = await vStart(W), P = PACK(W), T = P.T, H = vShapes(W, P), out = { at: [p.x, p.y, p.a || 0], box: [X0, Y0, NX, NY], squares: [], big: [], many: [] }, D = await W.eval(`import('/maps/${vWest(W) ? 'west' : 'foyle'}.js')`), stats = {}, r2 = v => +v.toFixed(2); SC.updateMatrixWorld(true);
   const sq = (x, z) => x > 80000 ? null : Math.max(0, Math.min(NX - 1, Math.floor((x - X0) / 2560))) * 256 + Math.max(0, Math.min(NY - 1, Math.floor((z - Y0) / 2560)));
   // ---- what's felt: heights every 80 units, roads, walls, trees, water, bridges
   const TNX = NX * 32 + 1, TNY = NY * 32 + 1, h = new Float32Array(TNX * TNY); for (let j = 0; j < TNY; j++) for (let i = 0; i < TNX; i++) h[j * TNX + i] = Math.round(E.meshH(X0 + i * 80, Y0 + j * 80) * 64) / 64; out.ground = { nx: TNX, ny: TNY, step: 80, h: P.f32(h) };
@@ -60,7 +71,7 @@ window.VBASE = async W => {
   const L = {}; for (const hr of [13, 23]) { R.clock2.set(hr); for (let i = 0; i < 90; i++) { W.DZ.now += 33; W.DZ.update(1 / 30); } W.DZ.render(1 / 30); const q = L[hr] = { fog: [...SC.fog.color.toArray(), SC.fog.near, SC.fog.far], exposure: W.DZ.renderer.toneMappingExposure }; SC.traverse(o => { if (o.isHemisphereLight && o.visible) q.hemi = [o.color.toArray(), o.groundColor.toArray(), o.intensity]; if (o.isDirectionalLight && o.visible) q.sun = [o.color.toArray(), o.intensity, o.position.clone().sub(o.target.position).normalize().toArray()]; }); } out.light = L;
   out.sky = {}; const rn = W.DZ.renderer; for (const hr of [13, 23]) { R.clock2.set(hr); for (let i = 0; i < 60; i++) { W.DZ.now += 33; W.DZ.update(1 / 30); } W.DZ.render(1 / 30); const hid = []; for (const o of SC.children) if (o.visible && !(o.renderOrder === 100)) { o.visible = false; hid.push(o); } const fog = SC.fog; SC.fog = null; const N = 512, rt = new T.WebGLCubeRenderTarget(N, { type: T.HalfFloatType }), cc = new T.CubeCamera(1, 1e5, rt); cc.position.copy(W.DZ.camera.position); const tm = rn.toneMapping; rn.toneMapping = 0; cc.update(rn, SC); rn.toneMapping = tm; const all = new Uint16Array(N * N * 24), b = new Uint16Array(N * N * 4); for (let f = 0; f < 6; f++) { await rn.readRenderTargetPixelsAsync(rt, 0, 0, N, N, b, f); all.set(b, f * N * N * 4); } out.sky[hr] = { N, ...P.put(all, 'f16') }; for (const o of hid) o.visible = true; SC.fog = fog; rt.dispose(); }
   { const m = S.growth.group.children[0]?.material; out.grass = m ? await P.tex(m.map) : -1; }
-  out.mats = H.mats; stats.mats = H.mats.length; stats.boxes = out.boxes.length; stats.nodes = out.nodes.length; stats.save = await P.save('base.gz', out); return stats;
+  out.mats = H.mats; stats.mats = H.mats.length; stats.boxes = out.boxes.length; stats.nodes = out.nodes.length; stats.save = await P.save((vWest(W) ? 'w-' : '') + 'base.gz', out); return stats;
 };
 
 // strip s: columns 3s, 3s + 1, 3s + 2. rows: which to do (for a quick look at a few)
@@ -68,17 +79,18 @@ window.VSQ = async (W, strips, r0 = 0, r1 = 1e9) => {
   const { E, S, F, SC, X0, Y0, NX, NY } = await vStart(W), T = W.DZ.ROAM.E.THREE, A = E.WX.ATM, U = A.uniforms, rn = W.DZ.renderer, HK = new Map(), saved = [], t0 = performance.now(), bad = []; r1 = Math.min(r1, NY);
   { const was = F.addHedges; F.addHedges = function* (h, v, k) { const had = new Set(F.group.children); yield* was(h, v, k); HK.set(k, F.group.children.filter(o => !had.has(o))); }; }
   // a piece of the light's pictures, dot for dot (they wrap round)
+  const west = vWest(W), LIM = west && await W.eval("import('/maps/west.js')"), none = new Set(); if (west) for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) if (i >= W_COLS || i < W_COLS - 2 && vOut(LIM, X0 + i * 2560, Y0 + j * 2560) > 2400) none.add(i * 256 + j);
   const N = 512, qm = new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, o: { value: new T.Vector2() } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; uniform vec2 o; void main() { gl_FragColor = texelFetch(t, ivec2(mod(floor(gl_FragCoord.xy) + o, 2048.0)), 0); }' }), qs = new T.Scene(), qc = new T.OrthographicCamera(), rt = new T.WebGLRenderTarget(N, N, { type: T.UnsignedByteType, depthBuffer: false }); { const q = new T.Mesh(new T.PlaneGeometry(2, 2), qm); q.frustumCulled = false; qs.add(q); }
   const read = async (tex, k) => { const x = X0 + (k >> 8) * 2560, y = Y0 + (k & 255) * 2560, b = new Uint8Array(N * N * 4); qm.uniforms.t.value = tex; qm.uniforms.o.value.set(((x / 5) % 2048 + 2048) % 2048, ((y / 5) % 2048 + 2048) % 2048); rn.setRenderTarget(rt); rn.render(qs, qc); rn.setRenderTarget(null); await rn.readRenderTargetPixelsAsync(rt, 0, 0, N, N, b); return b; };
   // apart into its colours, each less the dot before it: that packs far smaller. null: nothing there at all
   const plane = (b, ch, P) => { let any = false; const d = new Uint8Array(N * N); for (let j = 0; j < N; j++) { let w = 0; for (let i = 0; i < N; i++) { const v = b[(j * N + i) * 4 + ch]; if (v) any = true; d[j * N + i] = v - w; w = v; } } return any ? P.put(d, 'u8') : null; };
   for (const s of strips) { const cols = [0, 1, 2].map(i => s * 3 + i).filter(i => i < NX), cm = s * 3 + 1; let P = PACK(W), H = vShapes(W, P), out = [], part = 0;
-    const flush = async () => { if (!out.length) return; saved.push(await P.save(`sq-${s}-${String(r0).padStart(2, '0')}-${part++}.gz`, { squares: out, mats: H.mats })); P = PACK(W); H = vShapes(W, P); out = []; };
-    for (let r = r0 + 1; r - 1 < r1; r += 3) { const cx = X0 + (cm + 0.5) * 2560, cy = Y0 + (r + 0.5) * 2560;
+    const flush = async () => { if (!out.length) return; saved.push(await P.save(`${west ? 'w-' : ''}sq-${s}-${String(r0).padStart(2, '0')}-${part++}.gz`, { squares: out, mats: H.mats })); P = PACK(W); H = vShapes(W, P); out = []; };
+    for (let r = r0 + 1; r - 1 < r1; r += 3) { const cx = X0 + (cm + 0.5) * 2560, cy = Y0 + (r + 0.5) * 2560; if (cols.every(i => [r - 1, r, r + 1].every(j => j >= NY || none.has(i * 256 + j)))) continue;
       for (let n = 0; n < 30; n++) { const m = S.chunks.size; S.update(cx, cy + (n & 1) * 300, 600, 0); if (n > 3 && S.chunks.size >= m) break; }   // (the ones well behind thrown away)
       for (let i = cm - 2; i <= cm + 2; i++) for (let j = r - 2; j <= r + 2; j++) if (i >= 0 && j >= 0 && i < NX && j < NY && !S.chunks.get(i * 256 + j)?.ready) S.fill(X0 + (i + 0.5) * 2560, Y0 + (j + 0.5) * 2560, 1);
       for (let n = 0, was = -1; n < 200 && A.drawn !== was; n++) { was = A.drawn; A.follow(cx, cy); } SC.updateMatrixWorld(true);
-      for (const i of cols) for (let j = r - 1; j <= r + 1; j++) { if (j < r0 || j >= r1) continue; const k = i * 256 + j, C = S.chunks.get(k); if (!C?.ready) { bad.push(k); continue; } const q = { k, meshes: [], many: [], lines: [] }, l = []; C.g.traverse(o => { if (o.geometry) l.push(o); }); l.push(...(HK.get(k) || []));
+      for (const i of cols) for (let j = r - 1; j <= r + 1; j++) { if (j < r0 || j >= r1) continue; const k = i * 256 + j, C = S.chunks.get(k); if (none.has(k)) continue; if (!C?.ready) { bad.push(k); continue; } const q = { k, meshes: [], many: [], lines: [] }, l = []; C.g.traverse(o => { if (o.geometry) l.push(o); }); l.push(...(HK.get(k) || []));
         for (const o of l) { if (H.no(o) || o.material.userData?.fields) continue; const g = o.geometry; if (!g.attributes.position?.count) continue;
           if (o.isLineSegments) { const p = g.attributes.position.array; q.lines.push(P.f32(p)); continue; }
           if (o.isInstancedMesh) { const c = H.copies(o).get(0); if (c) q.many.push({ mat: await H.matOf(o.material, o), g: H.pack(H.heaps(g, null, 0, g.index ? g.index.count : g.attributes.position.count).get(0)), n: c.m.length / 12, m: P.f32(c.m) }); continue; }

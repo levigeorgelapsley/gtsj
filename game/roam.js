@@ -33,7 +33,7 @@ const LINES = {
 export function makeRoam(E) {
   const { THREE, scene, T, N, S, groundH, inRiver, inBuilding, roadEdge, onSide, clamp, lerp, rand, pick, wrapA, G, keys, sfx, puff, addText, WHO, VILLAGES } = E;
   const B = E.bounds, INSIDE = E.INSIDE, inB = (x, y) => x > INSIDE || x > B[0] && x < B[2] && y > B[1] && y < B[3];
-  const graph = makeGraph({ T, N, SIDE: E.SIDE, inBounds: inB, big: !!E.STR }), ND = graph.nodes;
+  const graph = makeGraph({ T, N, SIDE: E.SIDE, inBounds: inB, big: !!E.STR, from: E.MAP?.WEST ? -6765 * S : 1e9 }), ND = graph.nodes;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const outdoors = scene.children.slice();   // (all the scenery: not drawn while he's in a building)
 
