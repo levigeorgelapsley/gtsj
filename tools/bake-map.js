@@ -80,7 +80,7 @@ let nodes = [], nid = new Map(); const node = (x, y) => { const k = x.toFixed(2)
 let segs = [], loopSegs = 0; const covered = new Uint8Array(N), devs = [];
 const speed = t => { const m = /^(\d+)( mph)?$/.exec(t.maxspeed || ''); return m ? (m[2] ? round(+m[1] * 1.609 / 10) * 10 : +m[1]) : 0; };
 for (const e of HWY) {
-  const t = e.tags, code = CODE[t.highway]; if (code === undefined || e.type !== 'way' || t.area === 'yes' || t.access === 'no' || /parking_aisle|drive-through|emergency/.test(t.service || '')) continue;
+  const t = e.tags, code = CODE[t.highway]; if (e.id === 42963555 /* the lower deck of the Craigavon Bridge: right under the upper one */ || code === undefined || e.type !== 'way' || t.area === 'yes' || t.access === 'no' || /parking_aisle|drive-through|emergency/.test(t.service || '')) continue;
   let fl = 0; const drive = t.service === 'driveway' || (code >= 4 && t.access === 'private'); if (drive) fl |= F.PRIVATE; if (/^trunk|^primary/.test(t.highway)) fl |= F.TRUNK; if (t.bridge) fl |= F.BRIDGE; if (t.oneway === 'yes' || t.junction === 'roundabout') fl |= F.ONEWAY; if (t.lit === 'yes') fl |= F.LIT; if (t.junction === 'roundabout') fl |= F.ROUND;
   if (/unpaved|ground|gravel|grass|dirt|compacted/.test(t.surface || '')) fl |= F.ROUGH;
   const g = geo(e), name = str([t.ref, t.name].filter(Boolean).join('|')), kmh = speed(t);
