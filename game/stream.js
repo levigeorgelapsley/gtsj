@@ -26,7 +26,7 @@ export function adapt(F) {
   const L = F.FLAG, foyle = F.RIVERS.find(r => r[0] === 'Foyle')[2], RIVER_M = []; for (let i = 0; i < foyle.length; i += 4) RIVER_M.push(foyle[i], foyle[i + 1], foyle[i + 2]);
   const near = (x, y) => [F.CARRIGANS_M, F.STJOHNSTON_M].some(c => Math.hypot(c[0] - x, c[1] - y) < 900);
   const villages = F.PLACE_NAMES.filter(p => MORE[p[0]]).sort((a, b) => Object.keys(MORE).indexOf(a[0]) - Object.keys(MORE).indexOf(b[0])).map(([name, ga, x, y, r]) => ({ name, ga: ga || '', x, y, r, tag: MORE[name] }));
-  return Object.assign({}, F, { RIVER_M, villages, OSM_SIDE: F.ROADS.map(r => [r[0], r[1], r[2]]), OSM_LANDUSE: F.LAND.map(l => l.slice()), OSM_WALLS: [], OSM_STOPS: F.STOPS, OSM_POLES: [],
+  return Object.assign({}, F, { RIVER_M, villages, OSM_SIDE: F.ROADS.map(r => [r[0], r[1], r[2], r[7] || 0]), OSM_LANDUSE: F.LAND.map(l => l.slice()), OSM_WALLS: [], OSM_STOPS: F.STOPS, OSM_POLES: [],
     OSM_BUILDINGS: F.BUILDINGS.filter(b => near(b[0], b[1])).map(b => [b[0], b[1], b[2], b[3], b[4], b[5] || null]) });
 }
 // a grid of lists: put things in by box, and get the ones that might be at a point

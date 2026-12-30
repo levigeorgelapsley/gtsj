@@ -22,6 +22,9 @@ const LIMIT = [[-7260, -4860], [2900, -4860], [2900, -5500], [4500, -6250], [600
 const THIN = [[[-1040, 13300], [-1250, 12930], [-1560, 12690], [-2100, 12420], [-2500, 13300]], [[-820, 12600], [-700, 12050], [-880, 11600], [-640, 10900], [-200, 10500], [1000, 10900], [900, 12600], [-100, 13300], [-760, 13300]]];
 const BOX = { x0: -7850, y0: -8275, x1: 10150, y1: 13775, step: 25 };
 const GAME_HW = [85, 72, 60, 46, 32, 26], DRIVE_HW = 18;   // half widths the game draws the classes at, game units (index.html's SIDE_HW), and a private lane's
+// Derry's roads are drawn by their lanes and not by their class: twice as wide as life, like all the rest of the game, where the class made the main ones nearly four times. Only well inside this block, which the Godot map swaps whole (metres; see src/PackDerry.cs there): what goes over its edge is as it was
+const BLOCK = [3157.34, -3754.66], inBlock = (x, y, m = 0) => x > BLOCK[0] + m && y < BLOCK[1] - m;
+const lanesHW = (t, code) => { const cls = GAME_HW[code]; if (code > 3 || /Craigavon Bridge/.test(t.name || '')) return 0; const one = t.oneway === 'yes' || t.junction === 'roundabout', n = clamp(round(+t.lanes || 0), 0, 6) || (one ? 1 : 2), w = +t.width > 4 && +t.width < 30 ? +t.width * 7.5 : n * (code === 3 ? 21 : 26); return min(cls, max(w, code === 3 ? (one ? 34 : 40) : one ? 38 : code === 2 ? 48 : 52)); };
 const F = { START: 1, END: 2, PRI0: 4, PRI1: 8, PRIVATE: 16, TRUNK: 32, BRIDGE: 64, ONEWAY: 128, LIT: 256, TOWN: 512, ROUND: 1024, ROUGH: 2048, NORTH: 4096 };
 
 // ------------------------------------------------------------ geometry
@@ -83,14 +86,14 @@ for (const e of HWY) {
   const t = e.tags, code = CODE[t.highway]; if (e.id === 42963555 /* the lower deck of the Craigavon Bridge: right under the upper one */ || code === undefined || e.type !== 'way' || t.area === 'yes' || t.access === 'no' || /parking_aisle|drive-through|emergency/.test(t.service || '')) continue;
   let fl = 0; const drive = t.service === 'driveway' || (code >= 4 && t.access === 'private'); if (drive) fl |= F.PRIVATE; if (/^trunk|^primary/.test(t.highway)) fl |= F.TRUNK; if (t.bridge) fl |= F.BRIDGE; if (t.oneway === 'yes' || t.junction === 'roundabout') fl |= F.ONEWAY; if (t.lit === 'yes') fl |= F.LIT; if (t.junction === 'roundabout') fl |= F.ROUND;
   if (/unpaved|ground|gravel|grass|dirt|compacted/.test(t.surface || '')) fl |= F.ROUGH;
-  const g = geo(e), name = str([t.ref, t.name].filter(Boolean).join('|')), kmh = speed(t);
+  const byLane = lanesHW(t, code), g = geo(e), name = str([t.ref, t.name].filter(Boolean).join('|')), kmh = speed(t);
   for (let i = 1; i < g.length; i++) {
     let a = g[i - 1], b = g[i]; if (hypot(a[0] - b[0], a[1] - b[1]) < 0.01) continue; const ia = inside(...a), ib = inside(...b); if (!ia && !ib) continue; let cut = 0;
     if (ia !== ib) { let lo = ia ? a : b, hi = ia ? b : a; for (let k = 0; k < 24; k++) { const m = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]; inside(...m) ? lo = m : hi = m; } if (ia) { b = lo; cut = 2; } else { a = lo; cut = 1; } }
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (code >= 3 && thin(mx, my) && !(fl & F.BRIDGE)) continue;
     // is this a bit of the circuit itself?
     if (code <= 3) { let on = true, worst = 0; for (const p of dense([a, b], 4)) { const q = loopNear(...p); if (q.d > 9) { on = false; break; } worst = max(worst, q.d); } if (on) { const q = loopNear(mx, my), c = ((q.s.b[0] - q.s.a[0]) * (b[0] - a[0]) + (q.s.b[1] - q.s.a[1]) * (b[1] - a[1])) / hypot(q.s.b[0] - q.s.a[0], q.s.b[1] - q.s.a[1]) / hypot(b[0] - a[0], b[1] - a[1]); if (abs(c) > 0.8 || hypot(a[0] - b[0], a[1] - b[1]) < 9 && abs(c) > 0.5) { loopSegs++; for (const p of dense([a, b], 1)) { const r = loopNear(...p); covered[r.s.i] = 1; devs.push(r.d); } nodes[node(...a)].loop = nodes[node(...b)].loop = true; continue; } } }
-    segs.push({ a: node(...a), b: node(...b), code, fl, name, kmh }); if (cut) nodes[cut === 2 ? segs.at(-1).b : segs.at(-1).a].edge = true;
+    segs.push({ a: node(...a), b: node(...b), code, fl, name, kmh, w: byLane && inBlock(...a, 60) && inBlock(...b, 60) ? byLane : 0 }); if (cut) nodes[cut === 2 ? segs.at(-1).b : segs.at(-1).a].edge = true;
   }
 }
 devs.sort((a, b) => a - b); const un = []; for (let i = 0; i < N; i++) if (!covered[i] && !covered[(i + 1) % N] && !covered[(i + N - 1) % N]) un.push(LP[i].map(round));
@@ -102,11 +105,11 @@ nodes.forEach(n => { if (!n.loop || !n.to.length) return; const j = JUNC.find(j 
 function flood() { const seen = new Uint8Array(nodes.length), q = []; nodes.forEach((n, i) => { if (n.loop) { seen[i] = 1; q.push(i); } }); while (q.length) for (const k of nodes[q.pop()].to) for (const j of [segs[k].a, segs[k].b]) if (!seen[j]) { seen[j] = 1; q.push(j); } return seen; }
 { const s = flood(), lost = segs.filter(e => !s[e.a]); log('road segments', segs.length, 'cut off from the circuit and dropped:', lost.length, 'metres', round(lost.reduce((a, e) => a + hypot(nodes[e.a].x - nodes[e.b].x, nodes[e.a].y - nodes[e.b].y), 0)), 'by class', lost.reduce((a, e) => (a[e.code]++, a), [0, 0, 0, 0, 0, 0])); segs = segs.filter(e => s[e.a]); link(); }
 // strings of segments between junctions become one road
-const same = (p, q) => p.code === q.code && p.fl === q.fl && p.name === q.name && p.kmh === q.kmh, ONE = F.ONEWAY;
+const same = (p, q) => p.code === q.code && p.fl === q.fl && p.name === q.name && p.kmh === q.kmh && p.w === q.w, ONE = F.ONEWAY;
 const isEnd = i => { const n = nodes[i]; if (n.loop || n.edge || n.to.length !== 2) return true; const [p, q] = n.to.map(k => segs[k]); return !same(p, q) || !!(p.fl & ONE) && (p.a === i) === (q.a === i); };
 let roads = []; { const used = new Uint8Array(segs.length);
   const walk = (k, from) => { const s0 = segs[k], ids = [from]; let at = from; for (;;) { used[k] = 1; const s = segs[k]; at = s.a === at ? s.b : s.a; ids.push(at); if (at === from || isEnd(at)) break; const n = nodes[at].to.find(j => !used[j]); if (n === undefined) break; k = n; }
-    roads.push({ a: from, b: at, ids, code: s0.code, fl: s0.fl, name: s0.name, kmh: s0.kmh, P: ids.map(i => [nodes[i].x, nodes[i].y]) }); };
+    roads.push({ a: from, b: at, ids, code: s0.code, fl: s0.fl, name: s0.name, kmh: s0.kmh, w: s0.w, P: ids.map(i => [nodes[i].x, nodes[i].y]) }); };
   nodes.forEach((n, i) => { if (n.to.length && isEnd(i)) for (const k of n.to) if (!used[k] && !(segs[k].fl & ONE && segs[k].a !== i)) walk(k, i); }); segs.forEach((s, k) => { if (!used[k]) walk(k, s.a); }); }
 for (const r of roads) for (const e of [0, 1]) { const n = nodes[e ? r.b : r.a]; if (!n.mv) continue; const P = r.P, L = len(P), R = min(30, L * 0.6); let s = 0; for (let k = 0; k < P.length; k++) { const i = e ? P.length - 1 - k : k; if (k) { const j = e ? i + 1 : i - 1; s += hypot(nodes[r.ids[i]].x - nodes[r.ids[j]].x, nodes[r.ids[i]].y - nodes[r.ids[j]].y); } if (s > R) break; const w = 1 - s / R; P[i] = [P[i][0] + n.mv[0] * w, P[i][1] + n.mv[1] * w]; } r.fl |= e ? F.END : F.START; }
 for (const n of nodes) if (n.mv) { n.x += n.mv[0]; n.y += n.mv[1]; }
@@ -115,7 +118,7 @@ const deg = () => { const d = new Uint16Array(nodes.length); for (const r of roa
 { const d = deg(), n0 = roads.length; roads = roads.filter(r => !(r.code >= 4 && len(r.P) < 14 && (d[r.a] === 1 || d[r.b] === 1) && !(nodes[r.a].loop && nodes[r.b].loop))); log('stubs dropped', n0 - roads.length); }
 // priority where the circuit turns off a main road: the arm that carries straight on
 for (const j of JUNC) { let best = null, bd = 0.9; for (const r of roads) if (r.code <= j.code + 1) for (const e of [0, 1]) { const P = e ? r.P.slice().reverse() : r.P; if (hypot(P[0][0] - j.x, P[0][1] - j.y) > 0.5) continue; const q = P.find(p => hypot(p[0] - j.x, p[1] - j.y) > 5) || P.at(-1), d = abs(Math.atan2(Math.sin(Math.atan2(q[1] - j.y, q[0] - j.x) - j.a), Math.cos(Math.atan2(q[1] - j.y, q[0] - j.x) - j.a))); if (d < bd) { bd = d; best = [r, e]; } } if (best) best[0].fl |= best[1] ? F.PRI1 : F.PRI0; else log('no arm for the junction at', j.x, j.y); }
-for (const r of roads) { r.hw = (r.fl & F.PRIVATE ? DRIVE_HW : GAME_HW[r.code]) / G; const m = r.P[r.P.length >> 1]; if (r.code <= 3 && (inRes(...m) || r.kmh && r.kmh <= 50 && r.code === 3)) r.fl |= F.TOWN; }
+for (const r of roads) { r.hw = (r.fl & F.PRIVATE ? DRIVE_HW : r.w || GAME_HW[r.code]) / G; const m = r.P[r.P.length >> 1]; if (r.code <= 3 && (inRes(...m) || r.kmh && r.kmh <= 50 && r.code === 3)) r.fl |= F.TOWN; }
 // one-way roads: nobody may be able to get in and not out again (they can end at the edge of the map)
 { const reach = back => { const s = new Uint8Array(nodes.length), q = [], A = nodes.map(() => []); for (const r of roads) { const o = r.fl & ONE; if (!o || !back) A[r.a].push(r.b); if (!o || back) A[r.b].push(r.a); } nodes.forEach((n, i) => { if (n.loop) { s[i] = 1; q.push(i); } }); while (q.length) for (const j of A[q.pop()]) if (!s[j]) { s[j] = 1; q.push(j); } return s; };
   for (let k = 0; k < 9; k++) { const f = reach(false), b = reach(true); let c = 0; for (const r of roads) if (r.fl & ONE && !(f[r.a] && b[r.b])) { r.fl &= ~ONE; c++; } if (!c) break; log('one-way roads opened up (they led nowhere)', c); } }
@@ -189,7 +192,7 @@ const gridH = (x, y) => { const c = clamp((x - BOX.x0) / ST, 0, NX - 1.001), r =
 const RI = new Index(), addRoad = r => { r.on = []; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], s = { a, b, r }; RI.add(min(a[0], b[0]) - 35, min(a[1], b[1]) - 35, max(a[0], b[0]) + 35, max(a[1], b[1]) + 35, s); } }; roads.forEach(addRoad);
 const LOOP = { hw: 85 / G, code: 0, fl: 0 }; for (let i = 0; i < N; i++) { const a = LP[i], b = LP[(i + 1) % N]; RI.add(min(a[0], b[0]) - 35, min(a[1], b[1]) - 35, max(a[0], b[0]) + 35, max(a[1], b[1]) + 35, { a, b, r: LOOP, hw: OLD.ROAD_HW[i] / G }); }
 // how much further from the road's middle a point has to be, and which way. kind 0: houses; 1: hedges, trees and poles
-let SQUEEZE = 0; function tooNear(x, y, kind, only = () => true) { let b = null, bd = 0.02; for (const s of RI.at(x, y)) { if (!only(s.r)) continue; const q = segNear(x, y, s.a, s.b), hw = s.hw || s.r.hw, need = hw + (kind ? 1.2 : s.r === LOOP ? 6.2 - SQUEEZE * 1.4 : s.r.fl & F.TOWN ? 5.2 - SQUEEZE * 1.4 : s.r.code <= 3 ? 1.6 : 0.5); if (need - q.d > bd) { bd = need - q.d; b = { by: bd, q, s }; } } return b; }
+let SQUEEZE = 0; function tooNear(x, y, kind, only = () => true) { let b = null, bd = 0.02; for (const s of RI.at(x, y)) { if (!only(s.r)) continue; const q = segNear(x, y, s.a, s.b), hw = s.hw || s.r.hw, need = hw + (kind ? 1.2 : s.r === LOOP ? 6.2 - SQUEEZE * 1.4 : s.r.fl & F.TOWN ? (SQUEEZE ? 5.2 : inBlock(x, y) ? 4.5 : 5.2) - SQUEEZE * 1.4 : s.r.code <= 3 ? 1.6 : 0.5); if (need - q.d > bd) { bd = need - q.d; b = { by: bd, q, s }; } } return b; }
 
 // ------------------------------------------------------------ buildings: rectangles, or a few of them together
 const shops = LND.filter(e => e.type === 'way' && /retail|commercial/.test(e.tags.landuse || '')).map(geo), farmyards = LND.filter(e => e.type === 'way' && e.tags.landuse === 'farmyard').map(geo), works = LND.filter(e => e.type === 'way' && /industrial/.test(e.tags.landuse || '')).map(geo), schools = THG.filter(e => e.type === 'way' && /school|college/.test(e.tags.amenity || '')).map(geo), inAny = (x, y, L) => L.some(P => P.length > 2 && inPoly(x, y, P));
@@ -235,15 +238,18 @@ const PUB = r => r === LOOP || r.code <= 3;
 function clash(b, only) { let w = null; for (const r of b.R) { const pts = corners(r); if (max(r.w, r.h) > 25) pts.push(...dense([pts[0], pts.at(-2)], 8)); for (const p of pts) { const q = tooNear(p[0] + b.dx, p[1] + b.dy, 0, only); if (q && (!w || q.by > w.by)) w = q; } } return w; }
 const overlap = (p, q, P, R, pad) => { for (const a of [p.a, p.a + PI / 2, q.a, q.a + PI / 2]) { const c = Math.cos(a), s = Math.sin(a), e = r => abs(Math.cos(r.a - a)) * r.w / 2 + abs(Math.sin(r.a - a)) * r.h / 2; if (abs((q.x + R.dx - p.x - P.dx) * c + (q.y + R.dy - p.y - P.dy) * s) > e(p) + e(q) - pad) return false; } return true; }, hits = (P, R, pad) => P.R.some(p => R.R.some(q => overlap(p, q, P, R, pad)));
 for (const b of blds) { b.dx = b.dy = 0; let best = 1e9; for (const s of RI.at(...b.c)) if (PUB(s.r)) best = min(best, segNear(...b.c, s.a, s.b).d); b.rd = best; }
-blds.sort((a, b) => a.rd - b.rd); const PI2 = new Index(30), kept = []; let moved = 0, far = 0; const moves = [];
+const bigB = b => b.A > 1200 && inBlock(...b.c) ? 1 : 0; blds.sort((a, b) => bigB(b) - bigB(a) || (bigB(a) ? b.A - a.A : a.rd - b.rd));   // (in the city the big ones choose first: they've nowhere else to go)
+ const PI2 = new Index(30), kept = []; let moved = 0, far = 0; const moves = [];
 const place = b => { let ok = false, w = null, dir = null, why = 'road'; b.dx = b.dy = 0;
   for (let k = 0; k < 16; k++) { w = clash(b, PUB); if (!w) { ok = true; break; } let ux = b.c[0] + b.dx - w.q.x, uy = b.c[1] + b.dy - w.q.y; const vx = w.s.b[0] - w.s.a[0], vy = w.s.b[1] - w.s.a[1], l = hypot(vx, vy) || 1; let nx = -vy / l, ny = vx / l; if (nx * ux + ny * uy < 0) { nx = -nx; ny = -ny; } if (w.q.t === 0 || w.q.t === 1) { const m = hypot(ux, uy) || 1; nx = ux / m; ny = uy / m; } b.dx += nx * (w.by + 0.05); b.dy += ny * (w.by + 0.05); dir = [nx, ny]; if (hypot(b.dx, b.dy) > 26) break; }
   if (!ok) return why; why = 'bld';
   const near = () => [...PI2.at(b.c[0] + b.dx, b.c[1] + b.dy, 45)].filter(o => hits(b, o, 0.9) && !(o.zero = false, (() => { const p = { R: b.R, dx: 0, dy: 0 }, q = { R: o.R, dx: 0, dy: 0 }; return hits(p, q, 0.9); })()));
   for (let k = 0; k < 8 && ok; k++) { const o = near(); if (!o.length) break; ok = false; if (b.kind === 'shed' && b.A < 60 || k === 7) break; const f = o[0], m = hypot(f.dx, f.dy); let ux = m > 0.2 ? f.dx / m : dir ? dir[0] : b.c[0] - f.c[0], uy = m > 0.2 ? f.dy / m : dir ? dir[1] : b.c[1] - f.c[1]; const l = hypot(ux, uy) || 1; b.dx += ux / l * 2.5; b.dy += uy / l * 2.5; ok = !clash(b, PUB); }
   return ok ? '' : why; };
-let tight = 0, shrunk = 0; for (const b of blds) { let why = place(b); if (why && !(b.kind === 'shed' && b.A < 60)) { SQUEEZE = 2; why = place(b); if (!why) tight++; else { const R0 = b.R; b.R = R0.map(r => ({ ...r, x: b.c[0] + (r.x - b.c[0]) * 0.8, y: b.c[1] + (r.y - b.c[1]) * 0.8, w: r.w * 0.8, h: r.h * 0.8 })); why = place(b); if (!why) shrunk++; } SQUEEZE = 0; }
+let tight = 0, shrunk = 0; for (const b of blds) { let why = place(b); if (why && !(b.kind === 'shed' && b.A < 60)) { SQUEEZE = 2; why = place(b); if (!why) tight++; else { const R0 = b.R; b.R = R0.map(r => ({ ...r, x: b.c[0] + (r.x - b.c[0]) * 0.8, y: b.c[1] + (r.y - b.c[1]) * 0.8, w: r.w * 0.8, h: r.h * 0.8 })); why = place(b); if (!why) shrunk++; else if (inBlock(...b.c)) for (const f of [0.72, 0.64]) { b.R = R0.map(r => ({ ...r, x: b.c[0] + (r.x - b.c[0]) * f, y: b.c[1] + (r.y - b.c[1]) * f, w: r.w * f, h: r.h * f })); why = place(b); if (!why) { shrunk++; break; } } } SQUEEZE = 0; }
   if (why) { drop[why]++; lostAt.push([why, b]); continue; } const m = hypot(b.dx, b.dy); if (m > 0.05) { moved++; moves.push(m); } kept.push(b); const R = max(...b.R.map(r => hypot(r.x - b.c[0], r.y - b.c[1]) + hypot(r.w, r.h) / 2)); b.rad = R; PI2.add(b.c[0] + b.dx - R, b.c[1] + b.dy - R, b.c[0] + b.dx + R, b.c[1] + b.dy + R, b); }
+{ const L = roads.filter(r => r.code <= 3 && r.P.every(p => inBlock(...p))), by = {}; let tot = 0; for (const r of L) for (const p of dense(r.P, 2)) for (const s of RI.at(...p)) if (s.r !== r && s.r.code <= 3 && s.r.a !== r.a && s.r.b !== r.b && s.r.a !== r.b && s.r.b !== r.a && segNear(...p, s.a, s.b).d < s.r.hw) { tot += 2; const n = strs[r.name] || '-'; by[n] = (by[n] || 0) + 2; break; } log('BLOCK: metres of road inside another road', tot, Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 14));
+  const K = kept.filter(b => inBlock(...b.c)), M = K.map(b => hypot(b.dx, b.dy)).sort((a, b) => a - b), Q = lostAt.filter(([, b]) => inBlock(...b.c)); log('BLOCK: buildings', K.length, 'lost', Q.length, 'moved', M.filter(m => m > .05).length, 'by, over all: 50%', M[M.length >> 1].toFixed(1), '75%', M[M.length * .75 | 0].toFixed(1), '90%', M[M.length * .9 | 0].toFixed(1), 'lost and over 150 m2', Q.filter(([, b]) => b.A > 150).map(([w, b]) => [w, b.id, round(b.A), b.t.name || b.kind])); }
 moves.sort((a, b) => a - b); blds = kept; log('placed', blds.length, 'moved back from the road', moved, 'by (m) median', moves[moves.length >> 1]?.toFixed(1), '90%', moves[moves.length * .9 | 0]?.toFixed(1), 'no room for: road', drop.road, 'other houses', drop.bld, 'closer to the road than they should be', tight, 'and a fifth smaller', shrunk);
 const bldAt = (x, y, pad = 0) => { for (const b of PI2.at(x, y)) for (const r of b.R) { const dx = x - r.x - b.dx, dy = y - r.y - b.dy, c = Math.cos(r.a), s = Math.sin(r.a); if (abs(dx * c + dy * s) < r.w / 2 + pad && abs(-dx * s + dy * c) < r.h / 2 + pad) return b; } return null; };
 // drives and lanes that end in a building stop at its door; one that goes through a wee shed loses the shed
@@ -322,12 +328,12 @@ export const BOUNDS = [${[BOX.x0, BOX.y0, BOX.x1, BOX.y1]}], LIMIT = ${pl(LIMIT)
 // the border (exact down the river; roughly right between the Derry road and the shore), north to south
 export const BORDER = ${pl(BORDER)};
 export const FLAG = ${JSON.stringify(F)};
-// ---- roads. [class, flags, [x, y, ...], name (in STR: "ref|name"), speed limit km/h (0 not known), from node, to node]
+// ---- roads. [class, flags, [x, y, ...], name (in STR: "ref|name"), speed limit km/h (0 not known), from node, to node, half width in game units where it isn't its class's]
 // class: 0 main road, 1 tertiary, 2 local road, 3 street, 4 lane or service road, 5 track. Two roads meet only where they have a node in common, and then their
 // points are exactly the same. flags: START / END it starts / ends on the circuit, PRI0 / PRI1 it has priority there, PRIVATE a drive (narrow), TRUNK, BRIDGE,
 // ONEWAY (in the order of its points), LIT, TOWN built up (a footpath each side), ROUND a roundabout, ROUGH unpaved, NORTH the far side of the border.
 export const STR = ${JSON.stringify(strs)};
-export const ROADS = [${roads.map(r => `[${r.code},${r.fl},${pl(r.P)},${r.name},${r.kmh},${r.na},${r.nb}]`).join()}];
+export const ROADS = [${roads.map(r => `[${r.code},${r.fl},${pl(r.P)},${r.name},${r.kmh},${r.na},${r.nb}${r.w ? `,${r.w}` : ""}]`).join()}];
 // bridges: [road, height of its start, of its end (m), over water?]. The ground under them has been left as it is
 export const BRIDGES = [${bridges.map(b => `[${b}]`).join()}];
 // where a road leaves the map: [x, y, heading outwards, road, class, the next town that way (main roads)]

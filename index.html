@@ -764,10 +764,10 @@ const VILLAGES = THEME.villages.map(v => ({ name: v.name, ga: v.ga, x: MD[v.at][
 // half widths: secondary, tertiary, unclassified, residential, service, track. In Donegal the same as the circuit's own (see
 // tools/real_roads.py), so a main road looks like one whether the race is on it or not
 const SIDE_HW = HWV ? [85, 72, 60, 46, 32, 26] : [62, 56, 50, 42, 30, 26];
-const SIDE = OSM_SIDE.map(([code, first, f]) => {
+const SIDE = OSM_SIDE.map(([code, first, f, w]) => {
   const pts = []; for (let i = 0; i < f.length; i += 2) pts.push({ x: f[i] * S, y: f[i + 1] * S });
   const mid = pts[pts.length >> 1];
-  if (BIG) return { code, first, fl: first, hw: first & 16 ? 18 : SIDE_HW[code], pts, foot: code < 4 && !(first & 16) && (!!(first & 512) || VILLAGES.some((v, i) => Math.hypot(mid.x - v.x, mid.y - v.y) < v.r * (i < 2 ? 1.6 : 0.8))), vil: -1 };
+  if (BIG) return { code, first, fl: first, hw: w || (first & 16 ? 18 : SIDE_HW[code]), pts, foot: code < 4 && !(first & 16) && (!!(first & 512) || VILLAGES.some((v, i) => Math.hypot(mid.x - v.x, mid.y - v.y) < v.r * (i < 2 ? 1.6 : 0.8))), vil: -1 };
   return { code, first, fl: HWV ? first : 0, hw: SIDE_HW[code], pts, vil: VILLAGES.findIndex(v => Math.hypot(mid.x - v.x, mid.y - v.y) < v.r * 1.6) };
 });
 if (BIG) SIDE.forEach(r => { if (!r.foot) return; const m = r.pts[r.pts.length >> 1]; let bd = 3; VILLAGES.forEach((v, i) => { const d = Math.hypot(m.x - v.x, m.y - v.y) / v.r; if (d < bd) { bd = d; r.vil = i; } }); });   // (vil: with a footpath down each side)
